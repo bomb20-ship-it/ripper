@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Ripper — Playable presets</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Ripper — Original YouTube presets</title>
 <style>
 :root{--bg:#101214;--panel:#181b1e;--panel2:#202428;--line:#2d3237;--txt:#e9ecec;--muted:#8b969e;--dim:#58646e;--focus:#c9ff54;--amber:#ffc570;--blue:#83caf9;--danger:#ff777c;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--s1:#f0cd57;--s2:#63cddd;--s3:#ec85b7;--s4:#85d7a1}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.4 Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{border:1px solid var(--line);background:#24292d;border-radius:5px;padding:7px 10px;transition:background .13s,border-color .13s}button:hover{background:#333b40;border-color:#6a7880}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--focus);outline-offset:1px}button.active{border-color:var(--focus);color:var(--focus);background:#293426}button.primary{background:var(--focus);color:#1b2410;font-weight:800;border-color:var(--focus)}button.danger{color:var(--danger)}button.ghost{background:transparent;border-color:transparent}button.icon{font-family:var(--mono);padding:5px 8px}button.small{font-size:11px;padding:4px 7px}button:disabled{opacity:.4;cursor:default}input[type=range]{width:100%;height:4px;accent-color:var(--focus);cursor:ew-resize}input[type=number],input[type=text],select{border:1px solid var(--line);background:#111518;border-radius:4px;padding:7px;width:100%;min-width:0}input[type=number]{font-family:var(--mono)}.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.tiny{font-size:10px}.label{font-size:10px;text-transform:uppercase;letter-spacing:1.3px;color:var(--muted);font-weight:700}.row{display:flex;align-items:center;gap:7px}.spread{display:flex;justify-content:space-between;align-items:center;gap:8px}.spacer{flex:1}.divider{width:1px;height:25px;background:var(--line);margin:0 4px}.dot{width:7px;height:7px;border-radius:100%;display:inline-block;background:var(--focus);margin-right:6px}.pill{font-size:10px;padding:3px 6px;background:#2c3436;border-radius:4px;color:#bdc8cc}.key{font:11px var(--mono);padding:2px 5px;border:1px solid #444f56;border-radius:3px;background:#16191b;color:#aebdc5}.wrap{height:100vh;min-height:690px;display:flex;flex-direction:column;overflow:hidden}
@@ -28,7 +28,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 
 .cue-actions{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.cue-actions label{display:grid;gap:3px;color:var(--muted);font-size:10px}.cue-actions input{width:93px}.cue-body .timeline svg{opacity:1}.cue-points button.marked{border-width:2px}
 #kitMeter{width:62px;height:9px;min-width:40px}
-</style></head>
+.legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}</style></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -41,9 +41,9 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 <nav class="nav"><button class="workspace" data-view="perform">01 &nbsp; Perform</button><button class="workspace selected" data-view="sequence">02 &nbsp; Sequence</button><button class="workspace" data-view="arrange">03 &nbsp; Arrange</button><button class="workspace" data-view="mixer">04 &nbsp; Mixer</button><div class="nav-end"><span class="proto">UX CONCEPT · PLAYBACK SIMULATED</span><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left">
- <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div id="decks"></div>
+ <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button></div><div id="decks"></div>
  <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioLoad" class="small">＋</button></div><div id="samples"></div></div>
- <div class="left-bottom"><span class="label">Pattern library</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Music presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Save current pattern</button></div>
+ <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Save current pattern</button></div>
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
 </aside>
 <main class="center">
@@ -489,5 +489,54 @@ $('cueCapture').onclick=captureMediaCue;
 for(let i=0;i<sources.length;i++){sources[i].name='Empty source '+slotLabel('video',i);sources[i].detail='Load a local video';sources[i].duration=0;sources[i].thumb=''}
 for(let i=0;i<samples.length;i++)samples[i]=synthNames[i];
 
-state.pattern='Boom Bap';state.grid=recipeGrid(musicRecipes[state.pattern],state.pattern);$('bpm').value=recipeBPM[state.pattern];renderChains();renderAll();
+state.pattern='Boom Bap';state.grid=recipeGrid(musicRecipes[state.pattern],state.pattern);$('bpm').value=recipeBPM[state.pattern];const legacyYouTube={"original":["dQw4w9WgXcQ","9bZkp7q19f0","jNQXAC9IVRw","aqz-KE-bpKQ"],"music":["dQw4w9WgXcQ","9bZkp7q19f0","kJQP7kiw5Fk","JGwWNGJdvx8","OPf0YbXqDm0","YQHsXMglC9A","EWf6MwnheR4","pMQT63pUMWk","fTKqtvXjkvo","ZotRyL_PfEA","jGwjIqGA2l0","mnAfnpEXJTA","2GWwZnlIxT8","Fi9bvxXMiqU","oau9uPmTzvc","-pcD6SSxVlk","5QhcbeTxGuE","02ykK9CgnHM","txhkFvrpycM","AWPbyflOFQg","kX58qwvo00E","Vx958JIimOo","-5fA8djzKKI","F1wVABkApyk","CMl9gZg-Cf4","GCoZPBCC_XU","ysV_dqs2unI","GYcLYE6Sc8Y","0_Wb4eV0Gss","5JYP37iasMM","s-9BOxMQFHs","IOO30CU6VmA","LJV0NZY5p94","SzDG7rRigV8","0uztCSNtp9A","BYibEwsZieQ","c22aYfwGeHo","M1NPsp_YOKY","F9Gd4clU4n8","q8JPzFfaU-I","9XIhJjeYI0U","DceRrkQCrUU","XI0KiDRuirs","lnELeMNdOBc","abi7idVHpyU","Ee1OI5YLXq4","1HdgkXpjXKc","W9bcgXfxFyE","MmrUtm45UVE","aaKGLobWMQw","dGu0K5UB76A","DOy79l_rvos","be67OhUSULg","8dNzhWxraUk","80lKLqLm16I","KGBkIj4ov3g","ywcns5AMs5c","HGYwTIvAsRk","rOmTINlRhxM","loHW370NLbg","DCD30ht23DA"],"rap":["eXvBjCO19QY","phaJXp_zMYM","sX8Ow3XhaB0","tbRO4M6QEv0","h4UqMyldS7Q","yoYZf-lBF_U","mlp-IIG9ApU","e5PnuIRnJW8","Q6TLWqn82J4","drsQLEU0N1Y","ThlhSnRk21E","y7_eA6NZ9VQ","RijB8wnJCN0","mmo3HFa2vjg"],"cartoons":["gVF30nFv0b8","BM8uUd857k8","m_AnuzBfA2Y","sdMtgX8REes","BOfNy9ao5ag"]};
+const originalDeckNames=['Never Gonna Give You Up','Gangnam Style','Me at the zoo','Big Buck Bunny'];
+const presetLabels={original:'Original four decks',music:'Random music',rap:'Random rap',cartoons:'Random cartoons'};
+function randomFour(list){
+ const copy=list.slice();
+ for(let i=0;i<4;i++){const j=i+Math.floor(Math.random()*(copy.length-i));[copy[i],copy[j]]=[copy[j],copy[i]]}
+ return copy.slice(0,4);
+}
+async function applyLegacyDecks(which,withPattern=false){
+ const btn=$('originalDecks');btn.disabled=true;toast('Connecting to YouTube…');
+ try{
+   await ensureYouTube();
+   const ids=which==='original'?legacyYouTube.original:randomFour(legacyYouTube[which]);
+   stop();
+   // Presets only replace video decks. A loaded local video can be restored by reloading its file.
+   for(const [index,id] of ids.entries()){
+     disposeMedia(videoDecks[index]);
+     videoDecks[index]={kind:'youtube',id,start:0,players:new Map()};
+     sources[index].name=which==='original'?originalDeckNames[index]:'YouTube · '+id;
+     sources[index].detail=presetLabels[which];sources[index].duration=0;sources[index].thumb='';
+   }
+   state.source=0;state.lane=Math.max(0,state.assign.indexOf(0));state.segment=1;state.solo=false;state.layout=false;state.blackout=false;
+   state.pos=state.pos.map(()=>0);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));
+   if(withPattern){
+     checkpoint();state.grid=Array.from({length:16},()=>Array(32).fill(''));
+     const spec=musicRecipes['Four on the Floor'];
+     ['q','w','e','r'].forEach((key,i)=>{
+       const lane=state.assign.indexOf(i);if(lane<0)return;
+       for(const bar of [0,16])for(const step of spec[key]||[])state.grid[lane][bar+step]='1';
+     });
+     state.pattern='Classic video cuts';$('bpm').value=100;state.range=32;state.rangeStart=0;state.playhead=0;
+   }
+   if(!activeMonitor())switchView('sequence');
+   renderAll();
+   if($('dialog').open)close();
+   toast(presetLabels[which]+' loaded · press ▶ in the selected video');
+ }catch(e){if($('legacyStatus'))$('legacyStatus').textContent=e.message;toast(e.message||'Could not load these sources.')}
+ finally{btn.disabled=false}
+}
+$('originalDecks').onclick=()=>applyLegacyDecks('original');
+$('sourcePresets').onclick=()=>{
+ dialog('Original YouTube source presets',
+ '<p class="muted">Load the old four-deck setup, or pick four clips from the original category lists. These options replace the video decks and their cue points, not your audio bank. Clips use the YouTube player.</p>'+
+ '<div class="preset-list">'+Object.entries(presetLabels).map(([k,v])=>'<button data-legacy="'+k+'">'+v+'</button>').join('')+
+ '<button id="legacyWithPattern">Original decks + classic video cuts</button></div><p id="legacyStatus" role="status"></p>');
+ $('legacyWithPattern').onclick=()=>applyLegacyDecks('original',true);
+ document.querySelectorAll('[data-legacy]').forEach(b=>b.onclick=()=>applyLegacyDecks(b.dataset.legacy));
+};
+
+renderChains();renderAll();
 </script></body></html>
