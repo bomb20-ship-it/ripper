@@ -31,7 +31,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}.palette{flex-wrap:wrap}.videoPalette .paint-button{min-width:26px}</style><link rel="stylesheet" href="track-picker.css">
 <link rel="stylesheet" href="quick-mode.css">
 <link rel="stylesheet" href="ripper-themes.css">
-<link rel="stylesheet" href="agent-presets.css">
+<link rel="stylesheet" href="agent-presets.css?v=variations">
 <style>.cue-preview-toggle{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}.cue-actions .cue-preview-toggle input{width:auto;height:auto;accent-color:var(--focus);margin:0}.cue-card[data-previewing] #marker{box-shadow:0 0 7px var(--deck)}</style>
 </head>
 <body><div class="wrap" id="app">
@@ -82,9 +82,11 @@ const patterns=['Four on the Floor','Rock Backbeat','Boom Bap','Trap Half-Time',
 let state={source:0,lane:0,step:0,segment:1,paint:'1',view:'sequence',ins:'lane',playing:false,playhead:0,range:32,rangeStart:0,solo:false,blackout:false,layout:false,pattern:'Breakbeat / DnB',assign:[...assignments],pos:[...positions],grid:Array.from({length:16},()=>Array(32).fill('')),mutes:Array(16).fill(false),sampleMute:Array(6).fill(false),sampleSolo:Array(6).fill(false),sampleVolume:Array(6).fill(75),simple:false};let undo=[],redo=[],timer=null,paintDrag=false;
 function seed(){state.grid=Array.from({length:16},()=>Array(32).fill(''));[[0,0,1],[0,6,1],[0,8,1],[0,11,1],[0,16,1],[0,20,1],[0,24,1],[1,4,1],[1,15,1],[1,20,1],[2,5,2],[2,9,2],[2,21,2],[4,24,3],[6,1,3],[6,13,4],[7,30,4]].forEach(([r,c,v])=>state.grid[r][c]=String(v));}
 seed();
-function checkpoint(){undo.push(JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,pattern:state.pattern}));if(undo.length>40)undo.shift();redo=[];updateUndo()}
+function emptyCueFractions(){return Array.from({length:16},()=>Array(10).fill(null))}
+state.cueFractions=emptyCueFractions();
+function checkpoint(){undo.push(JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,cueFractions:state.cueFractions,pattern:state.pattern}));if(undo.length>40)undo.shift();redo=[];updateUndo()}
 function restore(j){Object.assign(state,JSON.parse(j));renderAll()}
-function snapshot(){return JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,pattern:state.pattern})}
+function snapshot(){return JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,cueFractions:state.cueFractions,pattern:state.pattern})}
 function updateUndo(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
 function undoAction(){if(undo.length){redo.push(snapshot());restore(undo.pop());updateUndo();toast('Undone')}}
 function redoAction(){if(redo.length){undo.push(snapshot());restore(redo.pop());updateUndo();toast('Restored')}}
@@ -200,7 +202,7 @@ function setVideoStarter(){
  state.assign=[0,1,2,3,...state.assign.slice(4)];
  state.grid=Array.from({length:16},()=>Array(32).fill(''));
  for(const [step,source,cue] of VIDEO_STARTER_HITS)state.grid[source][step]=cue;
- state.pos.splice(0,4,36,43,51,48);
+ state.pos.splice(0,4,36,43,51,48);state.cueFractions=emptyCueFractions();
  state.cueOverrides=Array.from({length:16},()=>Array(10).fill(null));
  state.layout=true;state.solo=false;
  state.range=32;state.rangeStart=0;state.playhead=0;
@@ -323,7 +325,7 @@ function togglePlay(){
 function stop(){if(state.playing)togglePlay();pauseMedia();state.playhead=state.rangeStart;$('clockPos').textContent='01.01';renderMatrix();toast('All playback stopped')}
 function mutate(){checkpoint();for(let i=0;i<14;i++){let r=Math.floor(Math.random()*8),c=Math.floor(Math.random()*32);state.grid[r][c]=state.grid[r][c]?'':String(1+Math.floor(Math.random()*4))}renderAll();toast('Pattern mutated · undo available')}
 function randomCue(){const duration=sources[state.assign[state.lane]].duration;if(!duration){toast('Load a video before setting its cues');return}setCueAt(Math.random()*Math.max(0,duration-.08));toast('Randomized cue '+state.segment+' on lane '+laneKeys[state.lane])}
-function randomAll(){checkpoint();state.pos=state.pos.map(()=>Math.random()*100);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));renderAll();toast('All lane cue positions randomized')}
+function randomAll(){checkpoint();state.cueFractions=emptyCueFractions();state.pos=state.pos.map(()=>Math.random()*100);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));renderAll();toast('All lane cue positions randomized')}
 function dialog(title,html){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('dialog').showModal()}
 function close(){$('dialog').close()}
 
@@ -334,7 +336,7 @@ function preset(p){
   toast(videoDecks.some(Boolean)?'Video Chops · 1, 2, 1, 2, 3, 4':'Video Chops ready · load your videos or use Shuffle & Play');return;
  }
  if(!Object.hasOwn(musicRecipes,p))return;
- stop();checkpoint();state.pattern=p;
+ stop();checkpoint();state.pattern=p;state.cueFractions=emptyCueFractions();
  state.grid=recipeGrid(musicRecipes[p],p);
  state.range=32;state.rangeStart=0;state.playhead=0;
  setMasterBpm(recipeBPM[p]||120);
@@ -361,7 +363,7 @@ function check(d,kind){
  !num(d.bpm,30,300)||!list(d.grid,16,r=>list(r,32,cell))||
  ![4,8,16,32].includes(d.range)||!int(d.rangeStart,0,32-d.range)||d.rangeStart%d.range||
  !list(d.assign,16,n=>int(n,0,3))||!list(d.pos,16,n=>num(n,0,100))||
- !list(d.cueOverrides,16,r=>list(r,10,n=>n===null||num(n,0,1e8)))||
+ !list(d.cueOverrides,16,r=>list(r,10,n=>n===null||num(n,0,1e8)))||(d.cueFractions!=null&&!list(d.cueFractions,16,r=>list(r,10,n=>n===null||num(n,0,1))))||
  !list(d.mutes,16,bool)||!list(d.sampleMute,6,bool))throw Error('Invalid Ripper '+kind+' data.');
  if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,bool)||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
@@ -370,7 +372,7 @@ function check(d,kind){
 }
 function capture(type='session'){
  const d={version:1,type,bpm:typeof getMasterBpm==='function'?getMasterBpm():+$('bpm').value,pattern:String(state.pattern).slice(0,100)};
- for(const k of ['grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])d[k]=state[k];
+ for(const k of ['grid','range','rangeStart','assign','pos','cueOverrides','cueFractions','mutes','sampleMute'])d[k]=state[k];
  if(type==='session'){
   d.tempoSource=state.tempoSource??-1;d.sampleVolume=state.sampleVolume||Array(6).fill(75);d.sampleSolo=state.sampleSolo||Array(6).fill(false);
   d.video=videoDecks.map(v=>!v?null:v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:v.agentRef||'file');
@@ -411,6 +413,7 @@ function apply(d,label){
   chains.forEach((id,i)=>slots(id).forEach((el,k)=>el.selectedIndex=d.chains[i][k]));
  }
  for(const k of ['pattern','grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])state[k]=d[k];
+ state.cueFractions=d.cueFractions||emptyCueFractions();
  Object.assign(state,{playhead:d.rangeStart,step:d.rangeStart,lane:0,source:d.assign[0],ins:'lane',segment:1,paint:'1',solo:false,layout:false,blackout:false,simple:false});
  $('app').classList.remove('simple');$('mode').textContent='Studio ▾';
  if(typeof setMasterBpm==='function')setMasterBpm(d.bpm,full?d.tempoSource:-1);else $('bpm').value=d.bpm;
@@ -487,7 +490,7 @@ const videoDecks=Array(4).fill(null), audioBank=Array(6).fill(null);
 const slotLabel=(kind,i)=>kind==='video'?String(i+1).padStart(2,'0'):String.fromCharCode(65+i);
 const safeName=n=>n.slice(0,100).replace(/[<>"'&`]/g,'_');
 function validAgentRef(v){
- return v?.kind==='agent'&&typeof v.id==='string'&&/^(pocket|flood|fault)-agent-[1-4]$/.test(v.id)&&typeof v.title==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(v.title);
+ return v?.kind==='agent'&&typeof v.id==='string'&&/^(?:(?:pocket|flood|fault)-agent|video-chop-demo)-[1-4]$/.test(v.id)&&typeof v.title==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(v.title);
 }
 function makeAgentVideo(ref){
  if(!validAgentRef(ref))throw Error('Unknown agent clip.');
@@ -748,7 +751,7 @@ function triggerYouTube(index,lane,event,manual){
     const p=other.players.get(target.id);if(p?.ready)p.player.pauseVideo();
   }
   const dur=rec.player.getDuration()||sources[index].duration;
-  if(isVideoStarter()&&!manual&&dur<=0)return;
+  if(dur<=0&&!manual&&(isVideoStarter()||Number.isFinite(state.cueFractions[lane]?.[(Number(event)||1)-1])))return;
   const start=cueAt(lane,Number(event)||1,dur,entry.start);
   if(dur>0||entry.start>0)rec.player.seekTo(start,true);
   applyVideoTempo(index,rec);
@@ -839,8 +842,8 @@ function cueAt(lane,segment,duration,start=0){
  if(!duration)return Math.max(0,start);
  const idx=Math.min(9,Math.max(0,Math.floor(segment||1)-1)), cap=Math.max(0,duration-.08);
  const base=Math.min(cap,Math.max(start,(state.pos[lane]||0)/100*duration));
- const custom=state.cueOverrides[lane]?.[idx];
- return Math.max(0,Math.min(cap,Number.isFinite(custom)?custom:base+idx*(duration-base)/10));
+ const custom=state.cueOverrides[lane]?.[idx], fraction=state.cueFractions[lane]?.[idx];
+ return Math.max(0,Math.min(cap,Number.isFinite(custom)?custom:Number.isFinite(fraction)?Math.max(start,fraction*duration):base+idx*(duration-base)/10));
 }
 function setCueAt(value){
  const duration=sources[state.assign[state.lane]].duration;
@@ -953,5 +956,5 @@ renderChains();renderAll();
 </script><script src="track-picker.js?v=video-chops2"></script>
 <script src="quick-mode.js?v=video-chops2"></script>
 <script src="ripper-themes.js"></script>
-<script src="agent-presets.js"></script>
+<script src="agent-presets.js?v=variations"></script>
 </body></html>
