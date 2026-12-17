@@ -70,7 +70,7 @@ function open(){
  body.innerHTML=`<section class="rc"><p class="muted">Pick your tracks, or shuffle and load four YouTube sources at once. Loading replaces the four video sources and their cues; your audio bank and beat grid stay. Ripper tries to start Slot 1. YouTube may block an embed or require you to press play.</p><div id="rCatalogError" role="status">Loading track catalog…</div><div id="rCatalogUI" hidden><div class="rc-filters"><label>Search artist or title<input id="rCatalogQuery" type="search" placeholder="Artist or title"></label><label>Browse genre<select id="rCatalogGenre"></select></label><label>Choose for<select id="rCatalogAssign"><option value="0">Slot 1</option><option value="1">Slot 2</option><option value="2">Slot 3</option><option value="3">Slot 4</option></select></label></div><div id="rCatalogSlots" class="rc-slots"></div><div class="rc-actions"><button id="rCatalogShuffle" type="button" class="primary">Shuffle &amp; load 4</button><button id="rCatalogLoad" type="button">Load chosen 4</button><button id="rCatalogFill" type="button" class="small">Fill 4 previews</button></div><p class="muted">Slot genres override the browse genre for shuffle and random. Empty filters allow any genre.</p><p id="rCatalogStatus" role="status"></p><p id="rCatalogCount" aria-live="polite"></p><div id="rCatalogResults"></div><button class="small" id="rCatalogMore" type="button">Show more</button></div></section>`;
  d.showModal();
  const marker=$('rCatalogUI');const prev=()=>d.open&&$('rCatalogUI')===marker;
- const load=catalog?Promise.resolve(catalog):pending||(pending=fetch('track-catalog.json').then(r=>{if(!r.ok)throw Error('Catalog could not load');return r.json()}).then(parse).then(rows=>catalog=rows).finally(()=>{pending=null}));
+ const load=readCatalog();
  load.then(()=>{if(!prev())return;$('rCatalogError').hidden=true;marker.hidden=false;
   options($('rCatalogGenre'),'');$('rCatalogAssign').value=String(current);
   $('rCatalogQuery').oninput=()=>drawResults(true);$('rCatalogGenre').onchange=()=>drawResults(true);
@@ -90,19 +90,46 @@ async function loadPreset(marker,...buttons){
  buttons.forEach(b=>b.disabled=true);setStatus('Connecting to YouTube…');
  try{
   await ensureYouTube();if(!stillOpen())return;
-  stop();
-  tracks.forEach((t,index)=>{
-   disposeMedia(videoDecks[index]);
-   videoDecks[index]={kind:'youtube',id:t.id,start:0,players:new Map(),catalogAutoStart:index===0};
-   Object.assign(sources[index],{name:t.title,detail:t.artist+' · '+t.genre+' · YouTube',duration:0,thumb:''});
-  });
-  Object.assign(state,{source:0,lane:Math.max(0,state.assign.indexOf(0)),segment:1,solo:false,layout:false,blackout:false});
-  state.pos=state.pos.map(()=>0);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));
-  if(!activeMonitor())switchView('sequence');
-  renderAll();close();toast('Four genre sources loaded · Slot 1 starts when allowed.');
+  stop();replaceTracks(tracks,true);close();toast('Four genre sources loaded · Slot 1 starts when allowed.');
  }catch(e){if(stillOpen())setStatus((e.message||'YouTube is unavailable.')+' Existing sources were not replaced if the connection failed.')}
  finally{buttons.forEach(b=>b.disabled=false)}
 }
+function readCatalog(){
+ return catalog?Promise.resolve(catalog):pending||(pending=fetch('track-catalog.json').then(r=>{if(!r.ok)throw Error('The track library could not load.');return r.json()}).then(parse).then(rows=>catalog=rows).finally(()=>{pending=null}));
+}
+function replaceTracks(tracks,autoStart,followTransport=false){
+ tracks.forEach((t,index)=>{
+   disposeMedia(videoDecks[index]);
+   videoDecks[index]={kind:'youtube',id:t.id,start:0,players:new Map(),catalogAutoStart:autoStart&&index===0,catalogFollowTransport:followTransport};
+   Object.assign(sources[index],{name:t.title,detail:t.artist+' · '+t.genre+' · YouTube',duration:0,thumb:''});
+ });
+ Object.assign(state,{source:0,lane:Math.max(0,state.assign.indexOf(0)),segment:1,solo:false,layout:false,blackout:false});
+ state.pos=state.pos.map(()=>0);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));
+ if(!activeMonitor())switchView(state.simple?'perform':'sequence');
+ renderAll();
+}
+let shuffleInFlight;
+function shuffleAndLoad({start=true}={}){
+ if(shuffleInFlight)return shuffleInFlight;
+ if(videoDecks.some(d=>d&&d.kind!=='youtube')&&!confirm('Replace the four video slots? You can load your local videos again. Your rhythm and audio samples stay.'))return Promise.resolve(false);
+ // Handle the click synchronously so browsers can unlock audio. The starter beat
+ // plays while YouTube loads and stays available if an embed cannot start.
+ if(start&&!state.playing)togglePlay();
+ toast('Shuffling tracks…');
+ shuffleInFlight=(async()=>{
+   try{
+     await Promise.all([readCatalog(),ensureYouTube()]);
+     if(!fill())throw Error('Could not find four different tracks. Try changing the genres.');
+     replaceTracks(slots.map(s=>s.track),state.playing,true);
+     toast('Four tracks loaded. Press play on the video if YouTube asks.');
+     return true;
+   }catch(e){
+     const message=(e.message||'Could not load the tracks.')+(state.playing?' Your rhythm is still playing.':'');toast(message);throw Error(message);
+   }finally{shuffleInFlight=null}
+ })();
+ return shuffleInFlight;
+}
+window.ripperCatalog={open,shuffleAndLoad};
 const presets=document.querySelector('.legacy-presets');
 if(presets){const b=button('Genre presets',open,'primary small');b.id='rCatalogOpen';presets.after(b)}
 })();

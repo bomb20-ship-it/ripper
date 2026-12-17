@@ -29,6 +29,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .cue-actions{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.cue-actions label{display:grid;gap:3px;color:var(--muted);font-size:10px}.cue-actions input{width:93px}.cue-body .timeline svg{opacity:1}.cue-points button.marked{border-width:2px}
 #kitMeter{width:62px;height:9px;min-width:40px}
 .legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}.palette{flex-wrap:wrap}.videoPalette .paint-button{min-width:26px}</style><link rel="stylesheet" href="track-picker.css">
+<link rel="stylesheet" href="quick-mode.css">
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -184,7 +185,7 @@ function renderMix(){
  }
 }
 function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();$('patternName').textContent='PATTERN 01 · '+state.pattern;updateUndo()}
-function switchView(v){state.view=v;for(let w of ['sequence','perform','arrange','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
+function switchView(v,quiet=false){state.view=v;for(let w of ['sequence','perform','arrange','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
 state.tempoSource=-1;
@@ -646,7 +647,7 @@ function mountYouTube(entry,index,tile,monitorID){
   const rec={frame,player:null,ready:false};entry.players.set(monitorID,rec);
   const isCurrent=()=>videoDecks[index]===entry&&entry.players.get(monitorID)===rec;
   rec.player=new window.YT.Player(frame,{events:{
-    onReady:e=>{if(!isCurrent())return;rec.ready=true;const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(!state.playing){e.target.playVideo?.()}}},
+    onReady:e=>{if(!isCurrent())return;rec.ready=true;const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(entry.catalogFollowTransport?state.playing:!state.playing){e.target.playVideo?.()}}},
     onStateChange:e=>{if(!isCurrent())return;if(e.data===1||e.data===5)applyVideoTempo(index,rec);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
     onError:e=>{if(!isCurrent())return;const message={100:'Video unavailable or private.',101:'This video does not allow embedding.',150:'This video does not allow embedding.',153:'YouTube could not verify the embed. Try the full browser tab.'}[e.data]||'YouTube could not play this clip.';
       toast('Source '+slotLabel('video',index)+': '+message+' Try another URL or a local file.')},
@@ -823,5 +824,6 @@ $('sourcePresets').onclick=()=>{
 };
 
 renderChains();renderAll();
-</script><script src="track-picker.js"></script>
+</script><script src="track-picker.js?v=quick1"></script>
+<script src="quick-mode.js"></script>
 </body></html>
