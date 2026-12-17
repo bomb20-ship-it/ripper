@@ -73,6 +73,11 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .rq-shuffle-modes [hidden]{display:none!important}
 #rqShuffleEffect{margin:4px 0;line-height:1.35}
 </style>
+<style>
+.local-relink{border-color:var(--focus);color:var(--focus);white-space:nowrap}
+#app .needs-local-file [data-track-file]{display:none}
+#quickRelinkNote{margin:4px 0}
+</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -135,9 +140,9 @@ let toastTimer;function toast(s){$('toast').textContent=s;$('toast').classList.r
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function color(i){return colors[i]||colors[0]}
 function catalogEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function renderDecks(){$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(state.source===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted">'+s.bpm+' BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono">'+s.vol+'%</span><button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button></div>'+linkActions(i)+'</div></div>').join('');syncLinkActions();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
+function renderDecks(){$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(state.source===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted">'+s.bpm+' BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono">'+s.vol+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div></div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
 function selectSource(i){state.source=i;const mapped=state.assign.indexOf(i);if(state.assign[state.lane]!==i&&mapped>=0)state.lane=mapped;state.ins='source';renderAll()}
-function renderSamples(){$('samples').innerHTML=samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+s+'</span><button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button></div>').join('');document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()})}
+function renderSamples(){$('samples').innerHTML=samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button></div>').join('');document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()})}
 
 function renderMonitor(){
  for(const name of ['monitor','bigMonitor']){
@@ -432,8 +437,8 @@ function capture(type='session'){
  for(const k of ['grid','range','rangeStart','assign','pos','cueOverrides','cueFractions','mutes','sampleMute'])d[k]=state[k];
  if(type==='session'){
   d.tempoSource=state.tempoSource??-1;d.sampleVolume=state.sampleVolume||Array(6).fill(75);d.sampleSolo=state.sampleSolo||Array(6).fill(false);
-  d.video=videoDecks.map(v=>!v?null:v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:v.agentRef||'file');
-  d.audio=audioBank.map(a=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:Boolean(a));
+  d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:v.agentRef||'file');
+  d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:Boolean(a)||needsAudioRelink(i));
   d.mix=sources.map(s=>({vol:+s.vol,bpm:+s.bpm,mute:!!s.mute,solo:!!s.solo}));
   d.chains=chains.map(id=>slots(id).map(el=>el.selectedIndex));
  }
@@ -444,6 +449,7 @@ function apply(d,label){
  const full=d.type==='session',missing=[];
  stop(); undo=[];redo=[];
  if(full){
+  missingLocalAudio.clear();
   state.sampleVolume=d.sampleVolume;state.sampleSolo=d.sampleSolo;
   d.video.forEach((v,i)=>{
    const s=sources[i], m=d.mix[i];
@@ -470,7 +476,7 @@ function apply(d,label){
     }else if(!audio){disposeMedia(prior);audioBank[i]=null;samples[i]=synthNames[i]}
     else if(prior?.kind!=='file'){
       disposeMedia(prior);audioBank[i]=null;samples[i]=synthNames[i];
-      missing.push('sample '+String.fromCharCode(65+i));
+      missingLocalAudio.add(i);missing.push('sample '+String.fromCharCode(65+i));
     }
    });
   chains.forEach((id,i)=>slots(id).forEach((el,k)=>el.selectedIndex=d.chains[i][k]));
@@ -484,7 +490,7 @@ function apply(d,label){
  switchView($('app').classList.contains('ripper-quick')?'perform':'sequence',true);syncMediaMix();syncAudioBank();renderAll();
  if(full&&d.video.some(v=>v?.kind==='youtube'))ensureYouTube().then(()=>renderMonitor()).catch(()=>toast('Session restored, but YouTube is unavailable.'));
  if(full)cleanSession=capture();
- if(missing.length)dialog(label,'<p>Reload '+missing.join(', ')+' into the same slots, then load this session again to restore the cues. Empty audio slots use built-in sounds.</p>');
+ if(missing.length)toast(label+' · Relink '+missing.join(', '));
  else toast(label);
 }
 function restoreData(raw,type,label,ask=true){
@@ -503,7 +509,7 @@ function download(type){
 const fragment='#ripper=';
 function shareURL(){return location.href.split(/[?#]/)[0]+fragment+btoa(unescape(encodeURIComponent(capture()))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
 function shareRemix(){
- const local=videoDecks.some(d=>d?.kind==='file')||audioBank.some(a=>a?.kind==='file');
+ const local=videoDecks.some((d,i)=>d?.kind==='file'||needsVideoRelink(i))||audioBank.some((a,i)=>a?.kind==='file'||needsAudioRelink(i));
  const url=shareURL();
  if($('dialog').open)close();
  dialog('Share Remix',
@@ -627,6 +633,57 @@ $('saveChain').onclick=()=>toast('Pattern chain saved in demo session');$('saveR
 window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)||$('dialog').open)return;if(e.code==='Space'){e.preventDefault();togglePlay()}if(/^[1-4]$/.test(e.key))selectSource(+e.key-1);if(/^[5-8]$/.test(e.key))setPaint(String(+e.key-4));if(state.view==='perform'&&laneKeys.includes(e.key.toUpperCase())){state.lane=laneKeys.indexOf(e.key.toUpperCase());state.source=state.assign[state.lane];renderMonitor();triggerLane(state.lane,String(state.segment),true)}if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undoAction()}});
 // Files stay in this browser session; object URLs never leave the device.
 const videoDecks=Array(4).fill(null), audioBank=Array(6).fill(null);
+const missingLocalAudio=new Set();
+function needsVideoRelink(i){return !videoDecks[i]&&sources[i].detail==='Local file needed'}
+function needsAudioRelink(i){return !audioBank[i]&&missingLocalAudio.has(i)}
+function relinkButton(kind,i){
+ const slot=kind==='video'?'Video '+(i+1):'sample '+String.fromCharCode(65+i);
+ return '<button type="button" class="small local-relink" data-relink-kind="'+kind+'" data-relink-slot="'+i+'" aria-label="Relink file for '+slot+'">Relink file</button>';
+}
+function syncRelinkSlots(){
+ for(const [i,card] of Array.from($('rqTracks')?.children||[]).entries()){
+   const found=card.querySelector('.local-relink');
+   const generic=card.querySelector('[data-track-file]');
+   if(needsVideoRelink(i)&&!found)card.insertAdjacentHTML('beforeend',relinkButton('video',i));
+   if(!needsVideoRelink(i)&&found)found.remove();
+   if(generic)generic.hidden=needsVideoRelink(i);
+   card.classList.toggle('needs-local-file',needsVideoRelink(i));
+ }
+ for(const i of missingLocalAudio){if(audioBank[i])missingLocalAudio.delete(i)}
+ const notice=$('quickRelinkNote');
+ if(notice){
+  const audio=[...missingLocalAudio].map(i=>String.fromCharCode(65+i));
+  notice.hidden=!audio.length;
+  const message=audio.length?'Local audio missing in '+audio.join(', ')+'. Relink it in Studio → Audio bank.':'';
+  if(notice.textContent!==message)notice.textContent=message;
+ }
+}
+let relinkInput=null;
+document.addEventListener('click',e=>{
+ const button=e.target.closest?.('[data-relink-kind]');
+ if(!button)return;
+ const kind=button.dataset.relinkKind,i=+button.dataset.relinkSlot;
+ relinkInput?.remove();
+ const input=document.createElement('input');
+ relinkInput=input;
+ input.type='file';input.hidden=true;
+ input.accept=kind==='video'?'video/*,.mp4,.webm,.mov,.m4v':'audio/*,.wav,.mp3,.ogg,.flac,.m4a';
+ function cleanup(){input.remove();if(relinkInput===input)relinkInput=null;}
+ input.oncancel=cleanup;
+ input.onchange=()=>{
+   const stillMissing=kind==='video'?needsVideoRelink(i):needsAudioRelink(i);
+   if(input.files[0]&&stillMissing)loadMedia(kind,i,input.files[0],true);
+   cleanup();
+ };
+ document.body.append(input);input.click();
+});
+document.addEventListener('DOMContentLoaded',()=>{
+ const quick=$('rqTracks');if(quick&&!$('quickRelinkNote')){
+  quick.insertAdjacentHTML('beforebegin','<p id="quickRelinkNote" class="tiny muted" role="status" hidden></p>');
+  syncRelinkSlots();
+ }
+});
+
 const slotLabel=(kind,i)=>kind==='video'?String(i+1).padStart(2,'0'):String.fromCharCode(65+i);
 const safeName=n=>n.slice(0,100).replace(/[<>"'&`]/g,'_');
 function validAgentRef(v){
@@ -916,6 +973,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 function loadMedia(kind,index,file,direct=false){
   const tx=beginSlotLoad(kind,index,direct);
+  const relinking=kind==='video'?needsVideoRelink(index):needsAudioRelink(index);
   if(!acceptsMediaFile(kind,file)){tx.fail(kind==='video'?'Choose a video file, like MP4 or WebM, for this track.':'Choose an audio file, like WAV or MP3, for this sample slot.');tx.finish();return}
   const bank=kind==='video'?videoDecks:audioBank, el=document.createElement(kind);
   const url=URL.createObjectURL(file);
@@ -934,10 +992,10 @@ function loadMedia(kind,index,file,direct=false){
     if(!tx.active()){el.removeAttribute('src');el.load();URL.revokeObjectURL(url);tx.finish();return}
     const prior=bank[index];disposeMedia(prior);
     bank[index]={kind:'file',el,url};
-    if(kind==='video'){sources[index].name=safeName(file.name);sources[index].detail='Local video';sources[index].duration=el.duration;sources[index].thumb='';state.source=index;const lane=state.assign.indexOf(index);if(lane>=0)state.lane=lane;state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);applyVideoTempo(index);syncMediaMix()}
-    else {samples[index]=safeName(file.name);syncAudioBank()}
+    if(kind==='video'){sources[index].name=safeName(file.name);sources[index].detail='Local video';sources[index].duration=el.duration;sources[index].thumb='';state.source=index;const lane=state.assign.indexOf(index);if(lane>=0)state.lane=lane;if(!relinking){state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v)}applyVideoTempo(index);syncMediaMix()}
+    else {missingLocalAudio.delete(index);samples[index]=safeName(file.name);syncAudioBank()}
     renderAll();if(state.view==='mixer')renderMix();
-    tx.finish();tx.close();toast('Loaded '+slotLabel(kind,index)+' · '+safeName(file.name));
+    tx.finish();tx.close();toast((relinking?'Relinked ':'Loaded ')+slotLabel(kind,index)+' · '+safeName(file.name));
   };
   el.src=url;
 }
