@@ -92,6 +92,13 @@
     grid[drums][step]=drumMap[Number(token)-1];
    }
   }
+  for(let lane=0;lane<state.grid.length;lane++)for(let step=0;step<32;step++){
+   const event=state.grid[lane][step];
+   if(!loopStep(event))continue;
+   const dest=!grid[lane][step]?lane:grid.findIndex((row,r)=>!row[step]&&state.mutes[r]===state.mutes[lane]);
+   if(dest<0){notify('No room for this rhythm without replacing a loop trigger.');return;}
+   grid[dest][step]=event;
+  }
   window.ripperBeatNav?.reset();
   checkpoint();
   for(const [lane,deck] of reassigned){state.assign[lane]=deck;state.pos[lane]=35;}
