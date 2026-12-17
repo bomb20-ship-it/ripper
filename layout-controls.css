@@ -50,3 +50,24 @@
 #app.ripper-quick>.header>button#rlToggle[aria-controls="rlPanel"]{display:inline-flex!important}
 
 #app.ripper-quick #performView > #performStage + .rl-resize{display:flex!important}
+/* A focus preset fills the workspace automatically until its divider is moved. */
+#app.rl-ready:not(.ripper-quick)[data-rl-focus=output]:not(.rl-custom-height) #rlStudioStage{height:auto;min-height:0;flex:1 1 0}
+#app.rl-ready:not(.ripper-quick)[data-rl-focus=output]:not(.rl-custom-height) #rlStudioStage .monitor{height:auto;min-height:0}
+#app.rl-ready.ripper-quick[data-rl-focus=output]:not(.rl-custom-height) #performStage:not(:fullscreen){aspect-ratio:auto;max-height:none;min-height:0;height:max(220px,calc(100dvh - var(--rl-quick-top,115px) - 48px))}
+#app.rl-ready.rl-custom-height:not([data-rl-output=off]) #rlStudioStage{height:var(--rl-height);flex:0 0 var(--rl-height)}
+#app.rl-ready.rl-custom-height #performStage:not(:fullscreen){height:var(--rl-height)}
+#app.rl-ready[data-rl-focus=grid]:not(.rl-custom-gridheight) #rlSequencer{flex:1 1 0;min-height:0;height:auto}
+#app.rl-ready.rl-custom-gridheight #rlSequencer:not(:fullscreen){flex:0 0 var(--rl-grid-height);height:var(--rl-grid-height);min-height:240px}
+#app.rl-ready[data-rl-grid=off] #rlSequencer + .rl-resize{display:none!important}
+#app #rlSequencer:fullscreen{height:100dvh;width:100vw;background:var(--panel);border-radius:0}
+#app #rlSequencer:fullscreen .grid-wrap{max-height:none}
+@media(max-width:1000px){
+ #app.rl-ready.rl-custom-height:not([data-rl-output=off]) #rlStudioStage{height:auto;flex-basis:auto}
+ #app.rl-ready.rl-custom-height #rlStudioStage .monitor{height:var(--rl-height)}
+ #app.rl-ready:not(.ripper-quick)[data-rl-focus=output]:not(.rl-custom-height) #rlStudioStage .monitor{height:auto}
+}
+@media(max-width:620px){
+ #app.rl-ready[data-rl-focus=grid] #rlSequencer .grid-wrap{max-height:none}
+}
+
+#toast{pointer-events:none}
