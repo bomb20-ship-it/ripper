@@ -59,6 +59,11 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #shareRemixStatus{min-height:1.2em;margin-bottom:0}
 @media(max-width:420px){#app.ripper-quick>.header>#rqMode{margin-left:auto}}
 </style>
+<style>
+.rq-shuffle-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;color:var(--txt);font-size:13px;font-weight:650}
+.rq-shuffle-group select{flex:1;min-width:145px;width:auto}
+#rqShuffleGroupHint{margin:0 0 6px}
+</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -1326,7 +1331,7 @@ $('sourcePresets').onclick=()=>{
 };
 
 renderChains();renderAll();
-</script><script src="track-picker.js?v=video-chops2"></script>
+</script><script src="track-picker.js?v=shuffle-groups"></script>
 <script src="quick-mode.js?v=video-chops2"></script>
 <script src="ripper-themes.js"></script>
 <script src="agent-presets.js?v=autostart1"></script>

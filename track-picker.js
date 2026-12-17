@@ -2,6 +2,75 @@
 'use strict';
 const $ = s => document.getElementById(s);
 const slots = Array.from({length:4},()=>({genre:'',track:null}));
+const GROUP_KEY='ripper.shuffle-group.v1', SLOT_KEY='ripper.shuffle-slot-genres.v1';
+const shuffleGroups=[
+ {id:'club',name:'Club & Dance',genres:['Dance and Electronic','Latin','Afrobeats']},
+ {id:'rap',name:'Rap & R&B',genres:['Rap','R&B','R&B and Hip-Hop','Rhythmic']},
+ {id:'pop',name:'Pop Mix',genres:['Pop','Adult Pop','Adult Contemporary']},
+ {id:'rock',name:'Rock & Alternative',genres:['Rock and Alternative']},
+ {id:'country',name:'Country',genres:['Country']},
+ {id:'jazz',name:'Smooth Jazz',genres:['Smooth Jazz']},
+ {id:'gospel',name:'Gospel & Christian',genres:['Gospel','Christian']},
+ {id:'custom',name:'My Slot Genres'},
+ {id:'all',name:'Full Library'}
+];
+let selectedGroup='club';
+try{
+ const id=localStorage.getItem(GROUP_KEY);
+ if(shuffleGroups.some(g=>g.id===id))selectedGroup=id;
+ const saved=JSON.parse(localStorage.getItem(SLOT_KEY)||'[]');
+ if(Array.isArray(saved))slots.forEach((s,i)=>{if(typeof saved[i]==='string')s.genre=saved[i]});
+}catch{}
+function setShuffleGroup(id){
+ selectedGroup=shuffleGroups.some(g=>g.id===id)?id:'club';
+ try{localStorage.setItem(GROUP_KEY,selectedGroup)}catch{}
+ const picker=$('rqShuffleGroup');
+ if(picker)picker.value=selectedGroup;
+ updateGroupHint();
+}
+function updateGroupHint(){
+ const note=$('rqShuffleGroupHint');if(!note)return;
+ const custom=slots.map(s=>s.genre).filter(Boolean);
+ const group=shuffleGroups.find(g=>g.id===selectedGroup);
+ const hint=group.id==='custom'?
+   (custom.length?'Using your slot genres.':'Set at least one slot genre in Pick Genres.'):'';
+ if(note.textContent!==hint)note.textContent=hint;
+ note.hidden=!hint;
+}
+function onSlotGenreChanged(){
+ try{localStorage.setItem(SLOT_KEY,JSON.stringify(slots.map(s=>s.genre)))}catch{}
+ if(slots.some(s=>s.genre))setShuffleGroup('custom');
+ else if(selectedGroup==='custom')setShuffleGroup('club');
+}
+function pickFromGroup(group,slotGenres,currentIds){
+ const available=new Set(catalog.map(t=>t.genre));
+ const specified=slotGenres.filter(g=>available.has(g));
+ if(group.id==='custom'&&!specified.length)throw Error('Set at least one slot genre in Pick Genres first.');
+ const candidates=slots.map((_,i)=>{
+   const preferred=slotGenres[i];
+   const allowed=group.id==='custom'?(available.has(preferred)?[preferred]:specified):group.genres;
+   return unique(catalog.filter(t=>!allowed||allowed.includes(t.genre)));
+ });
+ // Try four fresh videos first. Relax only the recent-video exclusion, not the group.
+ const fresh=candidates.map(row=>row.filter(t=>!currentIds.has(t.id)));
+ const picks=matchFour(fresh)||matchFour(candidates);
+ if(!picks)throw Error('Could not find four different tracks in '+group.name+'. Choose another group or change the slot genres.');
+ return picks;
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const button=$('rqShufflePlay');if(!button)return;
+ const holder=document.createElement('label');
+ holder.className='rq-shuffle-group';
+ holder.innerHTML='<span>Shuffle from</span><select id="rqShuffleGroup" aria-label="Shuffle group"></select>';
+ const select=holder.querySelector('select');
+ for(const g of shuffleGroups)select.append(new Option(g.name,g.id));
+ select.value=selectedGroup;
+ select.onchange=()=>setShuffleGroup(select.value);
+ const note=document.createElement('p');note.className='tiny muted';note.id='rqShuffleGroupHint';note.hidden=true;note.setAttribute('role','status');
+ button.before(holder);holder.after(note);
+ updateGroupHint();
+});
+
 let catalog, pending, hits=[], shown=40, current=0;
 const normalize=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
 const matching=(t,q)=>normalize(q).trim().split(/\s+/).every(w=>t.key.includes(w));
@@ -14,9 +83,9 @@ function parse(data){
 function pool(i,q='',fallback=''){const g=slots[i].genre||fallback;return unique(catalog.filter(t=>(!g||g===t.genre)&&matching(t,q)))}
 function pick(i,t){if(!t||slots.some((s,j)=>j!==i&&s.track?.id===t.id))return false;slots[i].track=t;return true}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function fill(q='',fallback=''){
+function matchFour(rows){
  const ids=new Map(), picks=[];
- const candidates=slots.map((_,i)=>shuffle(pool(i,q,fallback)));
+ const candidates=rows.map(row=>shuffle(row.slice()));
  function add(i,seen){
   for(const t of candidates[i]){
    if(seen.has(t.id))continue;
@@ -25,7 +94,12 @@ function fill(q='',fallback=''){
   }
   return false;
  }
- for(let i=0;i<4;i++)if(!add(i,new Set()))return false;
+ for(let i=0;i<4;i++)if(!add(i,new Set()))return null;
+ return picks;
+}
+function fill(q='',fallback=''){
+ const picks=matchFour(slots.map((_,i)=>pool(i,q,fallback)));
+ if(!picks)return false;
  picks.forEach((t,i)=>{slots[i].track=t});return true;
 }
 const el=(tag,txt)=>{const a=document.createElement(tag);if(txt)a.textContent=txt;return a};
@@ -38,7 +112,7 @@ function drawSlots(){
  slots.forEach((s,i)=>{
   const box=el('div');box.className='rc-slot';const heading=el('strong','Slot '+(i+1));box.append(heading);
   const genre=el('select');genre.setAttribute('aria-label','Genre for slot '+(i+1));options(genre,s.genre);
-  genre.onchange=()=>{s.genre=genre.value;current=i;$('rCatalogAssign').value=String(i);drawSlots();drawResults(true);setStatus('Slot '+(i+1)+' genre changed. Its current preview is unchanged.')};box.append(genre);
+  genre.onchange=()=>{s.genre=genre.value;onSlotGenreChanged();current=i;$('rCatalogAssign').value=String(i);drawSlots();drawResults(true);setStatus(selectedGroup==='custom'?'Quick Shuffle now uses My Slot Genres. Your current previews are unchanged.':'Custom genres cleared. Club & Dance is the default shuffle group.')};box.append(genre);
   const name=el('span',s.track?s.track.artist+' — '+s.track.title:'No preview selected');name.className='rc-track';box.append(name);
   if(s.track)box.append(link(s.track));
   const actions=el('div');actions.className='rc-actions';
@@ -150,17 +224,21 @@ let shuffleInFlight;
 function shuffleAndLoad({start=true}={}){
  if(shuffleInFlight)return shuffleInFlight;
  if(videoDecks.some(d=>d&&d.kind==='file')&&!confirm('Replace the four video slots? You can load your local videos again. Your rhythm and audio samples stay.'))return Promise.resolve(false);
+ const group=shuffleGroups.find(g=>g.id===selectedGroup), slotGenres=slots.map(s=>s.genre);
+ if(group.id==='custom'&&!slotGenres.some(Boolean))return Promise.reject(Error('Set at least one slot genre in Pick Genres first.'));
+ const previousIds=new Set(videoDecks.filter(d=>d?.kind==='youtube').map(d=>d.id));
  const canDemo=start&&isVideoStarter()&&videoDecks.every(d=>!d||d.kind==='bundled');
  const held=(start||state.playing)?startVideoBuffer():null;
  if(start&&!state.playing)togglePlay();
- toast('Shuffling tracks…');
+ toast('Shuffling '+group.name+'…');
  shuffleInFlight=(async()=>{
    try{
      await Promise.all([readCatalog(),ensureYouTube()]);
-     if(!fill())throw Error('Could not find four different tracks. Try changing the genres.');
-     replaceTracks(slots.map(s=>s.track),state.playing,true);finishVideoBuffer(held,true);
+     const picks=pickFromGroup(group,slotGenres,previousIds);
+     picks.forEach((t,i)=>{slots[i].track=t});
+     replaceTracks(picks,state.playing,true);finishVideoBuffer(held,true);
      if(start&&isVideoStarter()&&state.playing)watchVideoAudio(videoDecks.slice());
-     toast('Four tracks loaded. Press play on the video if YouTube asks.');
+     toast(group.name+' · Four tracks loaded. Press play on the video if YouTube asks.');
      return true;
    }catch(e){
      finishVideoBuffer(held,false);
@@ -174,3 +252,4 @@ window.ripperCatalog={open,shuffleAndLoad};
 const presets=document.querySelector('.legacy-presets');
 if(presets){const b=button('Genre presets',open,'primary small');b.id='rCatalogOpen';presets.after(b)}
 })();
+
