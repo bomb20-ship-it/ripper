@@ -81,7 +81,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app .needs-local-file [data-track-file]{display:none}
 #quickRelinkNote{margin:4px 0}
 </style>
-<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=5"></head>
+<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=6"></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -1644,50 +1644,79 @@ renderChains();renderAll();
   syncAudioBank();
  }
  let shuffleWatch=null,shuffleWarmUntil=0;
- let autoOn=false, autoSteps=0, autoBase=null;
+ let autoOn=false, autoSteps=0, autoBase=null, pendingBeat=null;
+ const poolKey='ripper.beat-pool.v1';
+ let chosenStyles=dStyles.map((_,i)=>i);
+ try{const saved=JSON.parse(localStorage.getItem(poolKey)||'null');if(Array.isArray(saved)){const valid=chosenStyles.filter(i=>saved.includes(i));if(valid.length)chosenStyles=valid;}}catch{}
  function autoStatus(message){
   const node=q('rqMessage');if(node)node.textContent=message;
  }
+ function resetBeatClock(){autoSteps=0;autoBase=state.grid;}
+ function currentBeat(){return dStyles.findIndex(style=>String(state.pattern).includes(style));}
+ function stepBeat(dir,from){
+  const at=chosenStyles.indexOf(from);
+  return at<0?chosenStyles[dir<0?chosenStyles.length-1:0]:chosenStyles[(at+dir+chosenStyles.length)%chosenStyles.length];
+ }
+ function changeBeat(next){
+  const index=Number(next);
+  pendingBeat=null;
+  try{
+   const fresh=recipeGrid('drums',index,null);
+   checkpoint();
+   state.grid=fresh.grid;
+   state.pattern='Beat · '+dStyles[index];
+   resetBeatClock();
+   renderMatrix();q('patternName').textContent='PATTERN 01 · '+state.pattern;
+   autoStatus(dStyles[index]+' · '+getMasterBpm()+' BPM'+(autoOn?' · Auto beat':''));
+  }catch(e){resetBeatClock();autoStatus(e.message||'Could not change the beat.');}
+ }
+ function recordingBeatLock(){
+  const record=q('recOut');
+  return record?.classList.contains('rec-active')||record?.disabled||record?.textContent?.includes('Cancel armed');
+ }
  window.ripperAutoBeat={
   enabled:()=>autoOn,
+  styles:()=>dStyles.slice(),
+  selected:()=>chosenStyles.slice(),
+  select(index,on){
+   const next=chosenStyles.filter(i=>i!==index);
+   if(on&&Number.isInteger(index)&&dStyles[index])next.push(index);
+   if(!next.length)return false;
+   chosenStyles=next.sort((a,b)=>a-b);
+   if(pendingBeat!=null&&!chosenStyles.includes(pendingBeat))pendingBeat=null;
+   try{localStorage.setItem(poolKey,JSON.stringify(chosenStyles));}catch{}
+   resetBeatClock();
+   return true;
+  },
   toggle(){
-   autoOn=!autoOn;this.reset();
-   autoStatus(autoOn?'Auto beat on · changes every 4 bars · keeps videos and tempo':'Auto beat off · looping the current beat');
+   autoOn=!autoOn;resetBeatClock();
+   autoStatus(autoOn?(chosenStyles.length>1?'Auto beat on · steps through selected styles every 4 bars':'Auto beat on · select another style to cycle'):'Auto beat off · looping the current beat');
    return autoOn;
   },
-  reset(){autoSteps=0;autoBase=state.grid;},
+  step(dir){
+   const next=stepBeat(dir<0?-1:1,pendingBeat??currentBeat());
+   if(state.playing||busy||recordingBeatLock()){pendingBeat=next;autoStatus(dStyles[next]+' · queued for the next bar');}
+   else changeBeat(next);
+  },
+  reset(){pendingBeat=null;resetBeatClock();},
   tick(step,missed){
-   if(!autoOn)return;
-   if(autoBase!==state.grid)this.reset();
-   const record=q('recOut');
-   if(busy||document.hidden||missed||record?.classList.contains('rec-active')||record?.disabled||
-      record?.textContent?.includes('Cancel armed'))return;
-   if(step===state.rangeStart&&autoSteps>=64&&performance.now()>=shuffleWarmUntil){
-    const group=q('rqShuffleGroup')?.value||'club';
-    const pool=groupStyles[group]||groupStyles.all;
-    const active=dStyles.findIndex(style=>String(state.pattern).includes(style));
-    const next=draw(pool.filter(i=>i!==active));
-    if(next==null){this.reset();return;}
-    try{
-     const fresh=recipeGrid('drums',next,null);
-     checkpoint();
-     state.grid=fresh.grid;
-     state.pattern='Auto beat · '+dStyles[next];
-     this.reset();
-     renderMatrix();q('patternName').textContent='PATTERN 01 · '+state.pattern;
-     autoStatus(dStyles[next]+' · '+getMasterBpm()+' BPM · Auto beat');
-    }catch(e){this.reset();autoStatus(e.message||'Could not change the beat.');}
-   }
+   if(!autoOn&&pendingBeat==null)return;
+   if(autoBase!==state.grid)resetBeatClock();
+   if(busy||document.hidden||missed||recordingBeatLock())return;
+   if(pendingBeat!=null&&(step===state.rangeStart||step%16===0))changeBeat(pendingBeat);
+   else if(autoOn&&chosenStyles.length>1&&step===state.rangeStart&&autoSteps>=64&&performance.now()>=shuffleWarmUntil)changeBeat(stepBeat(1,currentBeat()));
    autoSteps++;
   }
  };
  const fallbackNames=['Copper Signal','Glass Current','Violet Relay','Green Module'];
  function watchShuffledSources(){
   clearTimeout(shuffleWatch);
-  const expected=videoDecks.slice(),grid=state.grid,recipe=JSON.stringify(grid);
+  const expected=videoDecks.slice(),grid=state.grid;
+  const videoPlan=()=>JSON.stringify([state.rangeStart,state.range,state.assign,state.grid.map(r=>r.map(c=>isVideoStep(c)?c:''))]);
+  const recipe=videoPlan();
   const scheduled=new Set(state.assign.filter((_,lane)=>!state.mutes[lane]&&grid[lane].slice(state.rangeStart,state.rangeStart+state.range).some(isVideoStep)));
   if(scheduled.size<2)return;
-  const stillCurrent=()=>state.playing&&state.grid===grid&&JSON.stringify(grid)===recipe&&expected.every((d,i)=>d===videoDecks[i]);
+  const stillCurrent=()=>state.playing&&videoPlan()===recipe&&expected.every((d,i)=>d===videoDecks[i]);
   const warmDelay=Math.min(22000,Math.max(8500,state.range*30000/getMasterBpm()));
   shuffleWarmUntil=performance.now()+warmDelay+900;
   shuffleWatch=setTimeout(async()=>{
@@ -1782,4 +1811,4 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=3"></script><script defer src="minimal-quick.js?v=3"></script></body></html>
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=3"></script><script defer src="minimal-quick.js?v=4"></script></body></html>
