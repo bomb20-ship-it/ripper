@@ -56,6 +56,8 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app.ripper-quick>.header{flex-wrap:wrap;column-gap:8px;row-gap:6px}
 .share-remix-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .share-remix-copy input{width:100%;min-width:0}
+.share-remix-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.share-remix-copy{grid-template-columns:minmax(0,1fr)}
 #shareRemixStatus{min-height:1.2em;margin-bottom:0}
 @media(max-width:420px){#app.ripper-quick>.header>#rqMode{margin-left:auto}}
 </style>
@@ -560,6 +562,7 @@ async function readLink(url){
   return new TextDecoder('utf-8',{fatal:true}).decode(data);
  }catch{throw Error(damagedLink);}
 }
+const nativeShortOrigin='https://r.davidskiba.chatgpt.site';
 async function shareRemix(){
  const local=videoDecks.some((d,i)=>d?.kind==='file'||needsVideoRelink(i))||audioBank.some((a,i)=>a?.kind==='file'||needsAudioRelink(i));
  const preparing=shareURL();
@@ -567,21 +570,46 @@ async function shareRemix(){
  dialog('Share Remix',
   '<p>Send this link so someone can open your remix and make it their own.</p>'+
   (local?'<p class="muted">Files from your device aren’t included. The recipient will need their own copies in the same slots.</p>':'')+
+  '<p class="tiny muted">A short link saves an unlisted snapshot. Anyone with the link can open it.</p>'+
   '<label for="remixShareUrl">Session link</label><div class="share-remix-copy">'+
-  '<input id="remixShareUrl" type="text" readonly spellcheck="false"><button class="primary" type="button" id="remixShareCopy" disabled>Copy link</button></div><p id="shareRemixStatus" role="status"></p>');
- const field=$('remixShareUrl'),button=$('remixShareCopy'),status=$('shareRemixStatus');
+  '<input id="remixShareUrl" type="text" readonly spellcheck="false"></div><div class="share-remix-actions">'+
+  '<button class="primary" type="button" id="remixShareShort" disabled>Copy short link</button>'+
+  '<button type="button" id="remixShareCopy" disabled>Copy full link</button></div><p id="shareRemixStatus" role="status"></p>');
+ const field=$('remixShareUrl'),button=$('remixShareCopy'),short=$('remixShareShort'),status=$('shareRemixStatus');
  status.textContent='Preparing link…';
  let url;
  try{url=await preparing;}catch(e){if($('shareRemixStatus')===status)status.textContent=e.message||'Could not create a remix link.';return;}
  if(!$('dialog').open||$('remixShareUrl')!==field)return;
  field.value=url;
  button.disabled=false;status.textContent='';
+ const token=new URL(url).hash.slice(fragment.length);
+ const shortAvailable=token.startsWith(compactMarker)&&token.length<=8192;
+ short.disabled=!shortAvailable;
+ short.title=shortAvailable?'Create and copy an unlisted Ripper link':'Use the full link for this session';
  field.onclick=()=>field.select();
- button.onclick=async()=>{
-  try{await navigator.clipboard.writeText(url);button.textContent='Copied ✓';status.textContent='Remix link copied.'}
+ let savedShort=null;
+ const copyValue=async(value,label)=>{
+  field.value=value;
+  try{await navigator.clipboard.writeText(value);status.textContent=label+' copied.'}
   catch{field.focus();field.select();status.textContent='Press Ctrl+C or ⌘C to copy the selected link.'}
  };
- button.focus();
+ button.onclick=()=>copyValue(url,'Full link');
+ short.onclick=async()=>{
+  if(savedShort){await copyValue(savedShort,'Short link');return;}
+  short.disabled=true;status.textContent='Creating short link…';
+  try{
+   const r=await fetch(nativeShortOrigin+'/api/links',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),signal:AbortSignal.timeout(8000)});
+   if(!r.ok)throw Error('Could not create a short link.');
+   const x=await r.json(), shortURL=new URL(x.url);
+   if(shortURL.origin!==nativeShortOrigin||!/^\/[A-Za-z0-9_-]{16}$/.test(shortURL.pathname)||shortURL.search||shortURL.hash)throw Error('Unexpected short link.');
+   if(!$('dialog').open||$('remixShareUrl')!==field)return;
+   savedShort=shortURL.href;
+   await copyValue(savedShort,'Short link');
+  }catch{if($('remixShareUrl')===field)status.textContent='Short link unavailable right now. You can still copy the full link.';}
+  finally{short.disabled=false;}
+ };
+ (shortAvailable?short:button).focus();
 }
 $('shareRemix').onclick=shareRemix;
 let shareOpenToken=0;
