@@ -497,11 +497,54 @@ function project(){
  });
 }
 $('project').onclick=project;
+const publicStarter = {"version":1,"type":"session","bpm":122,"pattern":"SF01 · Basement Velvet","grid":[["A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","C","","C","","","","C","","C","","C","","","","C","","C","","C","","","","C","","C","","C","","","","C"],["","","","","D","","","","","","","","D","","","","","","","","D","","","","","","","","D","","",""],["","","E","","","","E","","","","E","","","","E","","","","E","","","","E","","","","E","","","","E",""],["","","","","","","","F","","","","","","","","F","","","","","","","F","","","","","","","","","F"],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","","1","1","","","3","","","1","1","","","","3","1","","2","","3","","","","2","","2","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","1","","","","","","","","","","","","","","3","","","","","","","","3","","","","","","","",""],["","","","","","","","","","","2","","","","","","2","","","","","","","","2","","","","","","",""]],"range":32,"rangeStart":0,"assign":[0,1,2,3,1,1,2,1,2,2,2,2,2,1,0,2],"pos":[0,0,0,0,72.22,50.05,84.72,72.7,76.7,76.67,83.33,90.1,96.67,100,0,0],"cueOverrides":[[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[65.78040586704688,115.4768203633806,151.23966070186373,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[317.22356658230945,null,196.71249734404265,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null]],"cueFractions":[[0.18,0.44,0.72,null,null,null,null,null,null,null],[0.3,0.64,null,null,null,null,null,null,null,null],[0.42,0.59,null,null,null,null,null,null,null,null],[0.2,0.7,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null]],"mutes":[false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false],"sampleMute":[false,false,false,false,false,false],"tempoSource":-1,"sampleVolume":[74,65,49,59,46,54],"sampleSolo":[false,false,false,false,false,false],"video":[{"kind":"youtube","id":"oHy3AvMtBlM","start":0},{"kind":"youtube","id":"uy3FzCZjP1k","start":0},{"kind":"youtube","id":"3nxq0f8-VU0","start":0},{"kind":"youtube","id":"C3uhKNDCbZA","start":0}],"audio":["signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01"],"mix":[{"vol":85,"bpm":50,"mute":false,"solo":false},{"vol":73,"bpm":84,"mute":false,"solo":false},{"vol":60,"bpm":120,"mute":false,"solo":false},{"vol":65,"bpm":84,"mute":false,"solo":false}],"chains":[[7,19,30,0,0,0,0,0,0,0,0,0,0,0,0,0],[11,5,4,10,0,0,0,0,0,0,0,0,0,0,0,0]]};
+function startPublicStarter(){
+  const item=audioBank[0], el=item?.el;
+  if(!el)return;
+  const originalGrid=state.grid;
+  let cancelled=false,timer;
+  const cancel=e=>{
+    if(e.target.closest?.('button,input,select,.step,.deck')){
+      cancelled=true;
+      drop();
+      if(!state.playing)el.pause();
+    }
+  };
+  const drop=()=>{clearTimeout(timer);document.removeEventListener('pointerdown',cancel,true);document.removeEventListener('keydown',cancel,true)};
+  const untouched=()=>!cancelled&&!state.playing&&audioBank[0]===item&&state.pattern===publicStarter.pattern&&state.grid===originalGrid;
+  function showPlayPrompt(){
+    if(!untouched()||$('startupSound'))return;
+    const hint=document.createElement('div'), label=document.createElement('span'), button=document.createElement('button');
+    hint.id='startupSound';hint.className='startup-sound';hint.setAttribute('role','status');
+    label.textContent='Basement Velvet is loaded.';
+    button.type='button';button.className='small primary';button.textContent='Play Basement Velvet';
+    button.onclick=()=>{hint.remove();if(!state.playing)togglePlay();};
+    hint.append(label,button);
+    const shell=$('app').querySelector('.shell');shell.before(hint);
+  }
+  async function attempt(){
+    if(!untouched())return;
+    document.addEventListener('pointerdown',cancel,true);
+    document.addEventListener('keydown',cancel,true);
+    try{
+      await Promise.race([el.play(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio not ready')),3000)})]);
+      if(!untouched())return;
+      el.pause();
+      togglePlay(true);
+    }catch{
+      if(untouched()){el.pause();showPlayPrompt();}
+    }finally{drop()}
+  }
+  if(document.visibilityState==='hidden')showPlayPrompt();else void attempt();
+}
+
 window.addEventListener('DOMContentLoaded',()=>{
  initial=sources.map(s=>({...s}));factory=capture();
  try{
   if(location.hash.startsWith(fragment)){restoreData(readLink(location.href),'session','Shared session loaded');return}
-  const raw=localStorage.getItem(key);if(raw)restoreData(raw,'session','Default loaded',false);
+  const raw=localStorage.getItem(key);if(raw){restoreData(raw,'session','Default loaded',false);return;}
+  apply(check(JSON.parse(JSON.stringify(publicStarter)),'session'),'Basement Velvet loaded');
+  startPublicStarter();
  }catch(e){report(e)}
 });
 })();
