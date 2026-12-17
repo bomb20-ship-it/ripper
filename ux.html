@@ -109,7 +109,29 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
   box-shadow:0 0 0 2px color-mix(in srgb,var(--focus,#63cddd) 45%,transparent);
  }
 }
-</style></head>
+</style><style>
+#cueDetailToggle[aria-expanded=true]{border-color:var(--deck);color:var(--deck)}
+#cueZoomWindow{position:absolute;inset-block:0;pointer-events:none;background:color-mix(in srgb,var(--deck) 18%,transparent);border-inline:1px solid var(--deck)}
+#cueDetail[hidden],#cueZoomWindow[hidden],#cueDetail [hidden]{display:none}
+#cueDetail{flex:none;min-width:0;margin:0 0 11px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel,#191d20)}
+.cue-detail-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.cue-detail-row label{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
+.cue-detail-row input[type=number]{width:94px}
+#cueDetailTime{color:var(--deck);font-variant-numeric:tabular-nums}
+#cueDetailTrack{height:61px;margin:9px 0 4px;display:block;touch-action:manipulation}
+#cueDetailTrack[aria-disabled=true]{cursor:default}
+#cueDetailTickLayer{position:absolute;inset:0;pointer-events:none}
+.cue-detail-tick{position:absolute;inset-block:0;border-left:1px solid var(--line)}
+.cue-detail-mark{position:absolute;top:3px;bottom:0;border-left:1px solid var(--deck);color:var(--deck);font:10px monospace;opacity:.65}
+.cue-detail-mark.current{border-width:2px;opacity:1;z-index:1}
+.cue-detail-mark span{display:inline-block;padding:2px 3px;background:#101417;white-space:nowrap;transform:translateX(1px)}
+.cue-detail-mark.end span{transform:translateX(-100%)}
+.cue-detail-ruler{display:flex;justify-content:space-between;margin-bottom:8px;font:10px monospace;color:var(--muted)}
+#cuePan{flex:1;min-width:86px}
+#cuePanRow{margin-top:8px}
+.cue-detail-actions{margin-top:8px}
+</style>
+</head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -132,8 +154,26 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div id="sequenceView" style="display:flex;flex-direction:column;flex:1;min-height:0">
  <div class="stage">
  <div class="monitor"><div class="card-head"><span class="label">Output preview</span><div class="spacer"></div><button class="small ghost" id="solo">Solo</button><button class="small ghost" id="blackout">◼</button><button class="small ghost" id="gridMode" title="Toggle all four sources">4-up</button><button class="small" id="monitorFull" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="monitor-view" id="monitor"></div></div>
- <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click timeline or type seconds</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div></div>
+ <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button type="button" class="small" id="cueDetailToggle" aria-expanded="false" aria-controls="cueDetail" title="Open the precision cue editor">Zoom</button><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div id="cueZoomWindow" hidden></div><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click timeline or type seconds</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div></div>
  </div>
+ <section id="cueDetail" aria-labelledby="cueDetailHeading" hidden>
+ <div class="cue-detail-row"><strong id="cueDetailHeading">Cue detail</strong><span id="cueDetailName" class="muted tiny"></span><span id="cueDetailTime" class="mono"></span><div class="spacer"></div><button type="button" id="closeCueDetail" class="small ghost">Close detail</button></div>
+ <div class="cue-detail-row cue-detail-actions">
+ <label>Zoom window <select id="cueZoomSize"><option value=".5">0.5 s</option><option value="1">1 s</option><option value="2" selected>2 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="30">30 s</option></select></label>
+ <label>Snap clicks <select id="cueZoomSnap"><option value="0">Off</option><option value=".01">10 ms</option><option value=".05">50 ms</option><option value=".1">100 ms</option></select></label>
+ <label>Preview length <select id="cueZoomPreview"><option value="250">0.25 s</option><option value="500">0.5 s</option><option value="750" selected>0.75 s</option><option value="1000">1 s</option></select></label>
+ </div>
+ <div id="cueDetailTrack" class="timeline" tabindex="0" role="slider" aria-label="Cue position in zoomed timeline" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-describedby="cueDetailHint"><div id="cueDetailTickLayer" aria-hidden="true"></div></div>
+ <div class="cue-detail-ruler" aria-hidden="true"><span id="cueDetailFrom"></span><span id="cueDetailMid"></span><span id="cueDetailTo"></span></div>
+ <div class="cue-detail-row">
+ <label>Exact seconds <input id="cueDetailSeconds" type="number" step=".001" min="0"></label>
+ <label>Nudge step <select id="cueNudgeStep"><option value=".001">1 ms</option><option value=".01" selected>10 ms</option><option value=".05">50 ms</option><option value=".1">100 ms</option></select></label>
+ <button type="button" id="cueNudgeBack" class="small" aria-label="Nudge cue earlier">−</button><button type="button" id="cueNudgeForward" class="small" aria-label="Nudge cue later">+</button>
+ <button type="button" id="cueDetailAudition" class="small">▶ Preview cue</button>
+ </div>
+ <div class="cue-detail-row" id="cuePanRow"><label for="cuePan">Pan view</label><input id="cuePan" type="range" min="0" max="0" step="any" value="0"><button type="button" id="cueZoomCenter" class="small">Center on cue</button></div>
+ <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
+ </section>
  <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><button class="small" id="saveBarSet" title="Save a copy of the active play range">Save bar set</button><button class="small ghost" id="showBarArrange">Arrange ↗</button><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label">Segment</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Sample</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Erase steps">⌫ Erase</button><div class="spacer"></div><span class="tiny muted">Paint · drag · right-click to erase</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
@@ -453,6 +493,7 @@ function renderCue(){
    return '<line x1="'+x+'" y1="0" x2="'+x+'" y2="40" stroke="'+color(index)+'" stroke-width="'+(i+1===state.segment?2:1)+'" opacity=".65"/>';
  }).join('');
  $('wave').innerHTML=ticks;
+ renderCueDetail(lane,index,duration,seconds,entry);
 }
 function setPaint(v){state.paint=v;renderPalette()}
 function renderPalette(){$('videoPalette').innerHTML=Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="paint-button '+(state.paint===String(n)?'active':'')+'" data-paint="'+n+'">'+n+'</button>').join('');$('audioPalette').innerHTML=[...audioLetters,...(audioStep(state.paint)&&state.paint.length>1?[state.paint]:[])].map(s=>{return '<button class="paint-button audio '+(state.paint===s?'active':'')+'" data-paint="'+s+'">'+s+'</button>'}).join('');document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>setPaint(b.dataset.paint));$('erase').classList.toggle('active',state.paint==='erase')}
@@ -680,7 +721,7 @@ function loadDialog(){chooseMedia("video")}
 const actions={mutate,randomCue,randomAll,range:setRange,undo:undoAction,close,load:loadDialog,audition:()=>triggerLane(state.lane,state.ins==='step'?state.grid[state.lane][state.step]:String(state.segment),true),capture:captureMediaCue,resetCue:()=>{checkpoint();state.cueOverrides[state.lane][state.segment-1]=null;renderAll();toast('Reset cue '+state.segment+' to its default')},remap:()=>toast('Remap mode: choose a key (concept)'),muteLane:()=>{state.mutes[state.lane]=!state.mutes[state.lane];renderAll()},preset};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));document.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{state.ins=b.dataset.ins;renderInspector();renderMatrix()});$('play').onclick=togglePlay;$('stop').onclick=stop;$('undo').onclick=undoAction;$('redo').onclick=redoAction;$('load').onclick=loadDialog;$('audioLoad').onclick=()=>chooseMedia('audio',0);$('audioSetup').onclick=$('loopOptions').onclick=()=>showSampleBank();$('videoLoopOptions').onclick=()=>openVideoLoopFit();
 $('browse').onclick=()=>{const names=[VIDEO_STARTER,...Object.keys(musicRecipes)];dialog('Playback presets','<p class="muted">Video Chops plays your video slots in order 1, 2, 1, 2, 3, 4. The grooves below use the audio bank. Loading a preset replaces the grid; Undo restores it.</p><div class="preset-list">'+names.map((p,i)=>'<button data-preset="'+i+'">▶ '+p+'</button>').join('')+'</div>');document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>preset(names[+b.dataset.preset]))};$('savePattern').onclick=()=>{dialog('Save current pattern','<label class="label">Pattern name</label><input type="text" id="patSave" maxlength="100"><button class="primary" id="patSaveBtn" style="margin-top:12px">Save pattern</button>');$('patSave').value=state.pattern;$('patSaveBtn').onclick=()=>{state.pattern=$('patSave').value||'Untitled';renderAll();close();toast('Pattern named for this demo session')}};
-$('timeline').onclick=e=>{const rect=$('timeline').getBoundingClientRect();if(rect.width>0&&setCueAt((e.clientX-rect.left)/rect.width*sources[state.assign[state.lane]].duration))previewSelectedCue()};$('randomCue').onclick=randomCue;$('erase').onclick=()=>setPaint('erase');$('mutate').onclick=mutate;$('clear').onclick=()=>{checkpoint();state.grid=state.grid.map(()=>Array(32).fill(''));renderAll();toast('Pattern cleared · undo available')};$('generate').onclick=()=>{dialog('Generate pattern','<div class="field"><span class="label">Lane</span><select id="genLane">'+laneKeys.map((k,i)=>'<option value="'+i+'">'+k+'</option>').join('')+'</select></div><div class="field"><span class="label">Instrument</span><select><option>Kick</option><option>Snare</option><option>Hi-hat</option></select></div><div class="field"><span class="label">Rhythm</span><select id="genPat"><option>Four on the Floor</option><option>Breakbeat / DnB</option><option>Trap Half-Time</option><option>Jungle Chop</option></select></div><div class="field"><span class="label">Fill / density</span><input id="genFill" type="range" value="65"></div><button class="primary" id="genApply">Generate into lane</button>');$('genApply').onclick=()=>{checkpoint();let r=+$('genLane').value,dens=+$('genFill').value/100,style=$('genPat').selectedIndex;state.grid[r]=state.grid[r].map((_,i)=>(style===0?i%4===0:style===1?i%8===0||i%8===5:style===2?i%16===8:i%3===0)&&Math.random()<dens?state.paint==='erase'?'1':state.paint:'');renderAll();close();toast('Generated in lane '+laneKeys[r])}};
+$('timeline').onclick=e=>{const rect=$('timeline').getBoundingClientRect();if(rect.width>0){delete $('cueDetail').dataset.pinned;if(setCueAt((e.clientX-rect.left)/rect.width*sources[state.assign[state.lane]].duration))previewSelectedCue()}};$('randomCue').onclick=randomCue;$('erase').onclick=()=>setPaint('erase');$('mutate').onclick=mutate;$('clear').onclick=()=>{checkpoint();state.grid=state.grid.map(()=>Array(32).fill(''));renderAll();toast('Pattern cleared · undo available')};$('generate').onclick=()=>{dialog('Generate pattern','<div class="field"><span class="label">Lane</span><select id="genLane">'+laneKeys.map((k,i)=>'<option value="'+i+'">'+k+'</option>').join('')+'</select></div><div class="field"><span class="label">Instrument</span><select><option>Kick</option><option>Snare</option><option>Hi-hat</option></select></div><div class="field"><span class="label">Rhythm</span><select id="genPat"><option>Four on the Floor</option><option>Breakbeat / DnB</option><option>Trap Half-Time</option><option>Jungle Chop</option></select></div><div class="field"><span class="label">Fill / density</span><input id="genFill" type="range" value="65"></div><button class="primary" id="genApply">Generate into lane</button>');$('genApply').onclick=()=>{checkpoint();let r=+$('genLane').value,dens=+$('genFill').value/100,style=$('genPat').selectedIndex;state.grid[r]=state.grid[r].map((_,i)=>(style===0?i%4===0:style===1?i%8===0||i%8===5:style===2?i%16===8:i%3===0)&&Math.random()<dens?state.paint==='erase'?'1':state.paint:'');renderAll();close();toast('Generated in lane '+laneKeys[r])}};
 $('mapAll').onclick=()=>{checkpoint();state.pos=state.pos.map((_,i)=>i*100/16);renderAll();toast('16 lane cues evenly mapped')};$('fillAll').onclick=()=>{checkpoint();state.grid=state.grid.map((row,r)=>row.map((v,i)=>i===r?v||'1':v));renderAll();toast('Filled first 16 steps across lanes')};$('prevRange').onclick=()=>{state.rangeStart=Math.max(0,state.rangeStart-state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('nextRange').onclick=()=>{state.rangeStart=Math.min(32-state.range,state.rangeStart+state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('solo').onclick=()=>{state.solo=!state.solo;renderMonitor()};$('blackout').onclick=()=>{state.blackout=!state.blackout;renderMonitor()};$('gridMode').onclick=()=>{state.layout=!state.layout;state.solo=false;renderMonitor()};$('outWindow').onclick=()=>{dialog('Output window preview','<div style="height:300px;display:grid;grid-template-columns:1fr 1fr;gap:4px">'+sources.map(s=>'<div style="background-image:url('+s.thumb+');background-size:cover;background-position:center;border-radius:4px"></div>').join('')+'</div><p class="muted">The real application can keep a clean external output window separate from the control surface.</p>')};$('recSeq').onclick=()=>{$('recSeq').classList.toggle('rec-active');toast('Sequence recording indicator (mock)')};$('recOut').onclick=()=>{$('recOut').classList.toggle('rec-active');toast('Output recording indicator (mock)')};
 // Session files are data, never executable code or local media.
 ;(()=>{
@@ -1899,7 +1940,7 @@ function stopCuePreview(){
  cuePreview=null;clearTimeout(last.timer);$('cueCard').removeAttribute('data-previewing');
  if(videoDecks[last.index]===last.entry){try{last.pause()}catch{}}
 }
-function previewSelectedCue(force=false){
+function previewSelectedCue(force=false,ms=CUE_PREVIEW_MS){
  if(!force&&!$('cuePreviewEnabled').checked)return;
  const lane=state.lane,index=state.assign[lane],entry=videoDecks[index];
  if(!entry||!sources[index].duration||state.blackout)return;
@@ -1925,7 +1966,7 @@ function previewSelectedCue(force=false){
  syncMediaMix();
  const current={entry,index,pause,timer:null};
  cuePreview=current;$('cueCard').setAttribute('data-previewing','true');
- current.timer=setTimeout(()=>{if(cuePreview===current)stopCuePreview()},CUE_PREVIEW_MS);
+ current.timer=setTimeout(()=>{if(cuePreview===current)stopCuePreview()},ms);
  try{
    const pending=start();
    if(pending?.catch)pending.catch(e=>{if(cuePreview===current){stopCuePreview();if(force&&e.name!=='AbortError')toast('Playback needs a click on the video.')}});
@@ -1940,6 +1981,100 @@ cuePreviewToggle.onchange=()=>{
 $('cueSeconds').onchange=e=>{if(setCueAt(e.target.valueAsNumber))previewSelectedCue()};
 $('cueAudition').onclick=()=>previewSelectedCue(true);
 $('cueCapture').onclick=captureMediaCue;
+
+function preciseCueTime(seconds){
+ const ms=Math.max(0,Math.round(seconds*1000));
+ return fmt(ms/1000)+'.'+String(ms%1000).padStart(3,'0');
+}
+function renderCueDetail(lane,index,duration,seconds,entry){
+ const detail=$('cueDetail');if(detail.hidden)return;
+ const valid=Number.isFinite(duration)&&duration>0;
+ const span=valid?Math.min(duration,+$('cueZoomSize').value):0;
+ const key=[lane,state.segment,index,duration].join(':');
+ const max=Math.max(0,duration-span)||0;
+ let start=Number(detail.dataset.start)||0;
+ if(detail.dataset.key!==key)delete detail.dataset.pinned;
+ if(!detail.dataset.pinned)start=seconds-span/2;
+ start=Math.min(max,Math.max(0,start));
+ detail.dataset.key=key;detail.dataset.start=String(start);detail.dataset.span=String(span);
+ detail.style.setProperty('--deck',color(index));
+ $('cueDetailName').textContent='Pad '+laneKeys[lane]+' · Cue '+String(state.segment).padStart(2,'0');
+ $('cueDetailTime').textContent=valid?preciseCueTime(seconds):'';
+ $('cueDetailHint').textContent=!valid?'Load a video with a known duration to edit its cues.':
+  seconds<start||seconds>start+span?'Cue is outside this view. Click to move it here, or center the view on the cue.':
+  'Click to place the cue. Arrow keys nudge it. Audition uses the Preview on click setting above; Preview cue always plays.';
+ const cap=valid?Math.max(0,duration-.08):0, num=$('cueDetailSeconds');
+ num.max=cap.toFixed(3);
+ if(document.activeElement!==num)num.value=valid?seconds.toFixed(3):'';
+ for(const id of ['cueDetailSeconds','cueNudgeBack','cueNudgeForward','cueZoomCenter'])$(id).disabled=!valid;
+ $('cueDetailAudition').disabled=!valid||!entry;
+ const pan=$('cuePan');pan.max=max;pan.disabled=!max;pan.value=start;
+ pan.setAttribute('aria-valuetext','Window starts at '+preciseCueTime(start));
+ const win=$('cueZoomWindow');win.hidden=!valid;
+ if(valid){win.style.left=(100*start/duration)+'%';win.style.width=(100*span/duration)+'%'}
+ const track=$('cueDetailTrack');
+ track.tabIndex=valid?0:-1;track.setAttribute('aria-disabled',String(!valid));
+ track.setAttribute('aria-valuemax',String(cap));track.setAttribute('aria-valuenow',seconds.toFixed(3));
+ track.setAttribute('aria-valuetext',preciseCueTime(seconds));
+ for(const [id,fraction] of [['cueDetailFrom',0],['cueDetailMid',.5],['cueDetailTo',1]])$(id).textContent=valid?preciseCueTime(start+span*fraction):'';
+ const ticks=$('cueDetailTickLayer');
+ if(!valid){ticks.replaceChildren();return}
+ const marks=Array.from({length:9},(_,i)=>'<i class="cue-detail-tick" style="left:'+((i+1)*10)+'%"></i>');
+ for(let n=1;n<=10;n++){
+  const t=cueAt(lane,n,duration,entry?.start||0), x=(t-start)/span*100;
+  if(x<-.00001||x>100.00001)continue;
+  const current=n===state.segment;
+  marks.push('<i class="cue-detail-mark'+(current?' current':'')+(x>93?' end':'')+
+    '" style="left:'+Math.max(0,Math.min(99.7,x))+'%"><span>'+String(n).padStart(2,'0')+'</span></i>');
+ }
+ ticks.innerHTML=marks.join('');
+}
+function toggleCueDetail(open){
+ const detail=$('cueDetail'),toggle=$('cueDetailToggle');
+ detail.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'Hide zoom':'Zoom';
+ $('cueZoomWindow').hidden=true;delete detail.dataset.pinned;
+ if(open){renderCue();detail.scrollIntoView({block:'nearest'});}
+}
+function applyDetailCue(value,pin=false){
+ if(!Number.isFinite(value))return false;
+ const detail=$('cueDetail'),index=state.assign[state.lane],duration=sources[index].duration||0;
+ if(!duration)return false;
+ const target=Math.min(Math.max(0,duration-.08),Math.max(0,Math.round(value*1000)/1000));
+ const current=cueAt(state.lane,state.segment,duration,videoDecks[index]?.start||0);
+ const start=+detail.dataset.start, end=start+(+detail.dataset.span);
+ if(pin||target>=start&&target<=end)detail.dataset.pinned='1';else delete detail.dataset.pinned;
+ const changed=Math.abs(current-target)>1e-8;
+ if(changed&&setCueAt(target))previewSelectedCue(false,+$('cueZoomPreview').value);
+ else renderCue();
+ $('cueDetailSeconds').value=target.toFixed(3);
+ return changed;
+}
+function nudgeDetailCue(direction){
+ const index=state.assign[state.lane], duration=sources[index].duration;
+ if(duration)applyDetailCue(cueAt(state.lane,state.segment,duration,videoDecks[index]?.start||0)+direction*(+$('cueNudgeStep').value));
+}
+$('cueDetailToggle').onclick=()=>toggleCueDetail($('cueDetail').hidden);
+$('closeCueDetail').onclick=()=>{toggleCueDetail(false);$('cueDetailToggle').focus()};
+$('cueZoomSize').onchange=$('cueZoomCenter').onclick=()=>{delete $('cueDetail').dataset.pinned;renderCue()};
+$('cuePan').oninput=e=>{const d=$('cueDetail');d.dataset.start=e.target.value;d.dataset.pinned='1';renderCue()};
+$('cueNudgeBack').onclick=()=>nudgeDetailCue(-1);
+$('cueNudgeForward').onclick=()=>nudgeDetailCue(1);
+$('cueDetailSeconds').onchange=e=>applyDetailCue(e.target.valueAsNumber);
+$('cueDetailAudition').onclick=()=>previewSelectedCue(true,+$('cueZoomPreview').value);
+$('cueDetailTrack').onclick=e=>{
+ const d=$('cueDetail'),rect=e.currentTarget.getBoundingClientRect(),span=+d.dataset.span;
+ if(!rect.width||!span)return;
+ const start=+d.dataset.start, f=Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width));
+ const snap=+$('cueZoomSnap').value;
+ const value=start+f*span;
+ applyDetailCue(snap?Math.max(start,Math.min(start+span,Math.round(value/snap)*snap)):value,true);
+};
+$('cueDetailTrack').onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+ e.preventDefault();e.stopPropagation();
+ if(e.key==='Home'||e.key==='End'){applyDetailCue(e.key==='Home'?0:sources[state.assign[state.lane]].duration);return}
+ nudgeDetailCue(e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:1);
+};
 
 for(let i=0;i<sources.length;i++){sources[i].name='Empty source '+slotLabel('video',i);sources[i].detail='Load a local video';sources[i].duration=0;sources[i].thumb=''}
 for(let i=0;i<samples.length;i++)samples[i]=synthNames[i];
