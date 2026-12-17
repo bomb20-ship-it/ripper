@@ -715,6 +715,7 @@ function check(d,kind){
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))||
  (d.fx!=null&&!validSessionFx(d.fx))||(d.output!=null&&!validSessionOutput(d.output))||
+ (d.amenBuiltIn!=null&&(!list(d.amenBuiltIn,6,bool)||d.amenBuiltIn.some((yes,i)=>yes&&(d.audio[i]!==false||d.breakcorePads?.[i]))))||
  (d.breakcorePads!=null&&(!list(d.breakcorePads,2,(id)=>id===null||typeof id==='string')||!d.breakcorePads.every((id,i)=>id===null||validBreakcoreSound(id,i))))))throw Error('Invalid Ripper source or mixer data.');
  return d;
 }
@@ -731,7 +732,9 @@ function capture(type='session'){
   d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{
    kind:v.kind,id:v.id,start:v.start||0,title:String(sources[i].name).slice(0,100),detail:String(sources[i].detail).slice(0,120)
   }:v.agentRef||'file');
-  d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:a?.kind==='breakcore-set-1'?false:Boolean(a)||needsAudioRelink(i));
+  d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:a?.kind==='breakcore-set-1'||a?.kind==='amen-175'?false:Boolean(a)||needsAudioRelink(i));
+  const amenBuiltIn=audioBank.map(a=>a?.kind==='amen-175');
+  if(amenBuiltIn.some(Boolean))d.amenBuiltIn=amenBuiltIn;
   const breakcorePads=audioBank.slice(0,2).map(a=>a?.breakcoreSound||null);
   if(breakcorePads.some(Boolean))d.breakcorePads=breakcorePads;
   if(videoDecks.some(v=>v?.kind==='youtube'))d.ytTempoManual=videoDecks.map(v=>v?.kind==='youtube'&&!!v.manualTempo);
@@ -780,7 +783,9 @@ function apply(d,label){
   });
    d.audio.forEach((audio,i)=>{
     const prior=audioBank[i], breakcore=d.breakcorePads?.[i];
-    if(breakcore){
+    if(d.amenBuiltIn?.[i]){
+      if(prior?.kind!=='amen-175')installAmenPad(i,makeAmenPublicPad(i));
+    }else if(breakcore){
       if(prior?.breakcoreSound!==breakcore)installBreakcoreSound(i,makeBreakcoreSound(breakcore));
     }else if(audio===SIGNAL_FORGE_REF){
       if(prior?.kind!==SIGNAL_FORGE_REF)installSignalForgeSound(i,makeSignalForgeSound(i));
@@ -1959,7 +1964,7 @@ const amenPadNames=['Kick','Main Snare','Short Hat','Ghost Snare','Long Hat','Ei
 const amenPatterns=[{"name":"Pocket Slash","hint":"Classic backbeat and ghost hits","hits":[[0,3,7,10,16,19,23,26,29],[4,12,20,28],[0,2,4,6,8,10,12,14,16,18,20,22,24,26,28],[6,9,15,22,25],[11,27],[30]]},{"name":"Half-Speed Lurch","hint":"Half-time feel","hits":[[0,7,11,16,21,24,27],[8,24],[2,4,6,10,12,14,18,20,22,26,28],[5,15,19,23,29],[3,12,19,27],[30]]},{"name":"Ghost Ladder","hint":"Busy ghost snares","hits":[[0,3,8,11,16,18,24,27],[4,12,20,28],[0,2,5,7,8,11,13,16,18,21,23,24,27,29],[1,3,6,9,10,14,17,19,22,25,26,29],[6,14,22],[30]]},{"name":"Hat Switch","hint":"Short and long hats","hits":[[0,6,9,14,16,18,22,25],[4,11,20,27],[0,1,3,5,6,9,11,13,16,17,19,21,22,25,27,29],[7,15,23,28],[2,7,10,14,18,23,26],[30]]},{"name":"Split-Snare Relay","hint":"Displaced snare accents","hits":[[0,5,8,13,16,20,23,27],[3,7,12,21,26,29],[0,2,4,6,8,10,13,15,16,18,20,22,24,26,28],[1,6,10,14,17,19,24,28],[11,25],[14,30]]},{"name":"Fill Pressure","hint":"Dense turnarounds","hits":[[0,3,6,7,10,13,16,20,21,24,27],[4,9,12,22,25],[0,2,4,6,8,10,12,14,16,18,20,22,24,26],[5,11,13,15,19,23,26,27],[9,17,23],[14,28,30]]}];
 const amenDrumEvent=v=>/^[A-F][1-4]?$/.test(v);
 function amenKitLoaded(){
- return audioBank.every((x,i)=>x?.amenPad===i&&x.kind==='file');
+ return audioBank.every((x,i)=>x?.amenPad===i);
 }
 function readAmenKit(raw){
  const package=JSON.parse(raw);
@@ -1977,6 +1982,16 @@ function makeAmenLocalPad(blob,i){
  const el=document.createElement('audio'),url=URL.createObjectURL(blob);
  el.preload='auto';el.setAttribute('aria-label','Amen 175 · '+amenPadNames[i]);el.src=url;
  return {kind:'file',el,url,amenPad:i};
+}
+function makeAmenPublicPad(i){
+ const el=document.createElement('audio');
+ el.preload='auto';el.setAttribute('aria-label','Amen 175 · '+amenPadNames[i]);
+ el.src='./amen-break-175-'+String.fromCharCode(97+i)+'.wav';
+ return {kind:'amen-175',el,amenPad:i};
+}
+function installAmenPad(i,item){
+ disposeMedia(audioBank[i]);audioBank[i]=item;
+ samples[i]='Amen 175 · '+amenPadNames[i];missingLocalAudio.delete(i);
 }
 function readyAmenPad(item){
  return new Promise((resolve,reject)=>{
@@ -2009,14 +2024,16 @@ function applyAmenPattern(spec,{tempo=false,full=false}={}){
 }
 function showAmenKit(){
  dialog('Amen Break 175',
-   '<p>Load the six pads from your <strong>Amen Break 175 - Kit.json</strong> file. The WAVs stay in this browser.</p>'+
+   '<p>Load the six Amen one-shots into A–F without changing the current beat or tempo.</p>'+
+   '<p class="tiny muted">Source: <a href="https://producersnafu.bandcamp.com/" target="_blank" rel="noopener noreferrer">Producer Snafu</a> · Amen Break kit 175. Level-matched one-shots used with permission.</p>'+
    '<p id="amenKitState" class="tiny muted" role="status"></p><div class="row">'+
-   '<button type="button" class="primary" id="amenImport">Load kit file into A–F</button><input id="amenKitFile" type="file" accept=".json,application/json" hidden></div>'+
+   '<button type="button" class="primary" id="amenBundled">Load Amen kit into A–F</button>'+
+   '<button type="button" class="small ghost" id="amenImport">Load local kit file</button><input id="amenKitFile" type="file" accept=".json,application/json" hidden></div>'+
    '<h4>Drum patterns · 2 bars</h4><p class="tiny muted">Patterns replace A–F drum steps only. Video cuts, cues and G/H loop steps stay.</p>'+
    '<div class="row" style="flex-wrap:wrap;margin-bottom:8px"><label><input id="amenUseTempo" type="checkbox"> Use 175 BPM</label><label><input id="amenUseFullRange" type="checkbox" checked> Use full two-bar range</label></div>'+
    '<div class="preset-list">'+amenPatterns.map((spec,i)=>'<button type="button" data-amen-pattern="'+i+'"><strong>'+spec.name+'</strong> · '+spec.hint+'</button>').join('')+'</div>'+
    '<p id="amenPatternStatus" class="tiny muted" role="status"></p><button type="button" id="amenBack">Sample Bank</button>');
- const input=$('amenKitFile'),status=$('amenKitState'),button=$('amenImport');
+ const input=$('amenKitFile'),status=$('amenKitState'),button=$('amenImport'),bundled=$('amenBundled');
  status.textContent=amenKitLoaded()?'Amen pads are loaded.':'You can also use the patterns with your current samples.';
  button.onclick=()=>{input.value='';input.click();};
  $('amenBack').onclick=showSampleBank;
@@ -2028,29 +2045,33 @@ function showAmenKit(){
    toast(spec.name+' · drum steps only');
   }catch(e){$('amenPatternStatus').textContent=e.message;}
  };
- input.onchange=async()=>{
-  const file=input.files[0];if(!file)return;
-  if(file.size>1200000){status.textContent='That file is too large. Choose the six-pad Amen Kit JSON.';return;}
+ async function switchKit(file=null){
+  if(file?.size>1200000){status.textContent='That file is too large. Choose the six-pad Amen Kit JSON.';return;}
   if(audioBank.some(a=>a?.kind==='file'&&a.amenPad==null)&&!confirm('Replace the current local WAVs on pads A–F?'))return;
-  button.disabled=true;status.textContent='Checking all six WAVs…';
+  button.disabled=bundled.disabled=true;status.textContent='Checking all six WAVs…';
   let items=[],committed=false;
   const before=audioBank.slice();
   try{
-   const blobs=readAmenKit(await file.text());
-   items=blobs.map(makeAmenLocalPad);await Promise.all(items.map(readyAmenPad));
+   if(file){
+    const blobs=readAmenKit(await file.text());
+    for(const [i,blob] of blobs.entries())items.push(makeAmenLocalPad(blob,i));
+   }else for(let i=0;i<6;i++)items.push(makeAmenPublicPad(i));
+   await Promise.all(items.map(readyAmenPad));
    if(!$('dialog').open||$('amenKitFile')!==input)return;
    if(before.some((a,i)=>a!==audioBank[i]))throw Error('The audio bank changed while loading. Try the kit again.');
    stopAudioPeek();
    items.forEach((item,i)=>{
      const keepCues=needsAudioRelink(i)||before[i]?.amenPad===i;
-     disposeMedia(audioBank[i]);audioBank[i]=item;samples[i]='Amen 175 · '+amenPadNames[i];missingLocalAudio.delete(i);
+     installAmenPad(i,item);
      if(!keepCues)state.audioCues[i].fill(0);
    });
    committed=true;syncAudioBank();renderSamples();renderPalette();if(state.view==='mixer')renderMix();
    status.textContent='Amen pads A–F loaded. Grid and tempo unchanged.';toast('Amen Break 175 · six pads loaded');
   }catch(e){if($('amenKitFile')===input)status.textContent=e instanceof SyntaxError?'That file isn’t the Amen Kit JSON.':e.message;}
-  finally{if(!committed)items.forEach(disposeMedia);button.disabled=false;}
- };
+  finally{if(!committed)items.forEach(disposeMedia);button.disabled=bundled.disabled=false;}
+ }
+ input.onchange=()=>{const file=input.files[0];if(file)void switchKit(file);};
+ bundled.onclick=()=>void switchKit();
 }
 
 const breakcoreSounds={
