@@ -92,6 +92,21 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .rsb-loop-row .sample-id{color:var(--focus,#63cddd);flex:none}.rsb-loop-row .sample-name{min-width:0}
 #rsbStatus:empty{display:none}
 @media(max-width:540px){.rsb-bank{grid-template-columns:1fr;gap:13px}}
+</style><style>
+/* A short onboarding cue, not a change to the playback controls. */
+#rqShufflePlay.rsp-attention:not(:disabled){
+ animation:rsp-shuffle-halo 1.8s ease-in-out 4;
+}
+@keyframes rsp-shuffle-halo{
+ 0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--focus,#63cddd) 15%,transparent)}
+ 50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--focus,#63cddd) 47%,transparent),0 0 14px color-mix(in srgb,var(--focus,#63cddd) 24%,transparent)}
+}
+@media (prefers-reduced-motion:reduce){
+ #rqShufflePlay.rsp-attention:not(:disabled){
+  animation:none;
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--focus,#63cddd) 45%,transparent);
+ }
+}
 </style></head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -2096,4 +2111,27 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script></body></html>
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
+document.addEventListener('DOMContentLoaded',()=>{
+ const button=document.getElementById('rqShufflePlay');
+ const shared=()=>/^#(?:ripper|s)=/.test(location.hash);
+ if(!button||shared())return;
+ let observer,timer,finished=false;
+ const finish=()=>{
+  finished=true;observer?.disconnect();clearTimeout(timer);
+  button.classList.remove('rsp-attention');
+ };
+ const start=()=>{
+  if(finished||shared())return;
+  observer?.disconnect();
+  button.classList.add('rsp-attention');
+  timer=setTimeout(finish,7200);
+ };
+ button.addEventListener('click',finish,{once:true,capture:true});
+ button.addEventListener('animationend',e=>{if(e.animationName==='rsp-shuffle-halo')finish();});
+ if(typeof IntersectionObserver==='function'){
+  observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))start();},{threshold:.1});
+  observer.observe(button);
+ }else start();
+},{once:true});
+</script></body></html>
