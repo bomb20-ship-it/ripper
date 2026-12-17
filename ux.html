@@ -33,6 +33,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 <link rel="stylesheet" href="ripper-themes.css">
 <link rel="stylesheet" href="agent-presets.css?v=variations">
 <style>.cue-preview-toggle{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}.cue-actions .cue-preview-toggle input{width:auto;height:auto;accent-color:var(--focus);margin:0}.cue-card[data-previewing] #marker{box-shadow:0 0 7px var(--deck)}</style>
+<style>.startup-sound{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;padding:8px 14px;background:var(--panel2);color:var(--txt);border-bottom:1px solid var(--line);font-size:.875rem;flex:none}.startup-sound button{min-height:32px}</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -313,8 +314,8 @@ function runClock(){
  clickBeat();
  document.querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));document.querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));document.querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));document.querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
-function togglePlay(){
- stopCuePreview();if(!state.playing)wakeSynth();
+function togglePlay(automatic=false){
+ stopCuePreview();if(!state.playing){if(automatic!==true)setStartupMuted(false);wakeSynth();}
  state.playing=!state.playing;
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
@@ -567,10 +568,16 @@ function applyVideoTempo(index,onlyPlayer){
   }
 }
 function syncVideoTempo(){videoDecks.forEach((_,index)=>applyVideoTempo(index))}
+let startupMuted=false;
+function setStartupMuted(value){
+ startupMuted=!!value;
+ if(!startupMuted)$('startupSound')?.remove();
+ syncMediaMix();
+}
 function syncMediaMix(){
   const solo=sources.some(s=>s.solo);
   for(const [i,item] of videoDecks.entries())if(item){
-    const muted=Boolean(sources[i].mute||(solo&&!sources[i].solo));
+    const muted=Boolean(startupMuted||sources[i].mute||(solo&&!sources[i].solo));
     if(item.kind==='youtube'){
       for(const p of item.players.values())if(p.ready){p.player.setVolume(sources[i].vol);muted?p.player.mute():p.player.unMute()}
     }else{item.el.volume=Math.max(0,Math.min(1,sources[i].vol/100));item.el.muted=muted}
@@ -956,5 +963,5 @@ renderChains();renderAll();
 </script><script src="track-picker.js?v=video-chops2"></script>
 <script src="quick-mode.js?v=video-chops2"></script>
 <script src="ripper-themes.js"></script>
-<script src="agent-presets.js?v=variations"></script>
+<script src="agent-presets.js?v=autostart1"></script>
 </body></html>

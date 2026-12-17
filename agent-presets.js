@@ -58,6 +58,16 @@ function mapPreset(p,media){
  state.mutes.splice(0,4,false,false,false,false);
  Object.assign(state,{range:32,rangeStart:0,playhead:0,step:0,lane:0,source:0,segment:1,layout:true,solo:false,blackout:false});
 }
+function installSelection(p,refs,media,initial=false){
+ stop();if(!initial)checkpoint();
+  for(let i=0;i<4;i++){
+   disposeMedia(videoDecks[i]);videoDecks[i]=media[i];
+   Object.assign(sources[i],{name:safeName(refs[i].title),detail:refs[i].kind==='youtube'?safeName(refs[i].artist)+' · YouTube':'Agent preset · '+p.name,bpm:p.bpm,mute:false,solo:false,thumb:'',duration:media[i].el?.duration||0});
+  }
+  mapPreset(p,media);setMasterBpm(p.bpm);
+  if(!activeMonitor())switchView(q('app').classList.contains('ripper-quick')?'perform':'sequence',true);
+ syncMediaMix();renderAll();
+}
 async function load(p,{list,row,built=false}){
  if(busy)return;
  if(videoDecks.some(d=>d?.kind==='file')&&!confirm('Replace the four video slots? To get your local videos back, reload their files.'))return;
@@ -71,14 +81,7 @@ async function load(p,{list,row,built=false}){
   const external=media.some(v=>v.kind==='youtube');
   await Promise.all([...media.filter(v=>v.ready).map(v=>v.ready),...(external?[ensureYouTube()]:[])]);
   if(!q('dialog').open||q('agentList')!==list||original.some((v,i)=>videoDecks[i]!==v))return;
-  stop();checkpoint();
-  for(let i=0;i<4;i++){
-   disposeMedia(videoDecks[i]);videoDecks[i]=media[i];
-   Object.assign(sources[i],{name:safeName(refs[i].title),detail:refs[i].kind==='youtube'?safeName(refs[i].artist)+' · YouTube':'Agent preset · '+p.name,bpm:p.bpm,mute:false,solo:false,thumb:'',duration:media[i].el?.duration||0});
-  }
-  mapPreset(p,media);setMasterBpm(p.bpm);
-  if(!activeMonitor())switchView(q('app').classList.contains('ripper-quick')?'perform':'sequence',true);
-  syncMediaMix();renderAll();close();togglePlay();
+  installSelection(p,refs,media);close();setStartupMuted(false);togglePlay();
   toast(p.name+' · '+p.bpm+' BPM'+(built?' · built-in audition':external?' · YouTube embeds can require Play':''));
  }catch(e){if(q('dialog').open&&q('agentList')===list)status.textContent=(e.message||'A video could not load.')+(p.fallback&&!built?' Try Audition with built-ins.':'')}
  finally{
@@ -86,6 +89,57 @@ async function load(p,{list,row,built=false}){
   busy=false;list.querySelectorAll('button').forEach(b=>b.disabled=false);
  }
 }
+function addStartPrompt(mode){
+ q('startupSound')?.remove();
+ const banner=document.createElement('div');banner.className='startup-sound';banner.id='startupSound';banner.setAttribute('role','status');
+ const info=document.createElement('span');info.textContent=mode==='muted'?'Pocket Relay started muted.':'Pocket Relay is loaded.';
+ const b=makeButton(mode==='muted'?'Enable sound':'Play Pocket Relay',()=>{
+  setStartupMuted(false);
+  if(!state.playing)togglePlay();else wakeSynth();
+ });
+ b.className='small primary';banner.append(info,b);
+ const host=q('app'),shell=host?.querySelector('.shell');if(shell)host.insertBefore(banner,shell);
+}
+async function startOnOpen(){
+ // Run after the project restore listener. Do not replace saved or shared work.
+ if(location.hash)return;
+ try{if(localStorage.getItem('ripper.ux.default.v1'))return}catch{}
+ if(document.visibilityState==='hidden'){document.addEventListener('visibilitychange',startOnOpen,{once:true});return}
+ const initialGrid=JSON.stringify(state.grid), initialPattern=state.pattern;let skip=false;
+ function onInteraction(e){
+  if(e.target instanceof Element&&e.target.closest('#rqPlay,#rqStop,#rqShufflePlay,#rqShuffleTracks,#play,#stop,#matrix,#load,#rqFiles,#project,#agentQuick,#agentStudio,#rqGenres'))skip=true;
+ }
+ document.addEventListener('pointerdown',onInteraction,true);
+ const idle=()=>!skip&&!busy&&!state.playing&&!videoDecks.some(Boolean)&&!q('dialog').open&&state.pattern===initialPattern&&JSON.stringify(state.grid)===initialGrid;
+ let media=[];
+ try{
+  const presets=await get('agent-presets.json');
+  if(!idle())return;
+  const p=presets[0];
+  if(!p||p.id!=='pocket'||p.clips?.length!==4)return;
+  const refs=p.clips.map((c,i)=>({kind:'agent',id:p.id+'-agent-'+(i+1),title:c.name}));
+  media=refs.map(makeAgentVideo);await Promise.all(media.map(v=>v.ready));
+  if(!idle())return;
+  installSelection(p,refs,media,true);
+  const probe=media[0].el, active=()=>!skip&&!busy&&!state.playing&&videoDecks[0]===media[0]&&state.pattern===p.name;
+  probe.currentTime=(p.cues[p.hits[0][2]]||0)*probe.duration;
+  let muted=false;
+  try{await probe.play()}catch{
+   if(!active())return;
+   muted=true;setStartupMuted(true);
+   try{await probe.play()}catch{if(active()){setStartupMuted(false);addStartPrompt('stopped');}return}
+  }
+  if(!active()){if(!state.playing&&videoDecks[0]===media[0])probe.pause();return;}
+  probe.pause();
+  togglePlay(true);
+  if(muted)addStartPrompt('muted');
+ }catch(e){if(idle())toast('The starter couldn’t load; choose Agent Presets to retry.');}
+ finally{
+  document.removeEventListener('pointerdown',onInteraction,true);
+  media.filter(v=>!videoDecks.includes(v)).forEach(disposeMedia);
+ }
+}
+window.addEventListener('DOMContentLoaded',startOnOpen);
 for(const [id,dest] of [['agentQuick','rqGenres'],['agentStudio','sourcePresets']]){
  const after=q(dest);if(!after)continue;
  const b=makeButton('Agent Presets',show);b.id=id;if(id==='agentStudio')b.className='small primary';after.after(b);
