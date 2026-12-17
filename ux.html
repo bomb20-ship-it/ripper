@@ -139,11 +139,11 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Video trigger pads</h3><span class="muted tiny">Q–J · select source and cue in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><span class="muted">Build longer musical structures from patterns and playback windows.</span></div><div class="card"><div class="spread"><h3>Pattern chain</h3><div class="row"><button class="small active" id="patLoop">Loop</button><button class="small" id="patChain">Chain 1–16</button><input type="number" value="1" min="1" max="16" style="width:60px" aria-label="Loops per pattern"><span class="muted tiny">Loops / pattern</span></div></div><p>Order saved patterns into a performance. Empty slots are skipped in this mockup.</p><div class="chain-grid" id="patternChain"></div><div class="row" style="margin-top:12px"><button class="primary" id="saveChain">Save chain</button><button id="clearChain">Reset chain</button></div></div><div class="card"><div class="spread"><h3>Range chain <span class="pill">META</span></h3><div class="row"><button class="small active" id="rangeLoop">Loop</button><button class="small" id="rangeChainBtn">Chain 1–16</button><input type="number" value="2" min="1" max="16" style="width:60px" aria-label="Loops per window"><span class="muted tiny">Loops / window</span></div></div><p>Re-sequence parts of the current pattern without modifying the original steps.</p><div class="chain-grid" id="rangeChain"></div><div class="row" style="margin-top:12px"><button class="primary" id="saveRangeChain">Save range chain</button><button id="clearRangeChain">Reset range chain</button></div></div></div>
- <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Level · sends · choke groups</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><h3>Master effects</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:25px"><div class="field"><span class="label">Reverb</span><input type="range" value="0"></div><div class="field"><span class="label">Delay</span><input type="range" value="0"></div><div class="field"><span class="label">Saturation</span><input type="range" value="18"></div></div></div></div>
+ <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><h3>Master audio effects</h3><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
 <aside class="right"><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–4</span> select video deck<br><span class="key">5–8</span> paint segment 1–4<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></aside>
 </div>
-<div class="bottom-dock"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe">Strobe</button><button class="fx-button" data-fx="Blur">Blur</button><button class="fx-button" data-fx="Air horn">Air horn</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx">VFX Off</button><button class="small" id="fxSettings">FX routing ↗</button></div>
+<div class="bottom-dock"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Gentle brightness pulse on the video output">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
 <footer class="status"><span><i class="dot"></i>Music presets ready</span><span>·</span><span>MIDI: simulated</span><span>·</span><meter id="kitMeter" aria-label="Synthesized audio level" min="0" max="1" value="0" title="Synthesized audio level"></meter><span id="statusText">Lane Q · Source 01 · Segment 1</span><div class="spacer"></div><span>Local files and YouTube · recording, MIDI and chains are previews</span></footer>
 </div>
 <dialog id="dialog"><div class="dialog-head"><h3 id="dialogTitle"></h3><button id="closeDialog" class="icon">×</button></div><div class="dialog-body" id="dialogBody"></div></dialog><div class="toast hidden" id="toast"></div>
@@ -224,7 +224,7 @@ function getAudioOffset(slot,cue,duration){
 }
 function stopAudioPeek(){
  clearTimeout(audioPeekTimer);audioPeekTimer=null;
- if(audioPeek){audioPeek.pause();audioPeek.removeAttribute('src');audioPeek.load();audioPeek=null;}
+ if(audioPeek){disconnectMasterMedia(audioPeek);audioPeek.pause();audioPeek.removeAttribute('src');audioPeek.load();audioPeek=null;}
 }
 function stopLoop(i){
  const item=loopDecks[i];
@@ -232,6 +232,7 @@ function stopLoop(i){
 }
 function syncLoopMix(){
  for(const [i,item] of loopDecks.entries())if(item){
+  if(masterFx)routeMasterMedia(item.el);
   const cfg=state.loopMix[i], ratio=Math.max(.25,Math.min(4,getMasterBpm()/cfg.bpm));
   if(item.el.playbackRate!==ratio)item.el.playbackRate=ratio;
   item.el.volume=cfg.volume/100;
@@ -419,7 +420,7 @@ function renderMonitor(){
      tile.querySelector('span').textContent=slotLabel('video',i)+' · '+sources[i].name;
    }
  }
- mountVideos();window.ripperPopout?.labelLayout();renderTempoRates();$('gridMode').textContent=state.layout?'Single view':'4-up';
+ mountVideos();applyLiveVfx();window.ripperPopout?.labelLayout();renderTempoRates();$('gridMode').textContent=state.layout?'Single view':'4-up';
  $('solo').classList.toggle('active',state.solo);$('blackout').classList.toggle('active',state.blackout);
 }
 
@@ -494,7 +495,7 @@ function renderMix(){
  renderTempoRates();
 }
 function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();$('patternName').textContent='PATTERN 01 · '+state.pattern;updateUndo()}
-function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();state.view=v;for(let w of ['sequence','perform','arrange','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
+function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;for(let w of ['sequence','perform','arrange','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
 const VIDEO_STARTER='Video Chops';
@@ -567,7 +568,7 @@ function setMasterBpm(bpm,source=-1){
    clockDue=now+Math.max(0,clockDue-now)*previous/next;
    scheduleClock();
  }
- syncVideoTempo();syncLoopMix();renderTempoRates();
+ syncVideoTempo();syncLoopMix();setMasterDelayTempo();renderTempoRates();
  return next;
 }
 function editTempo(i,input){
@@ -634,6 +635,7 @@ function runClock(){
  window.ripperBeatNav?.tick(state.playhead,missed);
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&state.mutes[item.owner])stopLoop(i);});
  clickBeat();
+ pulseLiveVfx(state.playhead);
  document.querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));document.querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));document.querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));document.querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
@@ -1014,7 +1016,66 @@ window.addEventListener('DOMContentLoaded',async ()=>{
 
 $('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">Q W E R T U I O P A S D F G H J</span> Trigger the assigned video pads, including in Sequence. Pads audition cues without editing the grid.<br><span class="key">1–4</span> Select video source<br><span class="key">5–8</span> Select segment pencil 1–4<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
 $('mode').onclick=()=>{state.simple=!state.simple;$('app').classList.toggle('simple',state.simple);$('mode').textContent=state.simple?'Quick ▾':'Studio ▾';if(state.simple)switchView('perform');else switchView('sequence')};
-document.querySelectorAll('[data-fx]').forEach(b=>{b.onpointerdown=()=>{b.classList.add('held');toast(b.dataset.fx+' hold (simulated)')};b.onpointerup=()=>b.classList.remove('held');b.onpointerleave=()=>b.classList.remove('held')});$('allFx').onclick=()=>{$('allFx').classList.toggle('active');$('allFx').textContent=$('allFx').classList.contains('active')?'VFX On':'VFX Off'};$('fxSettings').onclick=()=>switchView('mixer');
+const liveVfx={enabled:false,blur:false,strobe:false,lastPulse:-Infinity};
+const continuousVfx=new Map(), beatVfx=new Map();
+const vfxTiming=document.querySelector('[aria-label="Strobe timing"]');
+const vfxRate=document.querySelector('[aria-label="Strobe rate"]');
+const reduceVfxMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function liveVfxMedia(){return Array.from(activeMonitor()?.querySelectorAll('video,iframe')||[])}
+function vfxFilter(dim=false){
+ const blur=liveVfx.enabled&&liveVfx.blur?'blur(5px) ':'';
+ return blur+(dim?'brightness(.78)':'brightness(1)');
+}
+function applyLiveVfx(){
+ const media=liveVfxMedia(), active=new Set(media);
+ const moving=liveVfx.enabled&&liveVfx.strobe&&!reduceVfxMotion.matches&&!state.blackout;
+ const continuous=moving&&vfxTiming.value==='Continuous';
+ for(const [el,anim] of continuousVfx)if(!continuous||!active.has(el)){anim.cancel();continuousVfx.delete(el)}
+ for(const [el,anim] of beatVfx)if(!moving||continuous||!active.has(el)){anim.cancel();beatVfx.delete(el)}
+ for(const el of media){
+   el.style.filter=liveVfx.enabled&&liveVfx.blur?vfxFilter():'';
+   if(continuous&&!continuousVfx.has(el)&&el.animate){
+     continuousVfx.set(el,el.animate([{filter:vfxFilter()},{filter:vfxFilter(true)},{filter:vfxFilter()}],{duration:1200,iterations:Infinity,easing:'ease-in-out'}));
+   }
+ }
+}
+function refreshLiveVfx(){
+ for(const anim of [...continuousVfx.values(),...beatVfx.values()])anim.cancel();
+ continuousVfx.clear();beatVfx.clear();applyLiveVfx();
+}
+function pulseLiveVfx(step){
+ const interval=4*(1<<vfxRate.selectedIndex);
+ const now=performance.now();
+ if(!liveVfx.enabled||!liveVfx.strobe||state.blackout||reduceVfxMotion.matches||vfxTiming.value==='Continuous'||step%interval||now-liveVfx.lastPulse<520)return;
+ liveVfx.lastPulse=now;
+ for(const el of liveVfxMedia())if(el.animate){
+   beatVfx.get(el)?.cancel();
+   const anim=el.animate([{filter:vfxFilter(true)},{filter:vfxFilter()}],{duration:230,easing:'ease-out'});
+   beatVfx.set(el,anim);
+   anim.onfinish=()=>{if(beatVfx.get(el)===anim)beatVfx.delete(el)};
+ }
+}
+function updateVfxButtons(){
+ $('allFx').classList.toggle('active',liveVfx.enabled);
+ $('allFx').setAttribute('aria-pressed',String(liveVfx.enabled));
+ $('allFx').textContent=liveVfx.enabled?'VFX On':'VFX Off';
+ document.querySelectorAll('[data-fx]').forEach(b=>{
+   const selected=liveVfx[b.dataset.fx.toLowerCase()];
+   b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));
+ });
+ refreshLiveVfx();
+}
+document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{
+ const key=b.dataset.fx.toLowerCase();
+ liveVfx[key]=!liveVfx.enabled||!liveVfx[key];
+ if(liveVfx[key])liveVfx.enabled=true;
+ updateVfxButtons();
+});
+$('allFx').onclick=()=>{liveVfx.enabled=!liveVfx.enabled;updateVfxButtons()};
+$('fxSettings').onclick=()=>{switchView('mixer');$('masterEffectStatus').parentElement.scrollIntoView({block:'nearest'})};
+vfxTiming.onchange=refreshLiveVfx;
+vfxRate.onchange=refreshLiveVfx;
+reduceVfxMotion.addEventListener?.('change',refreshLiveVfx);
 for(let [a,b] of [['patLoop','patChain'],['rangeLoop','rangeChainBtn']]){for(let id of [a,b])$(id).onclick=()=>{$(a).classList.toggle('active',id===a);$(b).classList.toggle('active',id===b)}}
 $('saveChain').onclick=()=>toast('Pattern chain saved in demo session');$('saveRangeChain').onclick=()=>toast('Range chain saved in demo session');$('clearChain').onclick=()=>$('patternChain').querySelectorAll('select').forEach(s=>s.selectedIndex=0);$('clearRangeChain').onclick=()=>$('rangeChain').querySelectorAll('select').forEach(s=>s.selectedIndex=0);
 function playRipperPad(lane){
@@ -1119,8 +1180,10 @@ function makeAgentVideo(ref){
 }
 
 
+// Mixer and Arrange change the workspace, not the player or its transport.
+let lastVideoView='sequence';
 function activeMonitor(){
-  return window.ripperPopout?.active()||(state.view==='sequence'?$('monitor'):state.view==='perform'?$('bigMonitor'):null);
+  return window.ripperPopout?.active()||$(lastVideoView==='perform'?'bigMonitor':'monitor');
 }
 function mountVideos(){
   const target=activeMonitor();
@@ -1173,7 +1236,6 @@ function tempoRateText(i){
     return 'Speed '+speed(actual)+(Math.abs(actual-requested)>.001?' ('+speed(requested)+' requested)':'')+'. '+clock;
   }
   const monitor=activeMonitor();
-  if(!monitor)return 'YouTube preview is paused here. Open Sequence or Perform. '+clock;
   const rec=media.players.get(monitor.id);
   if(!rec?.ready)return 'YouTube: '+speed(requested)+' requested. Open this video’s preview to check its speed. '+clock;
   const {actual,nearest}=youtubeRateInfo(rec,goal);
@@ -1281,6 +1343,7 @@ function setStartupMuted(value){
 function syncMediaMix(){
   const solo=sources.some(s=>s.solo);
   for(const [i,item] of videoDecks.entries())if(item){
+    if(masterFx&&item.el)routeMasterMedia(item.el);
     const muted=Boolean(startupMuted||sources[i].mute||(solo&&!sources[i].solo));
     if(item.kind==='youtube'){
       for(const p of item.players.values())if(p.ready){p.player.setVolume(sources[i].vol);muted?p.player.mute():p.player.unMute()}
@@ -1455,6 +1518,7 @@ function loadMedia(kind,index,file,direct=false){
   el.src=url;
 }
 function playFrom(el,t,manual){
+  if(masterFx)routeMasterMedia(el);
   try{el.currentTime=Math.max(0,Math.min(t,Math.max(0,el.duration-.08)));el.play()?.catch(e=>{if(manual&&e.name!=='AbortError')toast('Playback failed: '+(e.name==='NotAllowedError'?'press Play or Audition again':'try another file format'))})}catch(e){if(manual)toast('This media is not ready to play.')}
 }
 function triggerAudio(index,manual,cue=0){
@@ -1535,6 +1599,7 @@ function disposeMedia(item){
     }
     item.players.clear();
   }else if(item.el){
+    disconnectMasterMedia(item.el);
     item.el.pause();item.el.removeAttribute('src');item.el.load();item.el.remove();URL.revokeObjectURL(item.url);
   }
 }
@@ -1614,12 +1679,75 @@ function recipeGrid(spec,name){
  return grid;
 }
 let synthContext,synthMix,synthAnalyser,synthMeterData,synthSamples,synthRAF=0;
+let masterFx=null;
+const masterMedia=new WeakMap();
+function routeMasterMedia(el){
+ if(!masterFx||!el||masterMedia.has(el))return;
+ try{const source=synthContext.createMediaElementSource(el);source.connect(masterFx.input);masterMedia.set(el,source)}
+ catch{/* Keep native playback if the browser cannot route this element. */}
+}
+function disconnectMasterMedia(el){
+ masterMedia.get(el)?.disconnect();
+}
+function buildMasterFx(c){
+ const input=c.createGain(), direct=c.createGain(), driven=c.createGain(), shaped=c.createGain(), drive=c.createWaveShaper(), tone=c.createGain();
+ const verb=c.createConvolver(), reverb=c.createGain(), echo=c.createDelay(1), feedback=c.createGain(), delay=c.createGain();
+ const safety=c.createDynamicsCompressor();
+ safety.threshold.value=-2;safety.ratio.value=12;
+ direct.gain.value=1;driven.gain.value=0;shaped.gain.value=0;reverb.gain.value=0;delay.gain.value=0;feedback.gain.value=.29;
+ drive.oversample='2x';
+ const curve=new Float32Array(4097);
+ for(let i=0;i<curve.length;i++)curve[i]=Math.tanh(3.2*(2*i/(curve.length-1)-1))/Math.tanh(3.2);
+ drive.curve=curve;
+ const n=Math.floor(c.sampleRate*1.35), impulse=c.createBuffer(2,n,c.sampleRate);
+ let seed=29159;
+ for(let ch=0;ch<2;ch++){
+   const a=impulse.getChannelData(ch);
+   for(let i=Math.floor(c.sampleRate*.018);i<n;i++){
+     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+     a[i]=(seed/2147483648-1)*Math.pow(1-i/n,4)*.26;
+   }
+ }
+ verb.buffer=impulse;
+ input.connect(direct).connect(tone);input.connect(driven).connect(drive).connect(shaped).connect(tone);
+ tone.connect(safety);tone.connect(verb).connect(reverb).connect(safety);
+ tone.connect(echo).connect(delay).connect(safety);echo.connect(feedback).connect(echo);
+ safety.connect(c.destination);
+ return {input,direct,driven,shaped,reverb,delay,echo};
+}
+async function setMasterEffectControls(){
+ const status=$('masterEffectStatus');
+ try{
+   if(!wakeSynth())throw Error();
+   const c=synthContext;
+   if(c.state!=='running')await c.resume();
+   if(c.state!=='running')throw Error();
+   if(!masterFx){
+     masterFx=buildMasterFx(c);
+     synthAnalyser.disconnect(c.destination);
+     synthAnalyser.connect(masterFx.input);
+     for(const item of [...videoDecks,...audioBank,...loopDecks])if(item?.el)routeMasterMedia(item.el);
+     if(audioPeek)routeMasterMedia(audioPeek);
+   }
+   const amount=name=>+document.querySelector('[data-master-effect="'+name+'"]').value/100;
+   const sat=amount('saturation'), time=c.currentTime;
+   const ramp=(param,value)=>param.setTargetAtTime(value,time,.015);
+   ramp(masterFx.direct.gain,1-sat*.85);ramp(masterFx.driven.gain,1+sat*2);ramp(masterFx.shaped.gain,sat*.62);
+   ramp(masterFx.reverb.gain,amount('reverb')*.8);ramp(masterFx.delay.gain,amount('delay')*.68);
+   setMasterDelayTempo();
+   status.textContent='Audio effects active on local and built-in media.';
+ }catch{status.textContent='Audio effects could not start in this browser.'}
+}
+function setMasterDelayTempo(){
+ if(masterFx)masterFx.echo.delayTime.setTargetAtTime(45/getMasterBpm(),synthContext.currentTime,.03);
+}
+document.querySelectorAll('[data-master-effect]').forEach(el=>el.addEventListener('input',setMasterEffectControls));
 const synthActive=new Set(),synthChannels=[];
 function audioBankMuted(i){return state.sampleMute[i]||(state.sampleSolo.some(Boolean)&&!state.sampleSolo[i])}
 function syncAudioBank(){
   for(let i=0;i<6;i++){
     const gain=audioBankMuted(i)?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100));
-    if(audioBank[i]?.el)audioBank[i].el.volume=gain;
+    if(audioBank[i]?.el){if(masterFx)routeMasterMedia(audioBank[i].el);audioBank[i].el.volume=gain;}
     if(synthChannels[i])synthChannels[i].gain.value=gain;
   }
 }
@@ -2140,7 +2268,7 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=mixer-audio"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
  const shared=()=>/^#(?:ripper|s)=/.test(location.hash);

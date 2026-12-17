@@ -7,7 +7,7 @@
  let closing=false;
  function active(){return out&&!out.closed&&monitor?monitor:null;}
  function targetWindow(tile){return tile.ownerDocument.defaultView||window;}
- function monitorInPage(){return state.view==='sequence'?sm:state.view==='perform'?pm:null;}
+ function monitorInPage(){return lastVideoView==='perform'?pm:sm;}
  function panelStatus(text){const item=out?.document.getElementById('rpopNote');if(item)item.textContent=text;}
  function requestAPI(win){
   if(win===window)return;
@@ -67,7 +67,6 @@
   }
   wanted=old;
   if(!shuttingDown){
-   if(!monitorInPage())switchView('perform',true);
    inPageMessage(false);renderMonitor();resumeLocals(snapshot);
    if(wanted){const rec=old.entry.players.get(activeMonitor()?.id);if(rec?.ready)resumeYT(old.entry,old.index,rec,activeMonitor().id);}
    toast('Video output returned here.');
