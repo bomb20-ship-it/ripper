@@ -50,10 +50,20 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .slot-drop-hover{outline:2px solid var(--deck,#e9bf5a);outline-offset:-2px;background-color:#c49c2b1c!important}
 .drop-help{margin:5px 0}
 </style>
+<style>
+#shareRemix{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;flex:none;white-space:nowrap;min-height:32px;padding:5px 11px}
+#app.ripper-quick>header.header>button#shareRemix.primary{display:inline-flex!important;min-height:38px}
+#app.ripper-quick>.header{flex-wrap:wrap;column-gap:8px;row-gap:6px}
+.share-remix-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.share-remix-copy input{width:100%;min-width:0}
+#shareRemixStatus{min-height:1.2em;margin-bottom:0}
+@media(max-width:420px){#app.ripper-quick>.header>#rqMode{margin-left:auto}}
+</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
+ <button id="shareRemix" type="button" class="primary" aria-haspopup="dialog"><span aria-hidden="true">↗</span> Share Remix</button>
  <div class="transport"><button id="play" class="primary play">▶ Play</button><button id="stop" class="danger">■ Stop all</button><button id="clickBtn" aria-pressed="false" class="icon" title="Metronome">♩</button></div>
  <div class="clock"><div><div class="label">Master BPM</div><input type="number" id="bpm" title="Master tempo (30–300 BPM). Editing selects SEQ and changes video speed relative to each Source BPM." value="110" min="30" max="300" aria-label="Master BPM"></div><div class="divider"></div><div><div class="label">Position</div><strong id="clockPos">01.01</strong></div><div class="divider"></div><div><div class="label">Sync</div><div class="mono" style="font-size:12px;color:var(--focus)" id="syncDisplay">SEQ</div></div></div>
  <div class="row"><button class="icon" id="undo" title="Undo">↶</button><button class="icon" id="redo" title="Redo">↷</button></div>
@@ -477,6 +487,25 @@ function download(type){
 }
 const fragment='#ripper=';
 function shareURL(){return location.href.split(/[?#]/)[0]+fragment+btoa(unescape(encodeURIComponent(capture()))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
+function shareRemix(){
+ const local=videoDecks.some(d=>d?.kind==='file')||audioBank.some(a=>a?.kind==='file');
+ const url=shareURL();
+ if($('dialog').open)close();
+ dialog('Share Remix',
+  '<p>Send this link so someone can open your remix and make it their own.</p>'+
+  (local?'<p class="muted">Files from your device aren’t included. The recipient will need their own copies in the same slots.</p>':'')+
+  '<label for="remixShareUrl">Session link</label><div class="share-remix-copy">'+
+  '<input id="remixShareUrl" type="text" readonly spellcheck="false"><button class="primary" type="button" id="remixShareCopy">Copy link</button></div><p id="shareRemixStatus" role="status"></p>');
+ const field=$('remixShareUrl'),button=$('remixShareCopy'),status=$('shareRemixStatus');
+ field.value=url;
+ field.onclick=()=>field.select();
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(url);button.textContent='Copied ✓';status.textContent='Remix link copied.'}
+  catch{field.focus();field.select();status.textContent='Press Ctrl+C or ⌘C to copy the selected link.'}
+ };
+ button.focus();
+}
+$('shareRemix').onclick=shareRemix;
 function readLink(url){
  const hash=new URL(url,location.href).hash;
  if(!hash.startsWith(fragment)||hash.length>90000)throw Error('Paste a Ripper session link.');
@@ -489,16 +518,13 @@ function project(){
   on('re'+suffix,()=>download(type));
   on('ri'+suffix,()=>{file.value='';file.onchange=async()=>{try{const f=file.files[0];if(!f)return;if(f.size>65536)throw Error('File exceeds 64 KB.');const raw=await f.text();if($('sessionFile')===file&&$('dialog').open)restoreData(raw,type,'Imported '+type)}catch(e){report(e)}};file.click()});
  }
- function link(share){
-  $('sessionLinkBox').hidden=false;field.readOnly=share;field.value=share?shareURL():location.hash.startsWith(fragment)?location.href:'';
-  field.focus();field.select();action.textContent=share?'Copy link':'Open link';
-  on('sessionDo',async()=>{
-   if(!share)return restoreData(readLink(field.value.trim()),'session','Session loaded');
-   try{await navigator.clipboard.writeText(field.value);$('sessionMsg').textContent='Copied session link.'}
-   catch{field.select();$('sessionMsg').textContent='Copy the selected link with Ctrl+C or ⌘C.'}
-  });
- }
- on('rsLink',()=>link(true));on('rlLink',()=>link(false));
+ on('rsLink',shareRemix);
+ on('rlLink',()=>{
+  $('sessionLinkBox').hidden=false;field.readOnly=false;
+  field.value=location.hash.startsWith(fragment)?location.href:'';
+  field.focus();field.select();action.textContent='Open link';
+  on('sessionDo',()=>restoreData(readLink(field.value.trim()),'session','Session loaded'));
+ });
  on('rsDefault',()=>{localStorage.setItem(key,capture());$('sessionMsg').textContent='Saved. This session opens by default in this browser.'});
  on('rlDefault',()=>{const raw=localStorage.getItem(key);if(!raw)throw Error('No default saved yet.');restoreData(raw,'session','Default loaded')});
  on('rrAll',()=>{if(!confirm('Reset to factory settings? This clears your session, local media assignments and saved Ripper default. Export first to keep your work.'))return;
