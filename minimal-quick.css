@@ -1,0 +1,41 @@
+/* Quick playback only. No studio layout preference is overwritten. */
+#app.ripper-quick.rmq-ready{--rmq-width:1160px;--rmq-gutter:clamp(12px,3vw,34px);background:var(--bg)}
+#app.ripper-quick.rmq-ready>.header{
+ position:sticky;top:0;z-index:15;justify-content:flex-start;gap:8px;
+ padding:8px var(--rmq-gutter);min-height:56px;background:var(--panel);
+}
+#app.ripper-quick.rmq-ready>.header .brand{min-width:0;margin-right:auto}
+#app.ripper-quick.rmq-ready>.header .brand small{display:none}
+#app.ripper-quick.rmq-ready>.header #rqMode{margin-left:0;order:2}
+#app.ripper-quick.rmq-ready>.header #shareRemix{order:1}
+#app.ripper-quick.rmq-ready #rlToggle,
+#app.ripper-quick.rmq-ready #rpoControls,
+#app.ripper-quick.rmq-ready #performView > #rpoControls:not([hidden]),
+#app.ripper-quick.rmq-ready #performView > #performStage + .rl-resize,
+#app.ripper-quick.rmq-ready .rq-controls > :not(#rqPlay):not(#rqStop):not(#rqShufflePlay):not(#rmqReturn),
+#app.ripper-quick.rmq-ready #ripperQuick > :not(.rq-controls):not(#rqMessage),
+#rmqReturn[hidden]{display:none!important}
+#app.ripper-quick.rmq-ready #ripperQuick,
+#app.ripper-quick.rmq-ready > .shell{width:min(var(--rmq-width),100%)}
+#app.ripper-quick.rmq-ready #ripperQuick{padding:10px var(--rmq-gutter) 8px}
+#app.ripper-quick.rmq-ready .center{padding:0 var(--rmq-gutter) 14px}
+#app.ripper-quick.rmq-ready .rq-controls{margin:0;gap:7px}
+#app.ripper-quick.rmq-ready .rq-controls button{min-height:38px;height:auto;white-space:nowrap;flex:none}
+#app.ripper-quick.rmq-ready #rqShufflePlay{color:var(--txt);background:var(--panel2);border:1px solid var(--line);font-size:13px;font-weight:700}
+#app.ripper-quick.rmq-ready #rqMessage{margin:5px 0 0;color:var(--muted);font-size:12px}
+#app.ripper-quick.rmq-ready #rqMessage:empty{display:none}
+#app.ripper-quick.rmq-ready #performStage:not(:fullscreen){
+ width:100%;aspect-ratio:auto;height:clamp(230px,calc(100dvh - 166px),690px);
+ min-height:0;max-height:none;overflow:hidden;border:1px solid var(--line);
+ border-radius:10px;background:#080b0c;
+}
+#app.ripper-quick.rmq-ready #performFull{display:inline-flex!important;background:#10171bea;color:#fff;min-height:34px}
+@media(max-width:620px){
+ #app.ripper-quick.rmq-ready #performStage:not(:fullscreen){height:clamp(220px,70vw,410px)}
+ #app.ripper-quick.rmq-ready #rqMode button{min-width:48px;padding-inline:7px}
+}
+@media(max-width:390px){
+ #app.ripper-quick.rmq-ready .brand strong{display:none}
+ #app.ripper-quick.rmq-ready .header{flex-wrap:nowrap}
+ #app.ripper-quick.rmq-ready .rq-controls button{padding-inline:7px}
+}
