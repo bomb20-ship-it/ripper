@@ -508,18 +508,74 @@ function download(type){
  $('sessionMsg').textContent='Requested download: '+a.download;
 }
 const fragment='#ripper=';
-function shareURL(){return location.href.split(/[?#]/)[0]+fragment+btoa(unescape(encodeURIComponent(capture()))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
-function shareRemix(){
+const compactMarker='z1.';
+const maxSessionBytes=65536;
+const damagedLink='This remix link is incomplete or damaged. Ask for a fresh Share Remix link.';
+function bytesToShareToken(bytes){
+ let binary='';
+ for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+function shareTokenToBytes(token){
+ if(!/^[A-Za-z0-9_-]+={0,2}$/.test(token)||token.length%4===1)throw Error(damagedLink);
+ return Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+}
+async function shareURL(){
+ const bytes=new TextEncoder().encode(capture());
+ const root=location.href.split(/[?#]/)[0], base=root+fragment;
+ const old=bytesToShareToken(bytes);
+ if(typeof CompressionStream!=='function')return base+old;
+ try{
+  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+  const packed=compactMarker+bytesToShareToken(new Uint8Array(await new Response(stream).arrayBuffer()));
+  return packed.length+16<old.length?root+'?v=compact-share'+fragment+packed:base+old;
+ }catch{return base+old;}
+}
+async function readLimitedShareStream(stream){
+ const reader=stream.getReader(), chunks=[];
+ let total=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   total+=value.byteLength;
+   if(total>maxSessionBytes){void reader.cancel().catch(()=>{});throw Error(damagedLink);}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ const bytes=new Uint8Array(total);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+ return bytes;
+}
+async function readLink(url){
+ const hash=new URL(url,location.href).hash;
+ if(!hash.startsWith(fragment))throw Error('Paste a Ripper session link.');
+ if(hash.length>90000)throw Error(damagedLink);
+ const token=hash.slice(fragment.length), compact=token.startsWith(compactMarker);
+ if(compact&&typeof DecompressionStream!=='function')throw Error('This browser can’t open compact remix links. Try a newer browser.');
+ try{
+  let data=shareTokenToBytes(compact?token.slice(compactMarker.length):token);
+  if(compact)data=await readLimitedShareStream(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate')));
+  if(data.byteLength>maxSessionBytes)throw Error(damagedLink);
+  return new TextDecoder('utf-8',{fatal:true}).decode(data);
+ }catch{throw Error(damagedLink);}
+}
+async function shareRemix(){
  const local=videoDecks.some((d,i)=>d?.kind==='file'||needsVideoRelink(i))||audioBank.some((a,i)=>a?.kind==='file'||needsAudioRelink(i));
- const url=shareURL();
+ const preparing=shareURL();
  if($('dialog').open)close();
  dialog('Share Remix',
   '<p>Send this link so someone can open your remix and make it their own.</p>'+
   (local?'<p class="muted">Files from your device aren’t included. The recipient will need their own copies in the same slots.</p>':'')+
   '<label for="remixShareUrl">Session link</label><div class="share-remix-copy">'+
-  '<input id="remixShareUrl" type="text" readonly spellcheck="false"><button class="primary" type="button" id="remixShareCopy">Copy link</button></div><p id="shareRemixStatus" role="status"></p>');
+  '<input id="remixShareUrl" type="text" readonly spellcheck="false"><button class="primary" type="button" id="remixShareCopy" disabled>Copy link</button></div><p id="shareRemixStatus" role="status"></p>');
  const field=$('remixShareUrl'),button=$('remixShareCopy'),status=$('shareRemixStatus');
+ status.textContent='Preparing link…';
+ let url;
+ try{url=await preparing;}catch(e){if($('shareRemixStatus')===status)status.textContent=e.message||'Could not create a remix link.';return;}
+ if(!$('dialog').open||$('remixShareUrl')!==field)return;
  field.value=url;
+ button.disabled=false;status.textContent='';
  field.onclick=()=>field.select();
  button.onclick=async()=>{
   try{await navigator.clipboard.writeText(url);button.textContent='Copied ✓';status.textContent='Remix link copied.'}
@@ -528,27 +584,27 @@ function shareRemix(){
  button.focus();
 }
 $('shareRemix').onclick=shareRemix;
-function readLink(url){
- const hash=new URL(url,location.href).hash;
- if(!hash.startsWith(fragment)||hash.length>90000)throw Error('Paste a Ripper session link.');
- return decodeURIComponent(escape(atob(hash.slice(fragment.length).replaceAll('-','+').replaceAll('_','/'))));
-}
-function openSharedRemix(url,fresh=false){
- const raw=readLink(url);
- if(!raw||raw.length>65536)throw Error('Missing or oversized session.');
- const d=check(JSON.parse(raw),'session');
- if(!fresh){
+let shareOpenToken=0;
+async function openSharedRemix(url,guard=()=>true){
+ const turn=++shareOpenToken;
+ const raw=await readLink(url);
+ if(turn!==shareOpenToken||!guard())return false;
+ let data;
+ try{data=JSON.parse(raw);}catch{throw Error(damagedLink);}
+ const d=check(data,'session');
+ {
    const local=videoDecks.some(v=>v?.kind==='file')||audioBank.some(a=>a?.kind==='file');
    if((local||capture()!==cleanSession)&&!confirm('Replace current remix? Unsaved changes and local files may be lost.'))return false;
  }
  apply(d,'Shared remix loaded');
  return true;
 }
-window.addEventListener('hashchange',e=>{
- if(!location.hash.startsWith(fragment))return;
- try{if(openSharedRemix(location.href))return;}
- catch(err){report(err)}
- history.replaceState(null,'',e.oldURL);
+window.addEventListener('hashchange',async e=>{
+ if(!location.hash.startsWith(fragment)){shareOpenToken++;return;}
+ const current=()=>location.href===e.newURL;
+ try{if(await openSharedRemix(e.newURL,current))return;}
+ catch(err){if(current())report(err);}
+ if(current())history.replaceState(null,'',e.oldURL);
 });
 function project(){
  dialog('Project and session tools','<div class="project-actions"><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
@@ -562,7 +618,7 @@ function project(){
   $('sessionLinkBox').hidden=false;field.readOnly=false;
   field.value=location.hash.startsWith(fragment)?location.href:'';
   field.focus();field.select();action.textContent='Open link';
-  on('sessionDo',()=>openSharedRemix(field.value.trim()));
+  on('sessionDo',()=>openSharedRemix(field.value.trim(),()=>$('dialog').open&&$('sessionLink')===field));
  });
  on('rsDefault',()=>{const saved=capture();localStorage.setItem(key,saved);cleanSession=saved;$('sessionMsg').textContent='Saved. This session opens by default in this browser.'});
  on('rlDefault',()=>{const raw=localStorage.getItem(key);if(!raw)throw Error('No default saved yet.');restoreData(raw,'session','Default loaded')});
@@ -614,10 +670,13 @@ function startPublicStarter(){
   if(document.visibilityState==='hidden')showPlayPrompt();else void attempt();
 }
 
-window.addEventListener('DOMContentLoaded',()=>{
+window.addEventListener('DOMContentLoaded',async ()=>{
  initial=sources.map(s=>({...s}));factory=capture();cleanSession=factory;
  try{
-  if(location.hash.startsWith(fragment)){openSharedRemix(location.href,true);return}
+  if(location.hash.startsWith(fragment)){
+   const initialURL=location.href;
+   await openSharedRemix(initialURL,()=>location.href===initialURL);return;
+  }
   const raw=localStorage.getItem(key);if(raw){restoreData(raw,'session','Default loaded',false);return;}
   apply(check(JSON.parse(JSON.stringify(publicStarter)),'session'),'Basement Velvet loaded');
   startPublicStarter();
