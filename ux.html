@@ -29,7 +29,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .cue-actions{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.cue-actions label{display:grid;gap:3px;color:var(--muted);font-size:10px}.cue-actions input{width:93px}.cue-body .timeline svg{opacity:1}.cue-points button.marked{border-width:2px}
 #kitMeter{width:62px;height:9px;min-width:40px}
 .legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}.palette{flex-wrap:wrap}.videoPalette .paint-button{min-width:26px}
-.bar-chain-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.bar-chain-grid .chain-slot select{min-width:0;width:100%;margin-top:3px}.bar-chain-grid .bar-slot-empty{opacity:.76}.bar-chain-options{margin:8px 0 12px;flex-wrap:wrap}.bar-chain-options label{display:flex;align-items:center;gap:6px}.bar-chain-options #barRepeats{width:62px}.bar-chain-options #barLoop{min-width:0;width:auto}.bar-saved-list{display:grid;gap:6px}.bar-saved-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}.bar-saved-row span{flex:1;min-width:150px;overflow-wrap:anywhere}#barChainStatus{margin-top:4px} 
+.bar-chain-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.bar-chain-grid .chain-slot select{min-width:0;width:100%;margin-top:3px}.bar-chain-grid .bar-slot-empty{opacity:.76}.bar-chain-options{margin:8px 0 12px;flex-wrap:wrap}.bar-chain-options label{display:flex;align-items:center;gap:6px}.bar-chain-options #barRepeats{width:62px}.bar-chain-options #barLoop{min-width:0;width:auto}.bar-saved-list{display:grid;gap:6px}.bar-saved-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}.bar-saved-row span{flex:1;min-width:150px;overflow-wrap:anywhere}#barChainStatus{margin-top:4px}.bar-audition-controls{border-top:1px solid var(--line);margin:8px 0;padding-top:10px;flex-wrap:wrap}.bar-audition-controls select{flex:1 1 190px;max-width:380px;min-width:0}.bar-audition-controls label{font-size:12px;font-weight:600} 
 </style><link rel="stylesheet" href="track-picker.css">
 <link rel="stylesheet" href="quick-mode.css">
 <link rel="stylesheet" href="ripper-themes.css">
@@ -141,7 +141,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Video trigger pads</h3><span class="muted tiny">Q–J · select source and cue in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
- <div class="card"><div class="spread"><h3>Bar-set chain</h3><button type="button" id="playBarChain" class="primary">Play arrangement</button></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
+ <div class="card"><div class="spread"><h3>Bar-set chain</h3><button type="button" id="playBarChain" class="primary">Play arrangement</button></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop one bar</label><select id="barAuditionChoice" aria-label="Bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selected bar</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><h3>Master audio effects</h3><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
@@ -2046,7 +2046,7 @@ $('sourcePresets').onclick=()=>{
 const barSetsKey='ripper.bar-sets.v1';
 const barLengths=[4,8,16,32];
 const emptyArrangement=()=>({version:1,sets:[],slots:Array(16).fill(null),repeats:1,loop:true});
-let arrangement=emptyArrangement(), barRun=null;
+let arrangement=emptyArrangement(), barRun=null, barAuditionKey="";
 const savedBarCell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v));
 const barInt=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 const barNumber=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
@@ -2107,7 +2107,8 @@ function renderBarSets(){
  $('saveBarSet').disabled=!!barRun;
  $('clearBarChain').disabled=!!barRun||!arrangement.slots.some(Boolean);
  $('playBarChain').disabled=!arrangement.slots.some(Boolean);
- $('playBarChain').textContent=barRun?'Stop arrangement':'Play arrangement';
+ $('playBarChain').textContent=barRun&&!barRun.audition?'Stop arrangement':'Play arrangement';
+ renderBarAudition();
  updateBarRunDisplay();
 }
 function saveBarDialog(existing=null){
@@ -2154,10 +2155,38 @@ function saveBarDialog(existing=null){
  };
  input.focus();input.select();
 }
+function barAuditionChoices(){
+ return arrangement.slots.flatMap((id,slot)=>{
+  const set=arrangement.sets.find(s=>s.id===id);
+  if(!set)return [];
+  return Array.from({length:Math.ceil(set.length/16)},(_,bar)=>{
+   const offset=bar*16,span=Math.min(16,set.length-offset);
+   const name=set.name+' · '+(span===16?'Bar '+(bar+1):barSetSpan(span));
+   return {id:slot+':'+id+':'+bar,slot,set,offset,span,bar,name};
+  });
+ });
+}
+function renderBarAudition(){
+ const select=$('barAuditionChoice'), options=barAuditionChoices();
+ if(!options.some(o=>o.id===barAuditionKey))barAuditionKey=options[0]?.id||'';
+ select.replaceChildren(...(options.length?options.map(o=>new Option(String(o.slot+1).padStart(2,'0')+' · '+o.name,o.id)):[new Option('Assign a bar set first','')]));
+ select.disabled=!options.length;select.value=barAuditionKey;updateBarAuditionButton();
+}
+function updateBarAuditionButton(){
+ const b=$('playBarAudition'), same=barRun?.audition?.id===barAuditionKey;
+ b.disabled=!barAuditionKey;
+ b.textContent=same?'Stop bar loop':'Loop selected bar';
+}
+function loopSelectedBar(){
+ const choice=barAuditionChoices().find(o=>o.id===barAuditionKey);
+ if(!choice)return;
+ if(barRun?.audition?.id===choice.id){stop();return;}
+ startBarPlayback([choice],true,choice);
+}
 function updateBarRunDisplay(entry=null,repeat=null){
  const progress=$('barChainStatus');
  for(const node of $('barChain').children)node.classList.toggle('active',!!entry&&+node.dataset.barChainSlot===entry.slot);
- if(entry)progress.textContent='Playing '+entry.set.name+' · slot '+(entry.slot+1)+(arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
+ if(entry)progress.textContent=barRun?.audition?'Looping '+entry.name+' · slot '+(entry.slot+1):'Playing '+entry.set.name+' · slot '+(entry.slot+1)+(arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
  else progress.textContent=arrangement.slots.some(Boolean)?'Ready to play. Empty slots are skipped.':'Choose saved bar sets in the slots below.';
 }
 function endBarRun(){
@@ -2176,7 +2205,7 @@ function arrangementTick(missed){
   if(within<e.span)return true;
   within-=e.span;return false;
  });
- const repeat=Math.floor(within/entry.set.length)+1, offset=within%entry.set.length;
+ const repeat=run.audition?1:Math.floor(within/entry.set.length)+1, offset=run.audition?entry.offset+within:within%entry.set.length;
  if(run.slot!==entry.slot||run.repeat!==repeat){run.slot=entry.slot;run.repeat=repeat;updateBarRunDisplay(entry,repeat)}
  clickBeat(offset);pulseLiveVfx(offset);
  $('clockPos').textContent=String(Math.floor(run.step/16)+1).padStart(2,'0')+'.'+String(Math.floor(run.step%16/4)+1).padStart(2,'0');
@@ -2184,25 +2213,30 @@ function arrangementTick(missed){
  entry.set.grid.forEach((row,lane)=>{if(row[offset])triggerLane(lane,row[offset],false,entry.set.cues[lane])});
  run.step++;
 }
-function playBarChain(){
- if(barRun){stop();return;}
+function startBarPlayback(entries,loop,audition=null){
  const record=$('recOut');
  if(record?.classList.contains('rec-active')||record?.disabled||record?.textContent?.includes('Cancel armed')){
-  toast('Finish or cancel Record Loop before playing an arrangement.');return;
+  toast('Finish or cancel Record Loop before playing in Arrange.');return;
  }
+ if(!entries.length)return;
+ stop();
+ barRun={entries,total:entries.reduce((n,e)=>n+e.span,0),loop,step:0,audition};
+ renderBarSets();
+ togglePlay();
+}
+function playBarChain(){
+ if(barRun&&!barRun.audition){stop();return;}
  const entries=arrangement.slots.flatMap((id,slot)=>{
   const set=arrangement.sets.find(s=>s.id===id);
   return set?[{slot,set,span:set.length*arrangement.repeats}]:[];
  });
- if(!entries.length)return;
- stop();
- barRun={entries,total:entries.reduce((n,e)=>n+e.span,0),loop:arrangement.loop,step:0};
- renderBarSets();
- togglePlay();
+ startBarPlayback(entries,arrangement.loop);
 }
 $('saveBarSet').onclick=()=>saveBarDialog();
 $('showBarArrange').onclick=()=>switchView('arrange');
 $('playBarChain').onclick=playBarChain;
+$('barAuditionChoice').onchange=e=>{barAuditionKey=e.target.value;updateBarAuditionButton()};
+$('playBarAudition').onclick=loopSelectedBar;
 $('clearBarChain').onclick=()=>persistBarSets({...arrangement,slots:Array(16).fill(null)});
 $('barRepeats').onchange=e=>persistBarSets({...arrangement,repeats:Math.max(1,Math.min(16,Number(e.target.value)||1))|0});
 $('barLoop').onchange=e=>persistBarSets({...arrangement,loop:e.target.checked});
