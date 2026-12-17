@@ -81,7 +81,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app .needs-local-file [data-track-file]{display:none}
 #quickRelinkNote{margin:4px 0}
 </style>
-<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=4"></head>
+<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=5"></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -376,6 +376,7 @@ function runClock(){
  clockDue+=(missed+1)*ms;
  scheduleClock();
  window.ripperRecorder?.tick(state.playhead,missed);
+ window.ripperAutoBeat?.tick(state.playhead,missed);
  clickBeat();
  document.querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));document.querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));document.querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));document.querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
@@ -383,6 +384,7 @@ function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true)setStartupMuted(false);wakeSynth();}
  state.playing=!state.playing;
  window.ripperRecorder?.transport(state.playing);
+ window.ripperAutoBeat?.reset();
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
  if(state.playing){clockDue=performance.now();runClock()}
@@ -1641,7 +1643,44 @@ renderChains();renderAll();
   state.sampleVolume=kind==='forge'?signalForgeGains.map(n=>n*100):Array(6).fill(75);
   syncAudioBank();
  }
- let shuffleWatch=null;
+ let shuffleWatch=null,shuffleWarmUntil=0;
+ let autoOn=false, autoSteps=0, autoBase=null;
+ function autoStatus(message){
+  const node=q('rqMessage');if(node)node.textContent=message;
+ }
+ window.ripperAutoBeat={
+  enabled:()=>autoOn,
+  toggle(){
+   autoOn=!autoOn;this.reset();
+   autoStatus(autoOn?'Auto beat on · changes every 4 bars · keeps videos and tempo':'Auto beat off · looping the current beat');
+   return autoOn;
+  },
+  reset(){autoSteps=0;autoBase=state.grid;},
+  tick(step,missed){
+   if(!autoOn)return;
+   if(autoBase!==state.grid)this.reset();
+   const record=q('recOut');
+   if(busy||document.hidden||missed||record?.classList.contains('rec-active')||record?.disabled||
+      record?.textContent?.includes('Cancel armed'))return;
+   if(step===state.rangeStart&&autoSteps>=64&&performance.now()>=shuffleWarmUntil){
+    const group=q('rqShuffleGroup')?.value||'club';
+    const pool=groupStyles[group]||groupStyles.all;
+    const active=dStyles.findIndex(style=>String(state.pattern).includes(style));
+    const next=draw(pool.filter(i=>i!==active));
+    if(next==null){this.reset();return;}
+    try{
+     const fresh=recipeGrid('drums',next,null);
+     checkpoint();
+     state.grid=fresh.grid;
+     state.pattern='Auto beat · '+dStyles[next];
+     this.reset();
+     renderMatrix();q('patternName').textContent='PATTERN 01 · '+state.pattern;
+     autoStatus(dStyles[next]+' · '+getMasterBpm()+' BPM · Auto beat');
+    }catch(e){this.reset();autoStatus(e.message||'Could not change the beat.');}
+   }
+   autoSteps++;
+  }
+ };
  const fallbackNames=['Copper Signal','Glass Current','Violet Relay','Green Module'];
  function watchShuffledSources(){
   clearTimeout(shuffleWatch);
@@ -1649,6 +1688,8 @@ renderChains();renderAll();
   const scheduled=new Set(state.assign.filter((_,lane)=>!state.mutes[lane]&&grid[lane].slice(state.rangeStart,state.rangeStart+state.range).some(isVideoStep)));
   if(scheduled.size<2)return;
   const stillCurrent=()=>state.playing&&state.grid===grid&&JSON.stringify(grid)===recipe&&expected.every((d,i)=>d===videoDecks[i]);
+  const warmDelay=Math.min(22000,Math.max(8500,state.range*30000/getMasterBpm()));
+  shuffleWarmUntil=performance.now()+warmDelay+900;
   shuffleWatch=setTimeout(async()=>{
    if(!stillCurrent()||document.hidden||state.blackout||!activeMonitor())return;
    const played=expected.filter(d=>d?.shufflePlayed).length;
@@ -1672,7 +1713,7 @@ renderChains();renderAll();
     toast('YouTube stalled. Using built-in clips for this shuffle.');
    }catch(e){toast(e.message||'The built-in shuffle clips could not load.');}
    finally{for(const [,clip] of built)if(!videoDecks.includes(clip))disposeMedia(clip);}
-  },Math.min(22000,Math.max(8500,state.range*30000/getMasterBpm())));
+  },warmDelay);
  }
  const originalShuffle=main.onclick;
  main.onclick=async()=>{
@@ -1725,6 +1766,7 @@ renderChains();renderAll();
    state.grid=recipe.grid;
    state.pattern=mix?cuts[cut].label+' · '+dStyles[style]+' Shuffle':
     drums?dStyles[style]+' Drum Shuffle':cuts[cut].label+' Video Shuffle';
+   window.ripperAutoBeat?.reset();
    renderAll();if(!state.playing)togglePlay();
    if(videos)watchShuffledSources();
    if(opts.style==='auto')lastStyleByGroup[group]=style;
@@ -1740,4 +1782,4 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=2"></script><script defer src="minimal-quick.js?v=2"></script></body></html>
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=2"></script><script defer src="minimal-quick.js?v=3"></script></body></html>

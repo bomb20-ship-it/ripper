@@ -9,6 +9,13 @@
  const mainHome=document.createComment('Studio shuffle home');
  const statusHome=document.createComment('Studio status home');
  main.before(mainHome);status.before(statusHome);
+ const auto=document.createElement('button');
+ auto.type='button';auto.id='rmqAutoBeat';
+ auto.title='Shuffle the drum pattern every four bars; keep videos, cuts and BPM';
+ const autoHome=document.createComment('Studio auto beat home');main.after(autoHome);autoHome.after(auto);
+ const syncAuto=()=>{const on=window.ripperAutoBeat?.enabled();auto.setAttribute('aria-pressed',String(!!on));auto.textContent=on?'Auto beat: On':'Auto beat: Off';};
+ auto.onclick=()=>{window.ripperAutoBeat?.toggle();syncAuto();};
+ syncAuto();
  const more=document.createElement('button');
  more.type='button';more.id='rqFullQuick';more.textContent='Full Quick';
  more.title='Quick playback with sources, presets and shuffle controls';
@@ -40,9 +47,11 @@
   more.setAttribute('aria-pressed',String(quickActive&&expanded));
   if(compact){
    if(main.parentElement!==toolbar)el('rqStop').after(main);
+   if(auto.parentElement!==toolbar)main.after(auto);
    if(status.parentElement!==quick)toolbar.after(status);
   }else{
    if(main.parentElement===toolbar)mainHome.after(main);
+   if(auto.parentElement===toolbar)autoHome.after(auto);
    if(status.parentElement===quick)statusHome.after(status);
   }
   emergency.hidden=!compact||!app.classList.contains('rpop-detached');

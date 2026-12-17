@@ -13,7 +13,7 @@
 #app.ripper-quick.rmq-ready:not(.rmq-full) #rpoControls,
 #app.ripper-quick.rmq-ready:not(.rmq-full) #performView > #rpoControls:not([hidden]),
 #app.ripper-quick.rmq-ready:not(.rmq-full) #performView > #performStage + .rl-resize,
-#app.ripper-quick.rmq-ready:not(.rmq-full) .rq-controls > :not(#rqPlay):not(#rqStop):not(#rqShufflePlay):not(#rmqReturn),
+#app.ripper-quick.rmq-ready:not(.rmq-full) .rq-controls > :not(#rqPlay):not(#rqStop):not(#rqShufflePlay):not(#rmqAutoBeat):not(#rmqReturn),
 #app.ripper-quick.rmq-ready:not(.rmq-full) #ripperQuick > :not(.rq-controls):not(#rqMessage),
 #rmqReturn[hidden]{display:none!important}
 #app.ripper-quick.rmq-ready:not(.rmq-full) #ripperQuick,
@@ -47,3 +47,5 @@
  display:block;position:absolute;inset:0 auto auto 0;width:240px;height:200px;
  visibility:hidden;pointer-events:none;
 }
+
+#rmqAutoBeat[aria-pressed=true]{border-color:var(--focus);color:var(--focus)}
