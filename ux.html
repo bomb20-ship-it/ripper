@@ -319,7 +319,7 @@ function showSampleBank(initial=6){
  const loopRows=Object.entries(classicLoops).map(([id,k])=>'<div class="rsb-entry"><button type="button" class="rsb-main small" data-rsb-classic="'+id+'">'+k.name+' · '+k.bpm+' BPM</button></div>').join('');
  dialog('Sample Bank','<div class="rsb-bank"><section class="rsb-section"><h4>One-shots A–F</h4><p class="tiny muted">Pick a sample to paint it, or preview it first.</p>'+sampleRows+'</section>'+
   '<section class="rsb-section"><h4>Classic loops</h4><div class="rsb-slot"><label for="rsbTarget">Load into</label><select id="rsbTarget"><option value="0">Loop G</option><option value="1">Loop H</option></select></div><p id="rsbCurrent" class="rsb-current tiny muted"></p>'+loopRows+'</section></div>'+
-  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
+  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
  const target=$('rsbTarget'), content=$('dialogBody');
  let active=initial, awaiting=false;
  target.value=String(initial>=6?initial-6:0);
@@ -341,6 +341,7 @@ function showSampleBank(initial=6){
   loadClassicLoop(i,id,pendingClassic[i]===id,()=>{if($('rsbTarget')===target&&$('dialog').open){paint(loopLetters[i]);toast(name+' loaded in '+targetName(i)+' · paint '+loopLetters[i]+' to start');}},
    message=>{if($('rsbTarget')===target&&$('dialog').open){awaiting=false;target.disabled=false;sync();$('rsbStatus').textContent=message;}});
  });
+ $('rsbBreakcore').onclick=()=>{stopAudioPeek();showBreakcoreKits();};
  $('rsbCues').onclick=()=>{stopAudioPeek();close();audioSetup(active);};
  $('rsbClose').onclick=close;
  $('dialog').addEventListener('close',stopAudioPeek,{once:true});sync();
@@ -712,7 +713,8 @@ function check(d,kind){
  if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))||
- (d.fx!=null&&!validSessionFx(d.fx))||(d.output!=null&&!validSessionOutput(d.output))))throw Error('Invalid Ripper source or mixer data.');
+ (d.fx!=null&&!validSessionFx(d.fx))||(d.output!=null&&!validSessionOutput(d.output))||
+ (d.breakcorePads!=null&&(!list(d.breakcorePads,2,(id)=>id===null||typeof id==='string')||!d.breakcorePads.every((id,i)=>id===null||validBreakcoreSound(id,i))))))throw Error('Invalid Ripper source or mixer data.');
  return d;
 }
 function capture(type='session'){
@@ -728,7 +730,9 @@ function capture(type='session'){
   d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{
    kind:v.kind,id:v.id,start:v.start||0,title:String(sources[i].name).slice(0,100),detail:String(sources[i].detail).slice(0,120)
   }:v.agentRef||'file');
-  d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:Boolean(a)||needsAudioRelink(i));
+  d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:a?.kind==='breakcore-set-1'?false:Boolean(a)||needsAudioRelink(i));
+  const breakcorePads=audioBank.slice(0,2).map(a=>a?.breakcoreSound||null);
+  if(breakcorePads.some(Boolean))d.breakcorePads=breakcorePads;
   if(videoDecks.some(v=>v?.kind==='youtube'))d.ytTempoManual=videoDecks.map(v=>v?.kind==='youtube'&&!!v.manualTempo);
   d.mix=sources.map((s,i)=>({vol:+s.vol,bpm:s.bpm,mute:!!s.mute,solo:!!s.solo}));
   d.chains=legacyChains;
@@ -774,8 +778,10 @@ function apply(d,label){
    Object.assign(s,{vol:m.vol,bpm:m.bpm,mute:m.mute,solo:m.solo});
   });
    d.audio.forEach((audio,i)=>{
-    const prior=audioBank[i];
-    if(audio===SIGNAL_FORGE_REF){
+    const prior=audioBank[i], breakcore=d.breakcorePads?.[i];
+    if(breakcore){
+      if(prior?.breakcoreSound!==breakcore)installBreakcoreSound(i,makeBreakcoreSound(breakcore));
+    }else if(audio===SIGNAL_FORGE_REF){
       if(prior?.kind!==SIGNAL_FORGE_REF)installSignalForgeSound(i,makeSignalForgeSound(i));
     }else if(!audio){disposeMedia(prior);audioBank[i]=null;samples[i]=synthNames[i]}
     else if(prior?.kind!=='file'){
@@ -1948,6 +1954,76 @@ function installSignalForgeSound(i,item){
  audioBank[i]=item;
  samples[i]=signalForgeSounds[i].name;
 }
+const breakcoreSounds={
+ 'kick-main':'Breakcore 1 · Main kick',
+ 'kick-hard':'Breakcore 1 · Hard kick',
+ 'snare-main':'Breakcore 1 · Main snare',
+ 'snare-heavy':'Breakcore 1 · Heavy snare',
+ 'snare-ghost':'Breakcore 1 · Ghost snare'
+};
+function validBreakcoreSound(id,i){
+ return typeof id==='string'&&Object.hasOwn(breakcoreSounds,id)&&(i===0?id.startsWith('kick-'):i===1?id.startsWith('snare-'):false);
+}
+function makeBreakcoreSound(id){
+ const el=document.createElement('audio');
+ el.preload='auto';el.setAttribute('aria-label',breakcoreSounds[id]);
+ el.src='./breakcore-set-1-'+id+'.wav';
+ return {kind:'breakcore-set-1',breakcoreSound:id,el};
+}
+function installBreakcoreSound(i,item){
+ disposeMedia(audioBank[i]);audioBank[i]=item;
+ samples[i]=breakcoreSounds[item.breakcoreSound];missingLocalAudio.delete(i);
+}
+const breakcorePresets={
+ main:{name:'Breakcore Set 1',sounds:['kick-main','snare-main']},
+ heavy:{name:'Breakcore Set 1 · Heavy',sounds:['kick-hard','snare-heavy']},
+ ghost:{name:'Breakcore Set 1 · Ghost snare',sounds:[null,'snare-ghost']},
+ stock:{name:'Signal Forge 01',sounds:[null,null]}
+};
+function showBreakcoreKits(){
+ dialog('Breakcore Set 1',
+   '<p>Swap the kick on A and the snare on B. The current beat, tempo, videos, loops and pads C–F stay in place.</p>'+
+   '<p class="tiny muted">Source: <a href="https://producersnafu.bandcamp.com/album/producer-snafu-breakcore-purist-sample-pack" target="_blank" rel="noopener noreferrer">Producer Snafu Breakcore Purist Sample Pack</a>. Edited one-shots used with permission.</p>'+
+  '<div class="preset-list"><button type="button" class="primary" data-breakcore-kit="main">Load Breakcore Set 1 · kick + snare</button>'+
+   '<button type="button" data-breakcore-kit="heavy">Load hard kick + heavy snare</button>'+
+   '<button type="button" data-breakcore-kit="ghost">Load ghost snare on B</button>'+
+   '<button type="button" data-breakcore-kit="stock">Restore Signal Forge kick + snare</button></div>'+
+   '<p id="breakcoreStatus" class="tiny muted" role="status"></p><button id="breakcoreBack" type="button">Sample Bank</button>');
+ const status=$('breakcoreStatus'), buttons=$('dialogBody').querySelectorAll('[data-breakcore-kit]');
+ $('breakcoreBack').onclick=showSampleBank;
+ for(const btn of buttons)btn.onclick=async()=>{
+  const key=btn.dataset.breakcoreKit,preset=breakcorePresets[key];
+  const indices=key==='ghost'?[1]:[0,1];
+  if(indices.some(i=>audioBank[i]?.kind==='file'||needsAudioRelink(i))&&!confirm('Replace your local WAV assignments on '+(indices.length===1?'B':'A and B')+'?'))return;
+  const before=indices.map(i=>audioBank[i]), made=indices.map(i=>key==='stock'?makeSignalForgeSound(i):makeBreakcoreSound(preset.sounds[i]));
+  for(const b of buttons)b.disabled=true;
+  status.textContent='Getting the drum hits ready…';
+  let committed=false;
+  try{
+   await Promise.all(made.map(({el})=>new Promise((resolve,reject)=>{
+    const done=ok=>{clearTimeout(timer);el.oncanplay=el.onerror=null;if(ok)resolve();else reject(Error('Could not load the kit sounds. The current sounds did not change.'));};
+    const timer=setTimeout(()=>done(false),6500);
+    el.oncanplay=()=>done(true);el.onerror=()=>done(false);
+    if(el.readyState>=3)done(true);
+   })));
+   if(!$('dialog').open||$('breakcoreStatus')!==status)return;
+   if(indices.some((i,n)=>audioBank[i]!==before[n]))throw Error('The drum slots changed while this kit was loading.');
+   stopAudioPeek();
+   indices.forEach((i,n)=>{
+    if(key==='stock'){installSignalForgeSound(i,made[n]);missingLocalAudio.delete(i)}
+    else installBreakcoreSound(i,made[n]);
+    state.audioCues[i].fill(0);
+   });
+   committed=true;
+   syncAudioBank();renderSamples();renderPalette();if(state.view==='mixer')renderMix();
+   showSampleBank(0);
+   if($('rsbStatus'))$('rsbStatus').textContent=preset.name+' loaded · '+(indices.length===1?'B':'A and B');
+   toast(preset.name+' loaded · beat unchanged');
+  }catch(e){if($('breakcoreStatus')===status)status.textContent=e.message}
+  finally{if(!committed)made.forEach(disposeMedia);for(const b of buttons)b.disabled=false;}
+ };
+}
+
 function showSignalForge(){
  dialog('Signal Forge 01 · Drum Presets',
   '<p>Six editable electronic beats, all using the same six original drum hits. Loading a beat replaces the current pattern and audio slots A–F. Your four video sources stay loaded.</p>'+
