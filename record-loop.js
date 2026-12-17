@@ -72,7 +72,7 @@
   const reader=playbackVideo(videoTrack);
   const canvas=document.createElement('canvas');canvas.width=outW;canvas.height=outH;
   const g=canvas.getContext('2d',{alpha:false});
-  let stable,timer=null,closed=false;
+  let stable,timer=null,closed=false,lastShape='',lastActive=-1,lastActiveAt=-Infinity;
   const close=()=>{if(closed)return;closed=true;clearInterval(timer);stopTracks(stable);release(reader);};
   try{
    await Promise.race([reader.play(),new Promise((_,reject)=>setTimeout(()=>reject(Error('No output frame arrived.')),2400))]);
@@ -80,8 +80,39 @@
     if(!reader.videoWidth||!reader.videoHeight||reader.readyState<2)return;
     const scale=Math.min(outW/reader.videoWidth,outH/reader.videoHeight);
     const w=Math.round(scale*reader.videoWidth),h=Math.round(scale*reader.videoHeight);
-    g.fillStyle='#000';g.fillRect(0,0,outW,outH);
-    g.drawImage(reader,Math.floor((outW-w)/2),Math.floor((outH-h)/2),w,h);
+    const x=Math.floor((outW-w)/2),y=Math.floor((outH-h)/2),only=t.output.classList.contains('solo'),box=t.output.getBoundingClientRect();
+    const shape=String(only)+':'+w+':'+h;
+    if(shape!==lastShape){lastShape=shape;g.fillStyle='#000';g.fillRect(0,0,outW,outH);t.videoPainted=false;}
+    if(state.blackout){g.fillStyle='#000';g.fillRect(x,y,w,h);t.videoPainted=true;return;}
+    function ready(index){
+     const d=videoDecks[index];
+     if(!d)return false;
+     if(d.kind!=='youtube')return !!d.el&&d.el.readyState>=2;
+     const r=d.players.get(t.output.id);
+     try{return !!r?.ready&&r.player.getPlayerState()===1&&performance.now()-t.lastSeek[index]>=95;}
+     catch{return false;}
+    }
+    const painted=()=>{
+     t.videoPainted=true;
+     if(t.phase==='recording')t.playableFrames++;
+    };
+    if(only){
+     if(lastActive!==state.source){lastActive=state.source;lastActiveAt=performance.now();}
+     // Tab capture has its own frame queue: do not paint a delayed frame from the previous source immediately after a visual cut.
+     if(ready(state.source)&&performance.now()-lastActiveAt>=140){g.drawImage(reader,x,y,w,h);painted();}
+    }else if(box.width>0&&box.height>0){
+     for(const tile of t.output.querySelectorAll('[data-monitor]')){
+      const index=Number(tile.dataset.monitor),rect=tile.getBoundingClientRect();
+      const left=Math.max(0,(rect.left-box.left)/box.width),top=Math.max(0,(rect.top-box.top)/box.height);
+      const right=Math.min(1,(rect.right-box.left)/box.width),bottom=Math.min(1,(rect.bottom-box.top)/box.height);
+      const u=right-left,v=bottom-top;
+      if(u<=0||v<=0)continue;
+      if(!videoDecks[index]){g.fillStyle='#000';g.fillRect(x+w*left,y+h*top,w*u,h*v);continue;}
+      if(!ready(index))continue;
+      g.drawImage(reader,left*reader.videoWidth,top*reader.videoHeight,u*reader.videoWidth,v*reader.videoHeight,x+w*left,y+h*top,w*u,h*v);
+      painted();
+     }
+    }
     if(t.phase==='recording'&&(!t.sampledAt||performance.now()-t.sampledAt>150)){
      t.sampledAt=performance.now();t.inputGreen=Math.max(t.inputGreen,greenBand(canvas));
     }
@@ -124,6 +155,9 @@
  async function finishFile(t){
   if(task!==t||t.discard||t.verifying)return;
   t.verifying=true;clearTimers(t);closeCapture(t);
+  if(!t.playableFrames&&!t.beganOnPicture&&!state.blackout){
+   task=null;buttons();say('There was no playable video during that loop. Play the sources once and try again.');return;
+  }
   let file=blobFor(t.encoders[0]),fallback=false;
   if(file?.type.startsWith('video/mp4')){
    say('Checking the MP4 before saving…');
@@ -138,7 +172,8 @@
   lastURL=URL.createObjectURL(file);
   download.href=lastURL;download.download=nameFor(t,ext);download.hidden=false;
   download.textContent='Save '+ext.toUpperCase()+' again';
-  say(ext==='mp4'?'One loop ready as MP4.':fallback?'The MP4 did not pass the video check. Saved a WebM backup instead.':'One loop ready as WebM. MP4 recording is unavailable in this browser.');
+  const note=ext==='mp4'?'One loop ready as MP4.':fallback?'The MP4 did not pass the video check. Saved a WebM backup instead.':'One loop ready as WebM. MP4 recording is unavailable in this browser.';
+  say(note+(t.captureChannels===1?' The browser provided mono tab audio.':''));
   download.click();
  }
  function install(t){
@@ -160,7 +195,9 @@
   if(!rangeMatches(t)){cancel('Recording cancelled because the play range, BPM or output changed.');return;}
   if(t.phase==='armed'){
    if(position!==t.start)return;
+   if(!t.videoPainted&&!state.blackout){say('Waiting for playable picture. The recorder will start at the next loop.');return;}
    clearTimeout(t.arm);
+   t.beganOnPicture=t.videoPainted;
    for(const x of t.encoders){try{x.rec.start();}catch{x.done=true;}}
    if(t.encoders.every(x=>x.done)){cancel('Your browser could not start this recording.');return;}
    t.phase='recording';t.steps=0;
@@ -222,20 +259,25 @@
   const target=activeMonitor();
   if(!outputVisible(target)){say('Show the Output panel in Layout before recording.');return;}
   if(!videoDecks.some(Boolean)){say('Load a video into the Output before recording.');return;}
-  const t={phase:'permission',output:target,stream:null,bridge:null,encoders:[],inputGreen:0,pattern:state.pattern,
+  const t={phase:'permission',output:target,stream:null,bridge:null,encoders:[],inputGreen:0,videoPainted:false,playableFrames:0,lastSeek:Array(4).fill(-Infinity),pattern:state.pattern,
    start:state.rangeStart,count:state.range,bpm:getMasterBpm()};
   t.duration=15000/t.bpm*t.count;
   task=t;buttons();say('Choose this Ripper tab and turn on tab audio. The picker previews the tab; the saved video includes only Output.');
   target.scrollIntoView({block:'nearest',inline:'nearest'});
   wakeSynth();
   try{
-   t.stream=await navigator.mediaDevices.getDisplayMedia({preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude',systemAudio:'exclude',audio:{suppressLocalAudioPlayback:false},video:{displaySurface:'browser',frameRate:{ideal:30,max:30}}});
+   t.stream=await navigator.mediaDevices.getDisplayMedia({preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude',systemAudio:'exclude',audio:{suppressLocalAudioPlayback:false,channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:{displaySurface:'browser',frameRate:{ideal:30,max:30}}});
    if(task!==t){stopTracks(t.stream);return;}
    const video=t.stream.getVideoTracks()[0];
    if(!video||video.getSettings().displaySurface!=='browser'){
     cancel('Select the Ripper tab, not a window or screen. No footage was saved.');return;
    }
-   if(!t.stream.getAudioTracks().length){cancel('Tab audio was not shared. Try Record loop again with Share tab audio enabled.');return;}
+   const audioTrack=t.stream.getAudioTracks()[0];
+   if(!audioTrack){cancel('Tab audio was not shared. Try Record loop again with Share tab audio enabled.');return;}
+   // Tab audio is the mix, not microphone speech; avoid acoustic processing.
+   try{await audioTrack.applyConstraints({channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false});}catch{}
+   if(task!==t){stopTracks(t.stream);return;}
+   t.captureChannels=audioTrack.getSettings().channelCount||0;
    try{t.isolated=await isolateOutput(video,target);}
    catch{cancel('Could not verify an output-only video. Nothing was saved. Select this Ripper tab in up-to-date Chrome or Edge.');return;}
    if(task!==t){stopTracks(t.stream);return;}
@@ -253,11 +295,11 @@
    install(t);
    t.stream.getTracks().forEach(track=>track.addEventListener('ended',()=>{if(task===t&&t.phase!=='saving')cancel('Tab sharing ended before the loop finished. No file was saved.');},{once:true}));
    t.phase='armed';buttons();say('Waiting for the start of steps '+(t.start+1)+'–'+(t.start+t.count)+'…');
-   t.arm=setTimeout(()=>{if(task===t&&t.phase==='armed')cancel('Start playback to record the selected range.');},Math.max(3000,t.duration+2200));
+   t.arm=setTimeout(()=>{if(task===t&&t.phase==='armed')cancel('No playable Output arrived. Start the mix, let the videos load, and try again.');},Math.max(6500,t.duration*2+2200));
    if(!state.playing){state.playhead=t.start;togglePlay();}
   }catch(e){if(task===t)cancel(e.name==='NotAllowedError'?'Tab capture cancelled. Nothing was recorded.':'Could not start tab capture. Try selecting the current Ripper tab with tab audio.');}
  }
  controls.forEach(b=>b.onclick=askForCapture);buttons();
- window.ripperRecorder={tick,transport};
+ window.ripperRecorder={tick,transport,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
  window.addEventListener('pagehide',()=>{cancel();if(lastURL)URL.revokeObjectURL(lastURL);});
 })();
