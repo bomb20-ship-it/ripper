@@ -90,7 +90,8 @@ async function loadPreset(marker,...buttons){
  buttons.forEach(b=>b.disabled=true);setStatus('Connecting to YouTube…');
  try{
   await ensureYouTube();if(!stillOpen())return;
-  stop();replaceTracks(tracks,true);close();toast('Four genre sources loaded · Slot 1 starts when allowed.');
+  stop();if(isVideoStarter()){const held=startVideoBuffer();replaceTracks(tracks,false);finishVideoBuffer(held,true);close();togglePlay();toast('Video Chops · starting when the videos are ready.');}
+  else{replaceTracks(tracks,true);close();toast('Four genre sources loaded · Slot 1 starts when allowed.');}
  }catch(e){if(stillOpen())setStatus((e.message||'YouTube is unavailable.')+' Existing sources were not replaced if the connection failed.')}
  finally{buttons.forEach(b=>b.disabled=false)}
 }
@@ -100,11 +101,11 @@ function readCatalog(){
 function replaceTracks(tracks,autoStart,followTransport=false){
  tracks.forEach((t,index)=>{
    disposeMedia(videoDecks[index]);
-   videoDecks[index]={kind:'youtube',id:t.id,start:0,players:new Map(),catalogAutoStart:autoStart&&index===0,catalogFollowTransport:followTransport};
+   videoDecks[index]={kind:'youtube',id:t.id,start:0,players:new Map(),catalogAutoStart:!isVideoStarter()&&autoStart&&index===0,catalogFollowTransport:followTransport};
    Object.assign(sources[index],{name:t.title,detail:t.artist+' · '+t.genre+' · YouTube',duration:0,thumb:''});
  });
- Object.assign(state,{source:0,lane:Math.max(0,state.assign.indexOf(0)),segment:1,solo:false,layout:false,blackout:false});
- state.pos=state.pos.map(()=>0);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));
+ Object.assign(state,{source:0,lane:Math.max(0,state.assign.indexOf(0)),segment:1,solo:false,layout:isVideoStarter(),blackout:false});
+ if(!isVideoStarter())state.pos=state.pos.map(()=>0);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));
  if(!activeMonitor())switchView(state.simple?'perform':'sequence');
  renderAll();
 }
@@ -112,19 +113,19 @@ let shuffleInFlight;
 function shuffleAndLoad({start=true}={}){
  if(shuffleInFlight)return shuffleInFlight;
  if(videoDecks.some(d=>d&&d.kind!=='youtube')&&!confirm('Replace the four video slots? You can load your local videos again. Your rhythm and audio samples stay.'))return Promise.resolve(false);
- // Handle the click synchronously so browsers can unlock audio. The starter beat
- // plays while YouTube loads and stays available if an embed cannot start.
+ const held=(start||state.playing)?startVideoBuffer():null;
  if(start&&!state.playing)togglePlay();
  toast('Shuffling tracks…');
  shuffleInFlight=(async()=>{
    try{
      await Promise.all([readCatalog(),ensureYouTube()]);
      if(!fill())throw Error('Could not find four different tracks. Try changing the genres.');
-     replaceTracks(slots.map(s=>s.track),state.playing,true);
+     replaceTracks(slots.map(s=>s.track),state.playing,true);finishVideoBuffer(held,true);
      toast('Four tracks loaded. Press play on the video if YouTube asks.');
      return true;
    }catch(e){
-     const message=(e.message||'Could not load the tracks.')+(state.playing?' Your rhythm is still playing.':'');toast(message);throw Error(message);
+     finishVideoBuffer(held,false);
+     const message=(e.message||'Could not load the tracks.')+(state.playing&&!isVideoStarter()?' Your rhythm is still playing.':'');toast(message);throw Error(message);
    }finally{shuffleInFlight=null}
  })();
  return shuffleInFlight;

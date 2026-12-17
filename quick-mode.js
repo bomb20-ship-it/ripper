@@ -11,7 +11,7 @@ app.querySelector('.header').append(switcher);
 const panel=document.createElement('section');panel.id='ripperQuick';panel.setAttribute('aria-label','Quick music maker');
 panel.innerHTML=`
  <div class="rq-hero">
-  <div class="rq-intro"><span class="rq-kicker">QUICK MODE</span><h1>Make a remix.</h1><p>Shuffle four tracks and start listening. Make it yours with a new tempo or pick your own tracks.</p></div>
+  <div class="rq-intro"><span class="rq-kicker">QUICK MODE</span><h1>Make a remix.</h1><p>Shuffle four tracks and hear the starter cut: 1, 2, 1, 2, 3, 4. Set a new tempo or pick your own tracks.</p></div>
   <div class="rq-start">
    <button id="rqShufflePlay" class="primary" type="button">▶ &nbsp; Shuffle &amp; Play</button>
    <div class="rq-secondary">

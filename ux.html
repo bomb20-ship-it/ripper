@@ -189,6 +189,41 @@ function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();r
 function switchView(v,quiet=false){state.view=v;for(let w of ['sequence','perform','arrange','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
+const VIDEO_STARTER='Video Chops';
+const VIDEO_STARTER_HITS=[[0,0,'1'],[4,1,'1'],[8,0,'3'],[12,1,'3'],[16,2,'1'],[24,3,'1']];
+let videoStarterHold=null;
+const isVideoStarter=()=>state.pattern===VIDEO_STARTER;
+function setVideoStarter(){
+ state.pattern=VIDEO_STARTER;
+ state.assign=[0,1,2,3,...state.assign.slice(4)];
+ state.grid=Array.from({length:16},()=>Array(32).fill(''));
+ for(const [step,source,cue] of VIDEO_STARTER_HITS)state.grid[source][step]=cue;
+ state.pos.splice(0,4,36,43,51,48);
+ state.cueOverrides=Array.from({length:16},()=>Array(10).fill(null));
+ state.layout=true;state.solo=false;
+ state.range=32;state.rangeStart=0;state.playhead=0;
+ setMasterBpm(96);
+}
+function startVideoBuffer(){
+ if(!isVideoStarter())return null;
+ return videoStarterHold={until:performance.now()+14000,loaded:false};
+}
+function finishVideoBuffer(hold,success){
+ if(!hold||videoStarterHold!==hold)return;
+ if(!success){videoStarterHold=null;return}
+ hold.loaded=true;hold.until=performance.now()+2700;
+}
+function starterVideosReady(){
+ const monitor=activeMonitor();
+ return Boolean(monitor)&&videoDecks.slice(0,4).every(d=>d&&(d.kind!=='youtube'||(d.players.get(monitor.id)?.ready&&(d.players.get(monitor.id)?.player.getDuration?.()>0||sources[videoDecks.indexOf(d)].duration>0))));
+}
+function pauseStarterVideos(except=-1){
+ for(const [i,d] of videoDecks.entries())if(d&&i!==except){
+  if(d.kind==='youtube'){for(const rec of d.players.values())if(rec.ready)rec.player.pauseVideo()}
+  else d.el.pause();
+ }
+}
+
 state.tempoSource=-1;
 function getMasterBpm(){return clockBpm}
 function checkedTempo(v,prev){
@@ -260,6 +295,11 @@ function scheduleClock(){
 function runClock(){
  if(!state.playing)return;
  const now=performance.now(),ms=15000/clockBpm;
+ if(videoStarterHold&&isVideoStarter()){
+   if(now<videoStarterHold.until&&(!videoStarterHold.loaded||!starterVideosReady())){clockDue=now+100;scheduleClock();return}
+   videoStarterHold=null;state.playhead=state.rangeStart;clockDue=now;
+ }
+
  if(now<clockDue){scheduleClock();return}
  // Background-tab throttling: skip missed ticks rather than burst-fire them.
  const missed=Math.floor((now-clockDue)/ms);
@@ -275,7 +315,7 @@ function togglePlay(){
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
  if(state.playing){clockDue=performance.now();runClock()}
- else{pauseMedia();renderMatrix()}
+ else{videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
 function stop(){if(state.playing)togglePlay();pauseMedia();state.playhead=state.rangeStart;$('clockPos').textContent='01.01';renderMatrix();toast('All playback stopped')}
@@ -286,6 +326,11 @@ function dialog(title,html){$('dialogTitle').textContent=title;$('dialogBody').i
 function close(){$('dialog').close()}
 
 function preset(p){
+ if(p===VIDEO_STARTER){
+  stop();checkpoint();setVideoStarter();if(!activeMonitor())switchView('sequence',true);renderAll();close();
+  if(videoDecks.some(Boolean)){const held=startVideoBuffer();finishVideoBuffer(held,true);togglePlay();}
+  toast(videoDecks.some(Boolean)?'Video Chops · 1, 2, 1, 2, 3, 4':'Video Chops ready · load your videos or use Shuffle & Play');return;
+ }
  if(!Object.hasOwn(musicRecipes,p))return;
  stop();checkpoint();state.pattern=p;
  state.grid=recipeGrid(musicRecipes[p],p);
@@ -296,7 +341,7 @@ function preset(p){
 function loadDialog(){chooseMedia("video")}
 const actions={mutate,randomCue,randomAll,range:setRange,undo:undoAction,close,load:loadDialog,audition:()=>triggerLane(state.lane,state.ins==='step'?state.grid[state.lane][state.step]:String(state.segment),true),capture:captureMediaCue,resetCue:()=>{checkpoint();state.cueOverrides[state.lane][state.segment-1]=null;renderAll();toast('Reset cue '+state.segment+' to its default')},remap:()=>toast('Remap mode: choose a key (concept)'),muteLane:()=>{state.mutes[state.lane]=!state.mutes[state.lane];renderAll()},preset};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));document.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{state.ins=b.dataset.ins;renderInspector();renderMatrix()});$('play').onclick=togglePlay;$('stop').onclick=stop;$('undo').onclick=undoAction;$('redo').onclick=redoAction;$('load').onclick=loadDialog;$('audioLoad').onclick=()=>chooseMedia('audio');
-$('browse').onclick=()=>{const names=Object.keys(musicRecipes);dialog('Music presets','<p class="muted">Pick a groove to load and play it immediately. This replaces the grid (Undo restores it), but keeps your loaded media. Empty audio slots use built-in synthesized sounds.</p><div class="preset-list">'+names.map((p,i)=>'<button data-preset="'+i+'">▶ '+p+'</button>').join('')+'</div>');document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>preset(names[+b.dataset.preset]))};$('savePattern').onclick=()=>{dialog('Save current pattern','<label class="label">Pattern name</label><input type="text" id="patSave" maxlength="100"><button class="primary" id="patSaveBtn" style="margin-top:12px">Save pattern</button>');$('patSave').value=state.pattern;$('patSaveBtn').onclick=()=>{state.pattern=$('patSave').value||'Untitled';renderAll();close();toast('Pattern named for this demo session')}};
+$('browse').onclick=()=>{const names=[VIDEO_STARTER,...Object.keys(musicRecipes)];dialog('Playback presets','<p class="muted">Video Chops plays your video slots in order 1, 2, 1, 2, 3, 4. The grooves below use the audio bank. Loading a preset replaces the grid; Undo restores it.</p><div class="preset-list">'+names.map((p,i)=>'<button data-preset="'+i+'">▶ '+p+'</button>').join('')+'</div>');document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>preset(names[+b.dataset.preset]))};$('savePattern').onclick=()=>{dialog('Save current pattern','<label class="label">Pattern name</label><input type="text" id="patSave" maxlength="100"><button class="primary" id="patSaveBtn" style="margin-top:12px">Save pattern</button>');$('patSave').value=state.pattern;$('patSaveBtn').onclick=()=>{state.pattern=$('patSave').value||'Untitled';renderAll();close();toast('Pattern named for this demo session')}};
 $('timeline').onclick=e=>{const rect=$('timeline').getBoundingClientRect();setCueAt((e.clientX-rect.left)/rect.width*sources[state.assign[state.lane]].duration)};$('randomCue').onclick=randomCue;$('erase').onclick=()=>setPaint('erase');$('mutate').onclick=mutate;$('clear').onclick=()=>{checkpoint();state.grid=state.grid.map(()=>Array(32).fill(''));renderAll();toast('Pattern cleared · undo available')};$('generate').onclick=()=>{dialog('Generate pattern','<div class="field"><span class="label">Lane</span><select id="genLane">'+laneKeys.map((k,i)=>'<option value="'+i+'">'+k+'</option>').join('')+'</select></div><div class="field"><span class="label">Instrument</span><select><option>Kick</option><option>Snare</option><option>Hi-hat</option></select></div><div class="field"><span class="label">Rhythm</span><select id="genPat"><option>Four on the Floor</option><option>Breakbeat / DnB</option><option>Trap Half-Time</option><option>Jungle Chop</option></select></div><div class="field"><span class="label">Fill / density</span><input id="genFill" type="range" value="65"></div><button class="primary" id="genApply">Generate into lane</button>');$('genApply').onclick=()=>{checkpoint();let r=+$('genLane').value,dens=+$('genFill').value/100,style=$('genPat').selectedIndex;state.grid[r]=state.grid[r].map((_,i)=>(style===0?i%4===0:style===1?i%8===0||i%8===5:style===2?i%16===8:i%3===0)&&Math.random()<dens?state.paint==='erase'?'1':state.paint:'');renderAll();close();toast('Generated in lane '+laneKeys[r])}};
 $('mapAll').onclick=()=>{checkpoint();state.pos=state.pos.map((_,i)=>i*100/16);renderAll();toast('16 lane cues evenly mapped')};$('fillAll').onclick=()=>{checkpoint();state.grid=state.grid.map((row,r)=>row.map((v,i)=>i===r?v||'1':v));renderAll();toast('Filled first 16 steps across lanes')};$('prevRange').onclick=()=>{state.rangeStart=Math.max(0,state.rangeStart-state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('nextRange').onclick=()=>{state.rangeStart=Math.min(32-state.range,state.rangeStart+state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('solo').onclick=()=>{state.solo=!state.solo;renderMonitor()};$('blackout').onclick=()=>{state.blackout=!state.blackout;renderMonitor()};$('gridMode').onclick=()=>{state.layout=!state.layout;state.solo=false;renderMonitor()};$('outWindow').onclick=()=>{dialog('Output window preview','<div style="height:300px;display:grid;grid-template-columns:1fr 1fr;gap:4px">'+sources.map(s=>'<div style="background-image:url('+s.thumb+');background-size:cover;background-position:center;border-radius:4px"></div>').join('')+'</div><p class="muted">The real application can keep a clean external output window separate from the control surface.</p>')};$('recSeq').onclick=()=>{$('recSeq').classList.toggle('rec-active');toast('Sequence recording indicator (mock)')};$('recOut').onclick=()=>{$('recOut').classList.toggle('rec-active');toast('Output recording indicator (mock)')};
 // Session files are data, never executable code or local media.
@@ -557,9 +602,10 @@ function triggerLane(lane,event,manual){
   if(state.mutes[lane]||!event)return;
   if(/^[A-F]$/.test(event)){triggerAudio(event.charCodeAt(0)-65,manual);return}
   const index=state.assign[lane], item=videoDecks[index];
-  if(!item){if(manual)toast('Load a local video into source '+slotLabel('video',index)+' first');return}
+  if(!item){if(isVideoStarter()&&!manual)pauseStarterVideos();if(manual)toast('Load a local video into source '+slotLabel('video',index)+' first');return}
   if(item.kind==='youtube'){triggerYouTube(index,lane,event,manual);return}
   const shown=activeMonitor();if(shown?.classList.contains('solo')&&state.source!==index){state.source=index;renderMonitor();renderDecks()}
+  if(isVideoStarter())pauseStarterVideos(index);
   syncMediaMix();
   applyVideoTempo(index);
   playFrom(item.el,cueAt(lane,Number(event)||1,item.el.duration),manual);
@@ -662,12 +708,14 @@ function triggerYouTube(index,lane,event,manual){
     state.source=index;renderMonitor();renderDecks();
   }
   const rec=entry.players.get(target.id);
+  if(isVideoStarter())pauseStarterVideos(index);
   if(!rec?.ready){if(manual)toast('Wait for the YouTube player or press ▶ in its preview.');return}
   syncMediaMix();
   for(const [i,other] of videoDecks.entries())if(i!==index&&other?.kind==='youtube'){
     const p=other.players.get(target.id);if(p?.ready)p.player.pauseVideo();
   }
   const dur=rec.player.getDuration()||sources[index].duration;
+  if(isVideoStarter()&&!manual&&dur<=0)return;
   const start=cueAt(lane,Number(event)||1,dur,entry.start);
   if(dur>0||entry.start>0)rec.player.seekTo(start,true);
   applyVideoTempo(index,rec);
@@ -775,7 +823,7 @@ $('cueCapture').onclick=captureMediaCue;
 for(let i=0;i<sources.length;i++){sources[i].name='Empty source '+slotLabel('video',i);sources[i].detail='Load a local video';sources[i].duration=0;sources[i].thumb=''}
 for(let i=0;i<samples.length;i++)samples[i]=synthNames[i];
 
-state.pattern='Boom Bap';state.grid=recipeGrid(musicRecipes[state.pattern],state.pattern);setMasterBpm(recipeBPM[state.pattern]);const legacyYouTube={"original":["dQw4w9WgXcQ","9bZkp7q19f0","jNQXAC9IVRw","aqz-KE-bpKQ"],"music":["dQw4w9WgXcQ","9bZkp7q19f0","kJQP7kiw5Fk","JGwWNGJdvx8","OPf0YbXqDm0","YQHsXMglC9A","EWf6MwnheR4","pMQT63pUMWk","fTKqtvXjkvo","ZotRyL_PfEA","jGwjIqGA2l0","mnAfnpEXJTA","2GWwZnlIxT8","Fi9bvxXMiqU","oau9uPmTzvc","-pcD6SSxVlk","5QhcbeTxGuE","02ykK9CgnHM","txhkFvrpycM","AWPbyflOFQg","kX58qwvo00E","Vx958JIimOo","-5fA8djzKKI","F1wVABkApyk","CMl9gZg-Cf4","GCoZPBCC_XU","ysV_dqs2unI","GYcLYE6Sc8Y","0_Wb4eV0Gss","5JYP37iasMM","s-9BOxMQFHs","IOO30CU6VmA","LJV0NZY5p94","SzDG7rRigV8","0uztCSNtp9A","BYibEwsZieQ","c22aYfwGeHo","M1NPsp_YOKY","F9Gd4clU4n8","q8JPzFfaU-I","9XIhJjeYI0U","DceRrkQCrUU","XI0KiDRuirs","lnELeMNdOBc","abi7idVHpyU","Ee1OI5YLXq4","1HdgkXpjXKc","W9bcgXfxFyE","MmrUtm45UVE","aaKGLobWMQw","dGu0K5UB76A","DOy79l_rvos","be67OhUSULg","8dNzhWxraUk","80lKLqLm16I","KGBkIj4ov3g","ywcns5AMs5c","HGYwTIvAsRk","rOmTINlRhxM","loHW370NLbg","DCD30ht23DA"],"rap":["eXvBjCO19QY","phaJXp_zMYM","sX8Ow3XhaB0","tbRO4M6QEv0","h4UqMyldS7Q","yoYZf-lBF_U","mlp-IIG9ApU","e5PnuIRnJW8","Q6TLWqn82J4","drsQLEU0N1Y","ThlhSnRk21E","y7_eA6NZ9VQ","RijB8wnJCN0","mmo3HFa2vjg"],"cartoons":["gVF30nFv0b8","BM8uUd857k8","m_AnuzBfA2Y","sdMtgX8REes","BOfNy9ao5ag"]};
+sources.forEach(source=>{source.bpm=96});setVideoStarter();const legacyYouTube={"original":["dQw4w9WgXcQ","9bZkp7q19f0","jNQXAC9IVRw","aqz-KE-bpKQ"],"music":["dQw4w9WgXcQ","9bZkp7q19f0","kJQP7kiw5Fk","JGwWNGJdvx8","OPf0YbXqDm0","YQHsXMglC9A","EWf6MwnheR4","pMQT63pUMWk","fTKqtvXjkvo","ZotRyL_PfEA","jGwjIqGA2l0","mnAfnpEXJTA","2GWwZnlIxT8","Fi9bvxXMiqU","oau9uPmTzvc","-pcD6SSxVlk","5QhcbeTxGuE","02ykK9CgnHM","txhkFvrpycM","AWPbyflOFQg","kX58qwvo00E","Vx958JIimOo","-5fA8djzKKI","F1wVABkApyk","CMl9gZg-Cf4","GCoZPBCC_XU","ysV_dqs2unI","GYcLYE6Sc8Y","0_Wb4eV0Gss","5JYP37iasMM","s-9BOxMQFHs","IOO30CU6VmA","LJV0NZY5p94","SzDG7rRigV8","0uztCSNtp9A","BYibEwsZieQ","c22aYfwGeHo","M1NPsp_YOKY","F9Gd4clU4n8","q8JPzFfaU-I","9XIhJjeYI0U","DceRrkQCrUU","XI0KiDRuirs","lnELeMNdOBc","abi7idVHpyU","Ee1OI5YLXq4","1HdgkXpjXKc","W9bcgXfxFyE","MmrUtm45UVE","aaKGLobWMQw","dGu0K5UB76A","DOy79l_rvos","be67OhUSULg","8dNzhWxraUk","80lKLqLm16I","KGBkIj4ov3g","ywcns5AMs5c","HGYwTIvAsRk","rOmTINlRhxM","loHW370NLbg","DCD30ht23DA"],"rap":["eXvBjCO19QY","phaJXp_zMYM","sX8Ow3XhaB0","tbRO4M6QEv0","h4UqMyldS7Q","yoYZf-lBF_U","mlp-IIG9ApU","e5PnuIRnJW8","Q6TLWqn82J4","drsQLEU0N1Y","ThlhSnRk21E","y7_eA6NZ9VQ","RijB8wnJCN0","mmo3HFa2vjg"],"cartoons":["gVF30nFv0b8","BM8uUd857k8","m_AnuzBfA2Y","sdMtgX8REes","BOfNy9ao5ag"]};
 const originalDeckNames=['Never Gonna Give You Up','Gangnam Style','Me at the zoo','Big Buck Bunny'];
 const presetLabels={original:'Original four decks',music:'Random music',rap:'Random rap',cartoons:'Random cartoons'};
 function randomFour(list){
@@ -825,7 +873,7 @@ $('sourcePresets').onclick=()=>{
 };
 
 renderChains();renderAll();
-</script><script src="track-picker.js?v=quick1"></script>
-<script src="quick-mode.js"></script>
+</script><script src="track-picker.js?v=video-chops"></script>
+<script src="quick-mode.js?v=video-chops"></script>
 <script src="ripper-themes.js"></script>
 </body></html>
