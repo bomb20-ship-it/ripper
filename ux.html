@@ -229,6 +229,21 @@ function pauseStarterVideos(except=-1){
  }
 }
 
+// Video cues can cut across media types without affecting the separate audio bank.
+function cutVideoCues(index,keepPlayer=null){
+ const incoming=videoDecks[index];
+ for(const [i,d] of videoDecks.entries()){
+  if(!d)continue;
+  if(d.kind==='youtube'){
+   d.catalogAutoStart=false;
+   for(const p of d.players.values())if(p!==keepPlayer&&p.ready)p.player.pauseVideo();
+  }else if(i!==index&&(incoming?.kind==='youtube'||isVideoStarter())){
+   clearTimeout(d.agentTail);
+   d.el.pause();
+  }
+ }
+}
+
 state.tempoSource=-1;
 function getMasterBpm(){return clockBpm}
 function checkedTempo(v,prev){
@@ -586,6 +601,7 @@ function syncMediaMix(){
 function pauseMedia(){
   stopCuePreview();stopSynth();
   for(const entry of [...videoDecks,...audioBank]){clearTimeout(entry?.agentTail);entry?.el?.pause();}
+  for(const entry of videoDecks)if(entry?.kind==='youtube')entry.catalogAutoStart=false;
   pauseYouTube();
 }
 function chooseMedia(kind,initialSlot=state.source){
@@ -640,7 +656,7 @@ function triggerLane(lane,event,manual){
   stopCuePreview();
   if(item.kind==='youtube'){triggerYouTube(index,lane,event,manual);return}
   const shown=activeMonitor();if(shown?.classList.contains('solo')&&state.source!==index){state.source=index;renderMonitor();renderDecks()}
-  if(isVideoStarter())pauseStarterVideos(index);
+  cutVideoCues(index);
   syncMediaMix();
   applyVideoTempo(index);
   playFrom(item.el,cueAt(lane,Number(event)||1,item.el.duration),manual);
@@ -737,7 +753,7 @@ function mountYouTube(entry,index,tile,monitorID){
   const rec={frame,player:null,ready:false};entry.players.set(monitorID,rec);
   const isCurrent=()=>videoDecks[index]===entry&&entry.players.get(monitorID)===rec;
   rec.player=new window.YT.Player(frame,{events:{
-    onReady:e=>{if(!isCurrent())return;rec.ready=true;const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(entry.catalogFollowTransport?state.playing:!state.playing){e.target.playVideo?.()}}},
+    onReady:e=>{if(!isCurrent())return;rec.ready=true;const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(!state.blackout&&activeMonitor()?.id===monitorID&&(entry.catalogFollowTransport?state.playing:!state.playing)){cutVideoCues(index,rec);e.target.playVideo?.()}}},
     onStateChange:e=>{if(!isCurrent())return;if(e.data===1||e.data===5)applyVideoTempo(index,rec);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
     onError:e=>{if(!isCurrent())return;const message={100:'Video unavailable or private.',101:'This video does not allow embedding.',150:'This video does not allow embedding.',153:'YouTube could not verify the embed. Try the full browser tab.'}[e.data]||'YouTube could not play this clip.';
       toast('Source '+slotLabel('video',index)+': '+message+' Try another URL or a local file.')},
@@ -751,14 +767,11 @@ function triggerYouTube(index,lane,event,manual){
     state.source=index;renderMonitor();renderDecks();
   }
   const rec=entry.players.get(target.id);
-  if(isVideoStarter())pauseStarterVideos(index);
   if(!rec?.ready){if(manual)toast('Wait for the YouTube player or press ▶ in its preview.');return}
-  syncMediaMix();
-  for(const [i,other] of videoDecks.entries())if(i!==index&&other?.kind==='youtube'){
-    const p=other.players.get(target.id);if(p?.ready)p.player.pauseVideo();
-  }
   const dur=rec.player.getDuration()||sources[index].duration;
   if(dur<=0&&!manual&&(isVideoStarter()||Number.isFinite(state.cueFractions[lane]?.[(Number(event)||1)-1])))return;
+  cutVideoCues(index,rec);
+  syncMediaMix();
   const start=cueAt(lane,Number(event)||1,dur,entry.start);
   if(dur>0||entry.start>0)rec.player.seekTo(start,true);
   applyVideoTempo(index,rec);
@@ -879,10 +892,12 @@ function previewSelectedCue(force=false){
  if(entry.kind==='youtube'){
    const rec=entry.players.get(monitor?.id);
    if(!rec?.ready){if(force)toast('Press play in the YouTube preview to get it ready.');return}
+   cutVideoCues(index,rec);
    pause=()=>rec.player.pauseVideo();
    start=()=>{rec.player.seekTo(seconds,true);rec.player.playVideo()};
    applyVideoTempo(index,rec);
  }else{
+   cutVideoCues(index);
    clearTimeout(entry.agentTail);
    pause=()=>entry.el.pause();
    start=()=>{entry.el.currentTime=Math.max(0,Math.min(seconds,entry.el.duration-.08));return entry.el.play()};
