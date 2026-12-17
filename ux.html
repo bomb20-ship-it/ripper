@@ -31,6 +31,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}.palette{flex-wrap:wrap}.videoPalette .paint-button{min-width:26px}</style><link rel="stylesheet" href="track-picker.css">
 <link rel="stylesheet" href="quick-mode.css">
 <link rel="stylesheet" href="ripper-themes.css">
+<link rel="stylesheet" href="agent-presets.css">
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -353,7 +354,7 @@ const int=(v,a,b)=>Number.isInteger(v)&&num(v,a,b);
 const list=(v,n,test)=>Array.isArray(v)&&v.length===n&&v.every(test);
 const bool=v=>typeof v==='boolean';
 const cell=v=>typeof v==='string'&&['','1','2','3','4','5','6','7','8','9','10','A','B','C','D','E','F'].includes(v);
-const deck=v=>v===null||v==='file'||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8));
+const deck=v=>v===null||v==='file'||validAgentRef(v)||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8));
 function check(d,kind){
  if(!d||d.version!==1||d.type!==kind||typeof d.pattern!=='string'||d.pattern.length>100||
  !num(d.bpm,30,300)||!list(d.grid,16,r=>list(r,32,cell))||
@@ -371,7 +372,7 @@ function capture(type='session'){
  for(const k of ['grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])d[k]=state[k];
  if(type==='session'){
   d.tempoSource=state.tempoSource??-1;d.sampleVolume=state.sampleVolume||Array(6).fill(75);d.sampleSolo=state.sampleSolo||Array(6).fill(false);
-  d.video=videoDecks.map(v=>!v?null:v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:'file');
+  d.video=videoDecks.map(v=>!v?null:v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:v.agentRef||'file');
   d.audio=audioBank.map(Boolean);
   d.mix=sources.map(s=>({vol:+s.vol,bpm:+s.bpm,mute:!!s.mute,solo:!!s.solo}));
   d.chains=chains.map(id=>slots(id).map(el=>el.selectedIndex));
@@ -390,6 +391,11 @@ function apply(d,label){
     disposeMedia(videoDecks[i]);videoDecks[i]=null;
     Object.assign(s,initial[i]);
     if(v==='file'){missing.push('video '+(i+1));Object.assign(s,{name:'Relink video '+(i+1),detail:'Local file needed',thumb:'',duration:0})}
+    else if(validAgentRef(v)){
+     const item=makeAgentVideo(v);videoDecks[i]=item;
+     Object.assign(s,{name:v.title,detail:'Agent preset clip',duration:0,thumb:''});
+     item.ready.then(()=>{if(videoDecks[i]===item){s.duration=item.el.duration;applyVideoTempo(i);syncMediaMix();renderAll()}}).catch(()=>toast('One saved agent clip could not load.'));
+    }
     else if(v){
      videoDecks[i]={kind:'youtube',id:v.id,start:v.start,players:new Map()};
      Object.assign(s,{name:'YouTube · '+v.id,detail:'YouTube URL',duration:0,thumb:''});
@@ -408,7 +414,7 @@ function apply(d,label){
  $('app').classList.remove('simple');$('mode').textContent='Studio ▾';
  if(typeof setMasterBpm==='function')setMasterBpm(d.bpm,full?d.tempoSource:-1);else $('bpm').value=d.bpm;
  if($('dialog').open)close();
- switchView('sequence');syncMediaMix();renderAll();
+ switchView($('app').classList.contains('ripper-quick')?'perform':'sequence',true);syncMediaMix();renderAll();
  if(full&&d.video.some(v=>v?.kind==='youtube'))ensureYouTube().then(()=>renderMonitor()).catch(()=>toast('Session restored, but YouTube is unavailable.'));
  if(missing.length)dialog(label,'<p>Reload '+missing.join(', ')+' into the same slots, then load this session again to restore the cues. Empty audio slots use built-in sounds.</p>');
  else toast(label);
@@ -479,6 +485,22 @@ window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'].
 const videoDecks=Array(4).fill(null), audioBank=Array(6).fill(null);
 const slotLabel=(kind,i)=>kind==='video'?String(i+1).padStart(2,'0'):String.fromCharCode(65+i);
 const safeName=n=>n.slice(0,100).replace(/[<>"'&`]/g,'_');
+function validAgentRef(v){
+ return v?.kind==='agent'&&typeof v.id==='string'&&/^(pocket|flood|fault)-agent-[1-4]$/.test(v.id)&&typeof v.title==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(v.title);
+}
+function makeAgentVideo(ref){
+ if(!validAgentRef(ref))throw Error('Unknown agent clip.');
+ const el=document.createElement('video'),url='./'+ref.id+'.mp4';
+ el.preload='auto';el.controls=true;el.playsInline=true;el.setAttribute('aria-label',ref.title);
+ const ready=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error(ref.title+' took too long to open.')),8500);
+  el.onloadedmetadata=()=>{clearTimeout(timer);el.onloadedmetadata=el.onerror=null;resolve()};
+  el.onerror=()=>{clearTimeout(timer);reject(Error(ref.title+' could not be opened.'));};
+ });
+ el.src=url;
+ return {kind:'bundled',agentRef:{kind:'agent',id:ref.id,title:ref.title},el,url,ready};
+}
+
 
 function activeMonitor(){
   return state.view==='sequence'?$('monitor'):state.view==='perform'?$('bigMonitor'):null;
@@ -609,6 +631,12 @@ function triggerLane(lane,event,manual){
   syncMediaMix();
   applyVideoTempo(index);
   playFrom(item.el,cueAt(lane,Number(event)||1,item.el.duration),manual);
+  if(item.agentRef){
+    clearTimeout(item.agentTail);
+    const length=item.agentRef.id.startsWith('flood-')?1.38:item.agentRef.id.startsWith('fault-')?.26:.42;
+    item.agentTail=setTimeout(()=>item.el.pause(),1000*length/Math.max(.25,item.el.playbackRate));
+  }
+
   if(manual)toast('Triggered '+laneKeys[lane]+' · '+sources[index].name);
 }
 function captureMediaCue(){
@@ -654,6 +682,7 @@ function ensureYouTube(){
 }
 function disposeMedia(item){
   if(!item)return;
+  clearTimeout(item.agentTail);
   if(item.kind==='youtube'){
     for(const p of item.players.values()){
       p.player?.destroy?.();p.frame?.remove();
@@ -876,4 +905,5 @@ renderChains();renderAll();
 </script><script src="track-picker.js?v=video-chops2"></script>
 <script src="quick-mode.js?v=video-chops2"></script>
 <script src="ripper-themes.js"></script>
+<script src="agent-presets.js"></script>
 </body></html>
