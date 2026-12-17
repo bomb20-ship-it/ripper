@@ -81,7 +81,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app .needs-local-file [data-track-file]{display:none}
 #quickRelinkNote{margin:4px 0}
 </style>
-<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=6"></head>
+<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=7"></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -376,7 +376,7 @@ function runClock(){
  clockDue+=(missed+1)*ms;
  scheduleClock();
  window.ripperRecorder?.tick(state.playhead,missed);
- window.ripperAutoBeat?.tick(state.playhead,missed);
+ window.ripperBeatNav?.tick(state.playhead,missed);
  clickBeat();
  document.querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));document.querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));document.querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));document.querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
@@ -384,7 +384,7 @@ function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true)setStartupMuted(false);wakeSynth();}
  state.playing=!state.playing;
  window.ripperRecorder?.transport(state.playing);
- window.ripperAutoBeat?.reset();
+ window.ripperBeatNav?.reset();
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
  if(state.playing){clockDue=performance.now();runClock()}
@@ -1643,15 +1643,14 @@ renderChains();renderAll();
   state.sampleVolume=kind==='forge'?signalForgeGains.map(n=>n*100):Array(6).fill(75);
   syncAudioBank();
  }
- let shuffleWatch=null,shuffleWarmUntil=0;
- let autoOn=false, autoSteps=0, autoBase=null, pendingBeat=null;
+ let shuffleWatch=null;
+ let pendingBeat=null, pendingGrid=null;
  const poolKey='ripper.beat-pool.v1';
  let chosenStyles=dStyles.map((_,i)=>i);
  try{const saved=JSON.parse(localStorage.getItem(poolKey)||'null');if(Array.isArray(saved)){const valid=chosenStyles.filter(i=>saved.includes(i));if(valid.length)chosenStyles=valid;}}catch{}
- function autoStatus(message){
+ function beatStatus(message){
   const node=q('rqMessage');if(node)node.textContent=message;
  }
- function resetBeatClock(){autoSteps=0;autoBase=state.grid;}
  function currentBeat(){return dStyles.findIndex(style=>String(state.pattern).includes(style));}
  function stepBeat(dir,from){
   const at=chosenStyles.indexOf(from);
@@ -1659,23 +1658,21 @@ renderChains();renderAll();
  }
  function changeBeat(next){
   const index=Number(next);
-  pendingBeat=null;
+  pendingBeat=null;pendingGrid=null;
   try{
    const fresh=recipeGrid('drums',index,null);
    checkpoint();
    state.grid=fresh.grid;
    state.pattern='Beat · '+dStyles[index];
-   resetBeatClock();
    renderMatrix();q('patternName').textContent='PATTERN 01 · '+state.pattern;
-   autoStatus(dStyles[index]+' · '+getMasterBpm()+' BPM'+(autoOn?' · Auto beat':''));
-  }catch(e){resetBeatClock();autoStatus(e.message||'Could not change the beat.');}
+   beatStatus(dStyles[index]+' · '+getMasterBpm()+' BPM');
+  }catch(e){beatStatus(e.message||'Could not change the beat.');}
  }
  function recordingBeatLock(){
   const record=q('recOut');
   return record?.classList.contains('rec-active')||record?.disabled||record?.textContent?.includes('Cancel armed');
  }
- window.ripperAutoBeat={
-  enabled:()=>autoOn,
+ window.ripperBeatNav={
   styles:()=>dStyles.slice(),
   selected:()=>chosenStyles.slice(),
   select(index,on){
@@ -1685,27 +1682,20 @@ renderChains();renderAll();
    chosenStyles=next.sort((a,b)=>a-b);
    if(pendingBeat!=null&&!chosenStyles.includes(pendingBeat))pendingBeat=null;
    try{localStorage.setItem(poolKey,JSON.stringify(chosenStyles));}catch{}
-   resetBeatClock();
    return true;
   },
-  toggle(){
-   autoOn=!autoOn;resetBeatClock();
-   autoStatus(autoOn?(chosenStyles.length>1?'Auto beat on · steps through selected styles every 4 bars':'Auto beat on · select another style to cycle'):'Auto beat off · looping the current beat');
-   return autoOn;
-  },
   step(dir){
+   if(pendingGrid!==state.grid)pendingBeat=null;
    const next=stepBeat(dir<0?-1:1,pendingBeat??currentBeat());
-   if(state.playing||busy||recordingBeatLock()){pendingBeat=next;autoStatus(dStyles[next]+' · queued for the next bar');}
+   if(state.playing||busy||recordingBeatLock()){pendingBeat=next;pendingGrid=state.grid;beatStatus(dStyles[next]+' · queued for the next bar');}
    else changeBeat(next);
   },
-  reset(){pendingBeat=null;resetBeatClock();},
+  reset(){pendingBeat=null;pendingGrid=null;},
   tick(step,missed){
-   if(!autoOn&&pendingBeat==null)return;
-   if(autoBase!==state.grid)resetBeatClock();
+   if(pendingBeat==null)return;
+   if(pendingGrid!==state.grid){pendingBeat=null;pendingGrid=null;return;}
    if(busy||document.hidden||missed||recordingBeatLock())return;
-   if(pendingBeat!=null&&(step===state.rangeStart||step%16===0))changeBeat(pendingBeat);
-   else if(autoOn&&chosenStyles.length>1&&step===state.rangeStart&&autoSteps>=64&&performance.now()>=shuffleWarmUntil)changeBeat(stepBeat(1,currentBeat()));
-   autoSteps++;
+   if(step===state.rangeStart||step%16===0)changeBeat(pendingBeat);
   }
  };
  const fallbackNames=['Copper Signal','Glass Current','Violet Relay','Green Module'];
@@ -1718,7 +1708,6 @@ renderChains();renderAll();
   if(scheduled.size<2)return;
   const stillCurrent=()=>state.playing&&videoPlan()===recipe&&expected.every((d,i)=>d===videoDecks[i]);
   const warmDelay=Math.min(22000,Math.max(8500,state.range*30000/getMasterBpm()));
-  shuffleWarmUntil=performance.now()+warmDelay+900;
   shuffleWatch=setTimeout(async()=>{
    if(!stillCurrent()||document.hidden||state.blackout||!activeMonitor())return;
    const played=expected.filter(d=>d?.shufflePlayed).length;
@@ -1795,7 +1784,7 @@ renderChains();renderAll();
    state.grid=recipe.grid;
    state.pattern=mix?cuts[cut].label+' · '+dStyles[style]+' Shuffle':
     drums?dStyles[style]+' Drum Shuffle':cuts[cut].label+' Video Shuffle';
-   window.ripperAutoBeat?.reset();
+   window.ripperBeatNav?.reset();
    renderAll();if(!state.playing)togglePlay();
    if(videos)watchShuffledSources();
    if(opts.style==='auto')lastStyleByGroup[group]=style;
@@ -1811,4 +1800,4 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=3"></script><script defer src="minimal-quick.js?v=4"></script></body></html>
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=4"></script><script defer src="minimal-quick.js?v=5"></script></body></html>

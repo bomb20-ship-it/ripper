@@ -48,11 +48,9 @@
  visibility:hidden;pointer-events:none;
 }
 
-#rmqAutoBeat[aria-pressed=true]{border-color:var(--focus);color:var(--focus)}
 
 #rmqBeatControl{display:inline-flex;align-items:stretch;white-space:nowrap;gap:2px;max-width:100%}
 #rmqBeatControl button{min-width:31px}
-#rmqBeatMenu.rmq-beat-auto{color:var(--focus);border-color:var(--focus)}
 #rmqBeatPanel[hidden]{display:none!important}
 #rmqBeatPanel{position:fixed;z-index:90;width:min(280px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:12px;display:grid;gap:8px;
  border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--txt);box-shadow:0 12px 40px #000a}

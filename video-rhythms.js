@@ -92,7 +92,7 @@
     grid[drums][step]=drumMap[Number(token)-1];
    }
   }
-  if(window.ripperAutoBeat?.enabled())$('rmqAutoBeat')?.click();
+  window.ripperBeatNav?.reset();
   checkpoint();
   for(const [lane,deck] of reassigned){state.assign[lane]=deck;state.pos[lane]=35;}
   // Silence any previous drum one-shot without removing the loaded sample bank.
