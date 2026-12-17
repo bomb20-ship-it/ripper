@@ -8,7 +8,7 @@
 #app.ripper-quick.rmq-ready>.header .brand small{display:none}
 #app.ripper-quick.rmq-ready>.header #rqMode{margin-left:0;order:2}
 #app.ripper-quick.rmq-ready>.header #shareRemix{order:1}
-#app.ripper-quick.rmq-ready #rlToggle,
+#app.ripper-quick.rmq-ready>header.header>button#rlToggle,
 #app.ripper-quick.rmq-ready #rqMode .ripper-theme,
 #app.ripper-quick.rmq-ready #rpoControls,
 #app.ripper-quick.rmq-ready #performView > #rpoControls:not([hidden]),
