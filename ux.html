@@ -644,7 +644,7 @@ function runClock(){
  document.querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));document.querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));document.querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));document.querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
- stopCuePreview();if(!state.playing){if(automatic!==true)setStartupMuted(false);wakeSynth();}
+ stopCuePreview();if(!state.playing){if(automatic!==true){setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();}wakeSynth();}
  state.playing=!state.playing;
  window.ripperRecorder?.transport(state.playing);
  window.ripperBeatNav?.reset();
@@ -689,7 +689,14 @@ const int=(v,a,b)=>Number.isInteger(v)&&num(v,a,b);
 const list=(v,n,test)=>Array.isArray(v)&&v.length===n&&v.every(test);
 const bool=v=>typeof v==='boolean';
 const cell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v));
-const deck=v=>v===null||v==='file'||validAgentRef(v)||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8));
+const boundedLabel=(v,n)=>v==null||(typeof v==='string'&&v.length<=n);
+const deck=v=>v===null||v==='file'||validAgentRef(v)||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8)&&boundedLabel(v.title,100)&&boundedLabel(v.detail,120));
+function validSessionFx(f){
+ return f&&f.audio&&['reverb','delay','saturation'].every(k=>int(f.audio[k],0,100))&&f.visual&&
+   ['enabled','blur','strobe'].every(k=>bool(f.visual[k]))&&['On-beat','Continuous'].includes(f.visual.timing)&&
+   ['Every beat','Every 2 beats','Every 4 beats'].includes(f.visual.rate);
+}
+const validSessionOutput=o=>o&&bool(o.fourUp)&&bool(o.solo)&&int(o.source,0,3);
 function check(d,kind){
  if(!d||d.version!==1||d.type!==kind||typeof d.pattern!=='string'||d.pattern.length>100||
  !num(d.bpm,30,300)||!list(d.grid,16,r=>list(r,32,cell))||
@@ -704,7 +711,8 @@ function check(d,kind){
  (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool)))throw Error('Invalid Ripper '+kind+' data.');
  if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
- !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))))throw Error('Invalid Ripper source or mixer data.');
+ !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))||
+ (d.fx!=null&&!validSessionFx(d.fx))||(d.output!=null&&!validSessionOutput(d.output))))throw Error('Invalid Ripper source or mixer data.');
  return d;
 }
 function capture(type='session'){
@@ -717,16 +725,27 @@ function capture(type='session'){
   const videoFit=state.videoLoopBars.map((bars,i)=>videoDecks[i]?.kind==='file'||needsVideoRelink(i)?bars:0);
   if(videoFit.some(Boolean))d.videoLoopBars=videoFit;
   d.tempoSource=state.tempoSource??-1;d.sampleVolume=state.sampleVolume||Array(6).fill(75);d.sampleSolo=state.sampleSolo||Array(6).fill(false);
-  d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:v.agentRef||'file');
+  d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{
+   kind:v.kind,id:v.id,start:v.start||0,title:String(sources[i].name).slice(0,100),detail:String(sources[i].detail).slice(0,120)
+  }:v.agentRef||'file');
   d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:Boolean(a)||needsAudioRelink(i));
   if(videoDecks.some(v=>v?.kind==='youtube'))d.ytTempoManual=videoDecks.map(v=>v?.kind==='youtube'&&!!v.manualTempo);
-  d.mix=sources.map((s,i)=>({vol:+s.vol,bpm:sourceBpmDisplay(i),mute:!!s.mute,solo:!!s.solo}));
+  d.mix=sources.map((s,i)=>({vol:+s.vol,bpm:s.bpm,mute:!!s.mute,solo:!!s.solo}));
   d.chains=legacyChains;
+  d.fx={audio:{...masterEffectAmounts},visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,timing:vfxTiming.value,rate:vfxRate.value}};
+  d.output={fourUp:!!state.layout,solo:!!state.solo,source:state.source};
   if(arrangement.sets.length)d.arrangement=arrangement;
  }
  return JSON.stringify(check(d,type));
 }
 let factory,initial,cleanSession;
+function projectComparable(json){
+ if(!json)return '';
+ const saved=JSON.parse(json);
+ // The playing video can move the monitor on every hit without editing the project.
+ if(saved.output)delete saved.output.source;
+ return JSON.stringify(saved);
+}
 function apply(d,label){
  const full=d.type==='session',missing=[];
  stop(); undo=[];redo=[];
@@ -749,7 +768,7 @@ function apply(d,label){
     }
     else if(v){
      videoDecks[i]={kind:'youtube',id:v.id,start:v.start,players:new Map(),manualTempo:d.ytTempoManual?.[i]??true};
-     Object.assign(s,{name:'YouTube · '+v.id,detail:'YouTube URL',duration:0,thumb:''});
+     Object.assign(s,{name:v.title?safeName(v.title):'YouTube · '+v.id,detail:v.detail?safeName(v.detail):'YouTube URL',duration:0,thumb:''});
     }
    }
    Object.assign(s,{vol:m.vol,bpm:m.bpm,mute:m.mute,solo:m.solo});
@@ -766,11 +785,13 @@ function apply(d,label){
    });
   legacyChains=d.chains.map(r=>r.slice());
   arrangement=d.arrangement||emptyArrangement();renderBarSets();
+  restoreSessionEffects(d.fx);
  }
  for(const k of ['pattern','grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])state[k]=d[k];
  state.cueFractions=d.cueFractions||emptyCueFractions();
  state.audioCues=d.audioCues||defaultAudioCues();state.loopMix=d.loopMix||defaultLoopMix();
- Object.assign(state,{playhead:d.rangeStart,step:d.rangeStart,lane:0,source:d.assign[0],ins:'lane',segment:1,paint:'1',solo:false,layout:false,blackout:false,simple:false});
+ const output=full?d.output:null;
+ Object.assign(state,{playhead:d.rangeStart,step:d.rangeStart,lane:0,source:output?.source??d.assign[0],ins:'lane',segment:1,paint:'1',solo:output?.solo??false,layout:output?.fourUp??false,blackout:false,simple:false});
  $('app').classList.remove('simple');$('mode').textContent='Studio ▾';
  if(typeof setMasterBpm==='function')setMasterBpm(d.bpm,full?d.tempoSource:-1);else $('bpm').value=d.bpm;
  if($('dialog').open)close();
@@ -813,6 +834,7 @@ function shareTokenToBytes(token){
 }
 async function shareURL(){
  const bytes=new TextEncoder().encode(capture());
+ if(bytes.byteLength>maxSessionBytes)throw Error('This remix is too large for a link. Use Project → Export everything JSON.');
  const root=githubRemixPage, base=root+fragment;
  const old=bytesToShareToken(bytes);
  if(typeof CompressionStream!=='function')return base+old;
@@ -873,7 +895,7 @@ async function shareRemix(){
  const preparing=shareURL();
  if($('dialog').open)close();
  dialog('Share Remix',
-  '<p>Send this link so someone can open your remix and make it their own.</p>'+
+  '<p>This link saves your remix, including its arrangement, mix and effects.</p>'+
   (local?'<p class="muted">Files from your device aren’t included. The recipient will need their own copies in the same slots.</p>':'')+
   '<p class="tiny muted">Anyone with the GitHub link can open this remix.</p>'+
   '<div class="share-remix-actions">'+
@@ -928,8 +950,8 @@ async function openSharedRemix(url,guard=()=>true){
  try{data=JSON.parse(raw);}catch{throw Error(damagedLink);}
  const d=check(data,'session');
  {
-   const local=videoDecks.some(v=>v?.kind==='file')||audioBank.some(a=>a?.kind==='file');
-   if((local||capture()!==cleanSession)&&!confirm('Replace current remix? Unsaved changes and local files may be lost.'))return false;
+   const local=videoDecks.some(v=>v?.kind==='file')||audioBank.some(a=>a?.kind==='file')||loopDecks.some(v=>v&&!v.classicId);
+   if((local||projectComparable(capture())!==projectComparable(cleanSession))&&!confirm('Replace current remix? Unsaved changes and local files may be lost.'))return false;
  }
  apply(d,'Shared remix loaded');
  return true;
@@ -1024,7 +1046,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
 
 $('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">Q W E R T U I O P A S D F G H J</span> Trigger the assigned video pads, including in Sequence. Pads audition cues without editing the grid.<br><span class="key">1–4</span> Select video source<br><span class="key">5–8</span> Select segment pencil 1–4<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
 $('mode').onclick=()=>{state.simple=!state.simple;$('app').classList.toggle('simple',state.simple);$('mode').textContent=state.simple?'Quick ▾':'Studio ▾';if(state.simple)switchView('perform');else switchView('sequence')};
-const liveVfx={enabled:false,blur:false,strobe:false,lastPulse:-Infinity};
+const liveVfx={enabled:false,blur:false,strobe:false,armed:false,lastPulse:-Infinity};
 const continuousVfx=new Map(), beatVfx=new Map();
 const vfxTiming=document.querySelector('[aria-label="Strobe timing"]');
 const vfxRate=document.querySelector('[aria-label="Strobe rate"]');
@@ -1036,7 +1058,7 @@ function vfxFilter(dim=false){
 }
 function applyLiveVfx(){
  const media=liveVfxMedia(), active=new Set(media);
- const moving=liveVfx.enabled&&liveVfx.strobe&&!reduceVfxMotion.matches&&!state.blackout;
+ const moving=liveVfx.enabled&&liveVfx.strobe&&liveVfx.armed&&!reduceVfxMotion.matches&&!state.blackout;
  const continuous=moving&&vfxTiming.value==='Continuous';
  for(const [el,anim] of continuousVfx)if(!continuous||!active.has(el)){anim.cancel();continuousVfx.delete(el)}
  for(const [el,anim] of beatVfx)if(!moving||continuous||!active.has(el)){anim.cancel();beatVfx.delete(el)}
@@ -1054,7 +1076,7 @@ function refreshLiveVfx(){
 function pulseLiveVfx(step){
  const interval=4*(1<<vfxRate.selectedIndex);
  const now=performance.now();
- if(!liveVfx.enabled||!liveVfx.strobe||state.blackout||reduceVfxMotion.matches||vfxTiming.value==='Continuous'||step%interval||now-liveVfx.lastPulse<520)return;
+ if(!liveVfx.enabled||!liveVfx.strobe||!liveVfx.armed||state.blackout||reduceVfxMotion.matches||vfxTiming.value==='Continuous'||step%interval||now-liveVfx.lastPulse<520)return;
  liveVfx.lastPulse=now;
  for(const el of liveVfxMedia())if(el.animate){
    beatVfx.get(el)?.cancel();
@@ -1076,10 +1098,10 @@ function updateVfxButtons(){
 document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{
  const key=b.dataset.fx.toLowerCase();
  liveVfx[key]=!liveVfx.enabled||!liveVfx[key];
- if(liveVfx[key])liveVfx.enabled=true;
+ if(liveVfx[key]){liveVfx.enabled=true;liveVfx.armed=true;}
  updateVfxButtons();
 });
-$('allFx').onclick=()=>{liveVfx.enabled=!liveVfx.enabled;updateVfxButtons()};
+$('allFx').onclick=()=>{liveVfx.enabled=!liveVfx.enabled;liveVfx.armed=liveVfx.enabled;updateVfxButtons()};
 $('fxSettings').onclick=()=>{switchView('mixer');$('masterEffectStatus').parentElement.scrollIntoView({block:'nearest'})};
 vfxTiming.onchange=refreshLiveVfx;
 vfxRate.onchange=refreshLiveVfx;
@@ -1525,6 +1547,7 @@ function loadMedia(kind,index,file,direct=false){
   el.src=url;
 }
 function playFrom(el,t,manual){
+  if(!masterFx&&hasMasterEffects())wakeSynth();
   if(masterFx)routeMasterMedia(el);
   try{el.currentTime=Math.max(0,Math.min(t,Math.max(0,el.duration-.08)));el.play()?.catch(e=>{if(manual&&e.name!=='AbortError')toast('Playback failed: '+(e.name==='NotAllowedError'?'press Play or Audition again':'try another file format'))})}catch(e){if(manual)toast('This media is not ready to play.')}
 }
@@ -1687,6 +1710,9 @@ function recipeGrid(spec,name){
 }
 let synthContext,synthMix,synthAnalyser,synthMeterData,synthSamples,synthRAF=0;
 let masterFx=null;
+const defaultMasterEffects=()=>({reverb:0,delay:0,saturation:0});
+let masterEffectAmounts=defaultMasterEffects();
+const hasMasterEffects=()=>Object.values(masterEffectAmounts).some(Boolean);
 const masterMedia=new WeakMap();
 function routeMasterMedia(el){
  if(!masterFx||!el||masterMedia.has(el))return;
@@ -1722,33 +1748,56 @@ function buildMasterFx(c){
  safety.connect(c.destination);
  return {input,direct,driven,shaped,reverb,delay,echo};
 }
-async function setMasterEffectControls(){
- const status=$('masterEffectStatus');
- try{
-   if(!wakeSynth())throw Error();
-   const c=synthContext;
-   if(c.state!=='running')await c.resume();
-   if(c.state!=='running')throw Error();
-   if(!masterFx){
-     masterFx=buildMasterFx(c);
-     synthAnalyser.disconnect(c.destination);
-     synthAnalyser.connect(masterFx.input);
-     for(const item of [...videoDecks,...audioBank,...loopDecks])if(item?.el)routeMasterMedia(item.el);
-     if(audioPeek)routeMasterMedia(audioPeek);
-   }
-   const amount=name=>+document.querySelector('[data-master-effect="'+name+'"]').value/100;
-   const sat=amount('saturation'), time=c.currentTime;
-   const ramp=(param,value)=>param.setTargetAtTime(value,time,.015);
-   ramp(masterFx.direct.gain,1-sat*.85);ramp(masterFx.driven.gain,1+sat*2);ramp(masterFx.shaped.gain,sat*.62);
-   ramp(masterFx.reverb.gain,amount('reverb')*.8);ramp(masterFx.delay.gain,amount('delay')*.68);
-   setMasterDelayTempo();
-   status.textContent='Audio effects active on local and built-in media.';
- }catch{status.textContent='Audio effects could not start in this browser.'}
+function masterFxStatus(text){$('masterEffectStatus').textContent=text;}
+function applyMasterParameters(immediate=false){
+ if(!masterFx)return;
+ const time=synthContext.currentTime, sat=masterEffectAmounts.saturation/100;
+ const ramp=(param,value)=>{
+   param.cancelScheduledValues(time);
+   if(immediate)param.setValueAtTime(value,time);
+   else param.setTargetAtTime(value,time,.015);
+ };
+ ramp(masterFx.direct.gain,1-sat*.85);ramp(masterFx.driven.gain,1+sat*2);ramp(masterFx.shaped.gain,sat*.62);
+ ramp(masterFx.reverb.gain,masterEffectAmounts.reverb/100*.8);ramp(masterFx.delay.gain,masterEffectAmounts.delay/100*.68);
+ setMasterDelayTempo();
+}
+function ensureMasterEffects(){
+ const c=synthContext;
+ if(!hasMasterEffects()||c?.state!=='running')return;
+ if(!masterFx){
+   masterFx=buildMasterFx(c);
+   synthAnalyser.disconnect(c.destination);
+   synthAnalyser.connect(masterFx.input);
+   for(const item of [...videoDecks,...audioBank,...loopDecks])if(item?.el)routeMasterMedia(item.el);
+   if(audioPeek)routeMasterMedia(audioPeek);
+   applyMasterParameters(true);
+ }
+ masterFxStatus('Audio effects active on local and built-in media.');
+}
+function restoreSessionEffects(f){
+ masterEffectAmounts=f?{...f.audio}:defaultMasterEffects();
+ for(const el of document.querySelectorAll('[data-master-effect]'))el.value=String(masterEffectAmounts[el.dataset.masterEffect]);
+ masterFxStatus(hasMasterEffects()?'Audio effects loaded. Press Play to hear them.':'');
+ applyMasterParameters(true);
+ Object.assign(liveVfx,{enabled:f?.visual.enabled??false,blur:f?.visual.blur??false,strobe:f?.visual.strobe??false,armed:false,lastPulse:-Infinity});
+ vfxTiming.value=f?.visual.timing??'On-beat';vfxRate.value=f?.visual.rate??'Every beat';
+ updateVfxButtons();
+}
+function setMasterEffectControls(e){
+ const input=e.currentTarget;
+ masterEffectAmounts[input.dataset.masterEffect]=Number(input.value);
+ applyMasterParameters();
+ if(hasMasterEffects()){
+   if(!wakeSynth())masterFxStatus('Audio effects could not start in this browser.');
+ }else masterFxStatus('');
 }
 function setMasterDelayTempo(){
  if(masterFx)masterFx.echo.delayTime.setTargetAtTime(45/getMasterBpm(),synthContext.currentTime,.03);
 }
 document.querySelectorAll('[data-master-effect]').forEach(el=>el.addEventListener('input',setMasterEffectControls));
+document.addEventListener('play',e=>{
+ if(hasMasterEffects()&&e.target instanceof HTMLMediaElement)wakeSynth();
+},true);
 const synthActive=new Set(),synthChannels=[];
 function audioBankMuted(i){return state.sampleMute[i]||(state.sampleSolo.some(Boolean)&&!state.sampleSolo[i])}
 function syncAudioBank(){
@@ -1771,7 +1820,9 @@ function wakeSynth(){
      synthSamples=synthNames.map((_,i)=>synthesize(i,synthContext));
      for(let i=0;i<6;i++){synthChannels[i]=synthContext.createGain();synthChannels[i].connect(synthMix)}syncAudioBank();
    }
-   if(synthContext.state==='suspended')synthContext.resume().catch(()=>{});
+   if(synthContext.state==='suspended'){
+     void synthContext.resume().then(ensureMasterEffects).catch(()=>{if(hasMasterEffects())masterFxStatus('Audio effects could not start in this browser.');});
+   }else if(hasMasterEffects())ensureMasterEffects();
    return true;
  }catch(e){return false}
 }
