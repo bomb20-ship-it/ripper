@@ -248,7 +248,18 @@ function shuffleAndLoad({start=true}={}){
  })();
  return shuffleInFlight;
 }
-window.ripperCatalog={open,shuffleAndLoad};
+async function prepareArrangementShuffle(){
+ const group=shuffleGroups.find(g=>g.id===selectedGroup), slotGenres=slots.map(s=>s.genre);
+ const previousIds=new Set(videoDecks.filter(d=>d?.kind==='youtube').map(d=>d.id));
+ await Promise.all([readCatalog(),ensureYouTube()]);
+ const tracks=pickFromGroup(group,slotGenres,previousIds);
+ return ()=>{
+   tracks.forEach((t,i)=>{slots[i].track=t;});
+   replaceTracks(tracks,false);
+   state.cueFractions=emptyCueFractions();
+ };
+}
+window.ripperCatalog={open,shuffleAndLoad,prepareArrangementShuffle};
 const presets=document.querySelector('.legacy-presets');
 if(presets){const b=button('Genre presets',open,'primary small');b.id='rCatalogOpen';presets.after(b)}
 })();
