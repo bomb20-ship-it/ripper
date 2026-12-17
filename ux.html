@@ -28,7 +28,9 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 
 .cue-actions{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.cue-actions label{display:grid;gap:3px;color:var(--muted);font-size:10px}.cue-actions input{width:93px}.cue-body .timeline svg{opacity:1}.cue-points button.marked{border-width:2px}
 #kitMeter{width:62px;height:9px;min-width:40px}
-.legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}.palette{flex-wrap:wrap}.videoPalette .paint-button{min-width:26px}</style><link rel="stylesheet" href="track-picker.css">
+.legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}.palette{flex-wrap:wrap}.videoPalette .paint-button{min-width:26px}
+.bar-chain-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.bar-chain-grid .chain-slot select{min-width:0;width:100%;margin-top:3px}.bar-chain-grid .bar-slot-empty{opacity:.76}.bar-chain-options{margin:8px 0 12px;flex-wrap:wrap}.bar-chain-options label{display:flex;align-items:center;gap:6px}.bar-chain-options #barRepeats{width:62px}.bar-chain-options #barLoop{min-width:0;width:auto}.bar-saved-list{display:grid;gap:6px}.bar-saved-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}.bar-saved-row span{flex:1;min-width:150px;overflow-wrap:anywhere}#barChainStatus{margin-top:4px} 
+</style><link rel="stylesheet" href="track-picker.css">
 <link rel="stylesheet" href="quick-mode.css">
 <link rel="stylesheet" href="ripper-themes.css">
 <link rel="stylesheet" href="agent-presets.css?v=variations">
@@ -132,13 +134,15 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="monitor"><div class="card-head"><span class="label">Output preview</span><div class="spacer"></div><button class="small ghost" id="solo">Solo</button><button class="small ghost" id="blackout">◼</button><button class="small ghost" id="gridMode" title="Toggle all four sources">4-up</button><button class="small" id="monitorFull" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="monitor-view" id="monitor"></div></div>
  <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click timeline or type seconds</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div></div>
  </div>
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><button class="small" id="saveBarSet" title="Save a copy of the active play range">Save bar set</button><button class="small ghost" id="showBarArrange">Arrange ↗</button><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label">Segment</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Sample</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Erase steps">⌫ Erase</button><div class="spacer"></div><span class="tiny muted">Paint · drag · right-click to erase</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Video trigger pads</h3><span class="muted tiny">Q–J · select source and cue in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
- <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><span class="muted">Build longer musical structures from patterns and playback windows.</span></div><div class="card"><div class="spread"><h3>Pattern chain</h3><div class="row"><button class="small active" id="patLoop">Loop</button><button class="small" id="patChain">Chain 1–16</button><input type="number" value="1" min="1" max="16" style="width:60px" aria-label="Loops per pattern"><span class="muted tiny">Loops / pattern</span></div></div><p>Order saved patterns into a performance. Empty slots are skipped in this mockup.</p><div class="chain-grid" id="patternChain"></div><div class="row" style="margin-top:12px"><button class="primary" id="saveChain">Save chain</button><button id="clearChain">Reset chain</button></div></div><div class="card"><div class="spread"><h3>Range chain <span class="pill">META</span></h3><div class="row"><button class="small active" id="rangeLoop">Loop</button><button class="small" id="rangeChainBtn">Chain 1–16</button><input type="number" value="2" min="1" max="16" style="width:60px" aria-label="Loops per window"><span class="muted tiny">Loops / window</span></div></div><p>Re-sequence parts of the current pattern without modifying the original steps.</p><div class="chain-grid" id="rangeChain"></div><div class="row" style="margin-top:12px"><button class="primary" id="saveRangeChain">Save range chain</button><button id="clearRangeChain">Reset range chain</button></div></div></div>
+ <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
+ <div class="card"><div class="spread"><h3>Bar-set chain</h3><button type="button" id="playBarChain" class="primary">Play arrangement</button></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
+ <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><h3>Master audio effects</h3><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
 <aside class="right"><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–4</span> select video deck<br><span class="key">5–8</span> paint segment 1–4<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></aside>
@@ -463,7 +467,7 @@ document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{checkpoint(
 function renderRange(){$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,32-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
 function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+color(state.assign[i])+'" data-pad="'+i+'" aria-keyshortcuts="'+k+'">'+k+' <small style="opacity:.6;font-size:10px">0'+(state.assign[i]+1)+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
-function renderChains(){let rangeOptions=['4: 1–4','4: 5–8','4: 9–12','4: 13–16','8: 1–8','8: 9–16','8: 17–24','8: 25–32','16: 1–16','16: 17–32','32: Full'];for(let [target,opts,defaults] of [['patternChain',patterns,['Breakbeat / DnB','Jungle Chop','Glitch Chaos']],['rangeChain',rangeOptions,['32: Full','8: 1–8','4: 13–16','16: 17–32']]]){$(target).innerHTML=Array.from({length:16},(_,i)=>'<div class="chain-slot '+(i===0?'active':'')+'"><span class="num">'+String(i+1).padStart(2,'0')+'</span><select aria-label="Chain slot '+(i+1)+'"><option>— Empty —</option>'+opts.map(v=>'<option '+(defaults[i]===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>').join('')}}
+
 function renderMix(){
  for(const [target,list,isVideo] of [['videoMixer',sources,true],['audioMixer',samples,false]]){
    $(target).innerHTML=list.map((entry,i)=>{
@@ -603,10 +607,10 @@ $('clickBtn').onclick=()=>{
  $('clickBtn').setAttribute('aria-pressed',String(on));
  toast(on?'Metronome on · quarter notes':'Metronome off');
 };
-function clickBeat(){
- if(state.playhead%4||!$('clickBtn').classList.contains('active')||!synthContext||!synthMix)return;
+function clickBeat(step=state.playhead){
+ if(step%4||!$('clickBtn').classList.contains('active')||!synthContext||!synthMix)return;
  const t=synthContext.currentTime,osc=synthContext.createOscillator(),gain=synthContext.createGain();
- osc.frequency.value=state.playhead%16?990:1480;
+ osc.frequency.value=step%16?990:1480;
  gain.gain.setValueAtTime(.17,t);
  gain.gain.exponentialRampToValueAtTime(.0001,t+.04);
  osc.connect(gain);gain.connect(synthMix);
@@ -620,7 +624,7 @@ function scheduleClock(){
 function runClock(){
  if(!state.playing)return;
  const now=performance.now(),ms=15000/clockBpm;
- if(videoStarterHold&&isVideoStarter()){
+ if(!barRun&&videoStarterHold&&isVideoStarter()){
    if(now<videoStarterHold.until&&(!videoStarterHold.loaded||!starterVideosReady())){clockDue=now+100;scheduleClock();return}
    videoStarterHold=null;state.playhead=state.rangeStart;clockDue=now;
  }
@@ -628,9 +632,10 @@ function runClock(){
  if(now<clockDue){scheduleClock();return}
  // Background-tab throttling: skip missed ticks rather than burst-fire them.
  const missed=Math.floor((now-clockDue)/ms);
- if(missed)state.playhead=state.rangeStart+(state.playhead-state.rangeStart+missed)%state.range;
+ if(missed&&!barRun)state.playhead=state.rangeStart+(state.playhead-state.rangeStart+missed)%state.range;
  clockDue+=(missed+1)*ms;
  scheduleClock();
+ if(barRun){arrangementTick(missed);return;}
  window.ripperRecorder?.tick(state.playhead,missed);
  window.ripperBeatNav?.tick(state.playhead,missed);
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&state.mutes[item.owner])stopLoop(i);});
@@ -646,7 +651,7 @@ function togglePlay(automatic=false){
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
  if(state.playing){clockDue=performance.now();runClock()}
- else{videoStarterHold=null;pauseMedia();renderMatrix()}
+ else{endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
 function stop(){if(state.playing)togglePlay();pauseMedia();state.playhead=state.rangeStart;$('clockPos').textContent='01.01';renderMatrix();toast('All playback stopped')}
@@ -677,8 +682,8 @@ $('timeline').onclick=e=>{const rect=$('timeline').getBoundingClientRect();if(re
 $('mapAll').onclick=()=>{checkpoint();state.pos=state.pos.map((_,i)=>i*100/16);renderAll();toast('16 lane cues evenly mapped')};$('fillAll').onclick=()=>{checkpoint();state.grid=state.grid.map((row,r)=>row.map((v,i)=>i===r?v||'1':v));renderAll();toast('Filled first 16 steps across lanes')};$('prevRange').onclick=()=>{state.rangeStart=Math.max(0,state.rangeStart-state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('nextRange').onclick=()=>{state.rangeStart=Math.min(32-state.range,state.rangeStart+state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('solo').onclick=()=>{state.solo=!state.solo;renderMonitor()};$('blackout').onclick=()=>{state.blackout=!state.blackout;renderMonitor()};$('gridMode').onclick=()=>{state.layout=!state.layout;state.solo=false;renderMonitor()};$('outWindow').onclick=()=>{dialog('Output window preview','<div style="height:300px;display:grid;grid-template-columns:1fr 1fr;gap:4px">'+sources.map(s=>'<div style="background-image:url('+s.thumb+');background-size:cover;background-position:center;border-radius:4px"></div>').join('')+'</div><p class="muted">The real application can keep a clean external output window separate from the control surface.</p>')};$('recSeq').onclick=()=>{$('recSeq').classList.toggle('rec-active');toast('Sequence recording indicator (mock)')};$('recOut').onclick=()=>{$('recOut').classList.toggle('rec-active');toast('Output recording indicator (mock)')};
 // Session files are data, never executable code or local media.
 ;(()=>{
-const key='ripper.ux.default.v1', chains=['patternChain','rangeChain'];
-const slots=id=>Array.from($(id).querySelectorAll('select'));
+const key='ripper.ux.default.v1';
+let legacyChains=[Array(16).fill(0),Array(16).fill(0)];
 const num=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const int=(v,a,b)=>Number.isInteger(v)&&num(v,a,b);
 const list=(v,n,test)=>Array.isArray(v)&&v.length===n&&v.every(test);
@@ -699,7 +704,7 @@ function check(d,kind){
  (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool)))throw Error('Invalid Ripper '+kind+' data.');
  if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
- !list(d.chains,2,(row,i)=>list(row,16,(n,k)=>int(n,0,slots(chains[i])[k].options.length-1)))))throw Error('Invalid Ripper source or mixer data.');
+ !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))))throw Error('Invalid Ripper source or mixer data.');
  return d;
 }
 function capture(type='session'){
@@ -716,7 +721,8 @@ function capture(type='session'){
   d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:Boolean(a)||needsAudioRelink(i));
   if(videoDecks.some(v=>v?.kind==='youtube'))d.ytTempoManual=videoDecks.map(v=>v?.kind==='youtube'&&!!v.manualTempo);
   d.mix=sources.map((s,i)=>({vol:+s.vol,bpm:sourceBpmDisplay(i),mute:!!s.mute,solo:!!s.solo}));
-  d.chains=chains.map(id=>slots(id).map(el=>el.selectedIndex));
+  d.chains=legacyChains;
+  if(arrangement.sets.length)d.arrangement=arrangement;
  }
  return JSON.stringify(check(d,type));
 }
@@ -758,7 +764,8 @@ function apply(d,label){
       missingLocalAudio.add(i);missing.push('sample '+String.fromCharCode(65+i));
     }
    });
-  chains.forEach((id,i)=>slots(id).forEach((el,k)=>el.selectedIndex=d.chains[i][k]));
+  legacyChains=d.chains.map(r=>r.slice());
+  arrangement=d.arrangement||emptyArrangement();renderBarSets();
  }
  for(const k of ['pattern','grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])state[k]=d[k];
  state.cueFractions=d.cueFractions||emptyCueFractions();
@@ -1006,8 +1013,9 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    if(location.hash.startsWith(shortFragment))toast('Opening shared remix…');
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
-  const raw=localStorage.getItem(key);if(raw){restoreData(raw,'session','Default loaded',false);return;}
-  apply(check({...JSON.parse(JSON.stringify(publicStarter)),ytTempoManual:[false,false,false,false]},'session'),'Basement Velvet loaded');
+  const savedBarSets=loadLocalBarSets();
+  const raw=localStorage.getItem(key);if(raw){const saved=check(JSON.parse(raw),'session');apply({...saved,arrangement:savedBarSets||saved.arrangement},'Default loaded');return;}
+  apply(check({...JSON.parse(JSON.stringify(publicStarter)),ytTempoManual:[false,false,false,false],arrangement:savedBarSets},'session'),'Basement Velvet loaded');
   startPublicStarter();
  }catch(e){report(e)}
 });
@@ -1076,8 +1084,7 @@ $('fxSettings').onclick=()=>{switchView('mixer');$('masterEffectStatus').parentE
 vfxTiming.onchange=refreshLiveVfx;
 vfxRate.onchange=refreshLiveVfx;
 reduceVfxMotion.addEventListener?.('change',refreshLiveVfx);
-for(let [a,b] of [['patLoop','patChain'],['rangeLoop','rangeChainBtn']]){for(let id of [a,b])$(id).onclick=()=>{$(a).classList.toggle('active',id===a);$(b).classList.toggle('active',id===b)}}
-$('saveChain').onclick=()=>toast('Pattern chain saved in demo session');$('saveRangeChain').onclick=()=>toast('Range chain saved in demo session');$('clearChain').onclick=()=>$('patternChain').querySelectorAll('select').forEach(s=>s.selectedIndex=0);$('clearRangeChain').onclick=()=>$('rangeChain').querySelectorAll('select').forEach(s=>s.selectedIndex=0);
+
 function playRipperPad(lane){
  if(!Number.isInteger(lane)||lane<0||lane>=laneKeys.length)return;
  if(state.mutes[lane]){toast('Pad '+laneKeys[lane]+' is muted.');return;}
@@ -1526,20 +1533,20 @@ function triggerAudio(index,manual,cue=0){
   const item=audioBank[index];if(!item){if(cue&&needsAudioRelink(index))return;playSynth(index,getAudioOffset(index,cue,synthDurations[index]));if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
   playFrom(item.el,getAudioOffset(index,cue,item.el.duration),manual);if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+samples[index]);
 }
-function triggerLane(lane,event,manual){
+function triggerLane(lane,event,manual,barCue=null){
   if(state.mutes[lane]||!event)return;
   if(loopStep(event)){triggerLoop(loopLetters.indexOf(event[0]),event[1],lane,manual);return}
   if(audioStep(event)){const i=audioLetters.indexOf(event[0]),cue=Number(event[1])||0;if(manual&&cue)previewAudio(i,cue);else triggerAudio(i,manual,cue);return}
-  const index=state.assign[lane], item=videoDecks[index];
+  const index=barCue?.[0]??state.assign[lane], item=videoDecks[index];
   if(!item){if(isVideoStarter()&&!manual)pauseStarterVideos();if(manual)toast('Load a local video into source '+slotLabel('video',index)+' first');return}
   // A real sequencer hit owns the media from here; a stale preview timer must not stop it.
   stopCuePreview();
-  if(item.kind==='youtube'){triggerYouTube(index,lane,event,manual);return}
+  if(item.kind==='youtube'){triggerYouTube(index,lane,event,manual,barCue);return}
   const shown=activeMonitor();if(shown?.classList.contains('solo')&&state.source!==index){state.source=index;renderMonitor();renderDecks()}
   cutVideoCues(index);
   syncMediaMix();
   applyVideoTempo(index);
-  playFrom(item.el,cueAt(lane,Number(event)||1,item.el.duration),manual);
+  playFrom(item.el,cueAt(lane,Number(event)||1,item.el.duration,0,barCue),manual);
   if(item.agentRef){
     clearTimeout(item.agentTail);
     const length=item.agentRef.id.startsWith('flood-')?1.38:item.agentRef.id.startsWith('fault-')?.26:.42;
@@ -1644,7 +1651,7 @@ function mountYouTube(entry,index,tile,monitorID){
     onAutoplayBlocked:()=>{if(isCurrent())toast('Click ▶ in the YouTube player first to enable playback.')}
   }});
 }
-function triggerYouTube(index,lane,event,manual){
+function triggerYouTube(index,lane,event,manual,barCue){
   const target=activeMonitor(),entry=videoDecks[index];
   if(!target||state.blackout)return;
   if(target.classList.contains('solo')&&state.source!==index){
@@ -1655,10 +1662,10 @@ function triggerYouTube(index,lane,event,manual){
   const dur=rec.player.getDuration()||sources[index].duration;
   window.ripperPopout?.cancelResume(entry,index,target.id);
   // A ready embed can report zero duration until playback starts. Play it unseeked first.
-  if(dur<=0&&!manual&&!entry.shuffleWarm&&(isVideoStarter()||Number.isFinite(state.cueFractions[lane]?.[(Number(event)||1)-1])))return;
+  if(dur<=0&&!manual&&!entry.shuffleWarm&&(isVideoStarter()||Number.isFinite((barCue?barCue[3]:state.cueFractions[lane])?.[(Number(event)||1)-1])))return;
   cutVideoCues(index,rec);
   syncMediaMix();
-  const start=cueAt(lane,Number(event)||1,dur,entry.start);
+  const start=cueAt(lane,Number(event)||1,dur,entry.start,barCue);
   if(dur>0||entry.start>0){window.ripperRecorder?.markSeek(index);rec.player.seekTo(start,true);}
   applyVideoTempo(index,rec);
   rec.player.playVideo();
@@ -1807,11 +1814,11 @@ function stopSynth(){
  synthActive.clear();
 }
 state.cueOverrides=Array.from({length:16},()=>Array(10).fill(null));
-function cueAt(lane,segment,duration,start=0){
+function cueAt(lane,segment,duration,start=0,barCue=null){
  if(!duration)return Math.max(0,start);
  const idx=Math.min(9,Math.max(0,Math.floor(segment||1)-1)), cap=Math.max(0,duration-.08);
- const base=Math.min(cap,Math.max(start,(state.pos[lane]||0)/100*duration));
- const custom=state.cueOverrides[lane]?.[idx], fraction=state.cueFractions[lane]?.[idx];
+ const base=Math.min(cap,Math.max(start,(barCue?.[1]??state.pos[lane]??0)/100*duration));
+ const custom=(barCue?barCue[2]:state.cueOverrides[lane])?.[idx], fraction=(barCue?barCue[3]:state.cueFractions[lane])?.[idx];
  return Math.max(0,Math.min(cap,Number.isFinite(custom)?custom:Number.isFinite(fraction)?Math.max(start,fraction*duration):base+idx*(duration-base)/10));
 }
 function setCueAt(value){
@@ -1985,7 +1992,175 @@ $('sourcePresets').onclick=()=>{
  document.querySelectorAll('[data-legacy]').forEach(b=>b.onclick=()=>applyLegacyDecks(b.dataset.legacy));
 };
 
-renderChains();renderAll();
+const barSetsKey='ripper.bar-sets.v1';
+const barLengths=[4,8,16,32];
+const emptyArrangement=()=>({version:1,sets:[],slots:Array(16).fill(null),repeats:1,loop:true});
+let arrangement=emptyArrangement(), barRun=null;
+const savedBarCell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v));
+const barInt=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+const barNumber=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
+const barArray=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test);
+function validArrangement(a){
+ if(!a||a.version!==1||!Array.isArray(a.sets)||a.sets.length>16||!barInt(a.repeats,1,16)||typeof a.loop!=='boolean')return false;
+ const ids=new Set();
+ for(const x of a.sets){
+  if(!x||!barInt(x.id,1,16)||ids.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>48||
+     !barLengths.includes(x.length)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
+     !barArray(x.cues,16,c=>c===null||(Array.isArray(c)&&c.length===4&&barInt(c[0],0,3)&&barNumber(c[1],0,100)&&
+       (c[2]===null||barArray(c[2],10,v=>v===null||barNumber(v,0,1e8)))&&(c[3]===null||barArray(c[3],10,v=>v===null||barNumber(v,0,1))))))return false;
+  ids.add(x.id);
+ }
+ return barArray(a.slots,16,id=>id===null||ids.has(id))&&new TextEncoder().encode(JSON.stringify(a)).length<=44000;
+}
+function loadLocalBarSets(){
+ try{const a=JSON.parse(localStorage.getItem(barSetsKey)||'null');return validArrangement(a)?a:null;}catch{return null;}
+}
+function barSetSpan(n){return n===16?'1 bar':n===32?'2 bars':n+' steps';}
+function persistBarSets(a){
+ if(!validArrangement(a)){toast('This arrangement is too large. Remove a saved set before adding another.');return false;}
+ arrangement=a;renderBarSets();
+ try{localStorage.setItem(barSetsKey,JSON.stringify(a));}
+ catch{toast('Saved for this tab. Export everything to keep a copy.');}
+ return true;
+}
+function renderBarSets(){
+ const box=$('savedBarList'), slots=$('barChain');
+ box.replaceChildren();slots.replaceChildren();
+ if(!arrangement.sets.length)box.textContent='Nothing saved yet. In Sequence, pick a play range and click Save bar set.';
+ for(const set of arrangement.sets){
+  const row=document.createElement('div');row.className='bar-saved-row';
+  const label=document.createElement('span');label.textContent=set.name+' · '+barSetSpan(set.length);
+  const rename=document.createElement('button');rename.type='button';rename.className='small';rename.textContent='Rename';rename.setAttribute('aria-label','Rename '+set.name);rename.disabled=!!barRun;
+  rename.onclick=()=>saveBarDialog(set);
+  const remove=document.createElement('button');remove.type='button';remove.className='small ghost';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+set.name);remove.disabled=!!barRun;
+  remove.onclick=()=>{if(!confirm('Remove “'+set.name+'” from saved bar sets and all chain slots?'))return;
+   persistBarSets({...arrangement,sets:arrangement.sets.filter(s=>s.id!==set.id),slots:arrangement.slots.map(id=>id===set.id?null:id)});
+  };
+  row.append(label,rename,remove);box.append(row);
+ }
+ arrangement.slots.forEach((id,i)=>{
+  const row=document.createElement('label');row.className='chain-slot';row.dataset.barChainSlot=String(i);
+  if(id==null)row.classList.add('bar-slot-empty');
+  const label=document.createElement('span');label.className='num';label.textContent=String(i+1).padStart(2,'0');
+  const sel=document.createElement('select');sel.setAttribute('aria-label','Bar set for slot '+(i+1));sel.add(new Option('— Empty —',''));
+  for(const set of arrangement.sets)sel.add(new Option(set.name+' · '+barSetSpan(set.length),String(set.id)));
+  sel.value=id==null?'':String(id);sel.disabled=!!barRun||!arrangement.sets.length;
+  sel.onchange=()=>{
+   const next=arrangement.slots.slice();next[i]=sel.value?Number(sel.value):null;
+   if(persistBarSets({...arrangement,slots:next}))$('barChain').querySelectorAll('select')[i].focus();
+  };
+  row.append(label,sel);slots.append(row);
+ });
+ $('barRepeats').value=String(arrangement.repeats);$('barRepeats').disabled=!!barRun;
+ $('barLoop').checked=arrangement.loop;$('barLoop').disabled=!!barRun;
+ $('saveBarSet').disabled=!!barRun;
+ $('clearBarChain').disabled=!!barRun||!arrangement.slots.some(Boolean);
+ $('playBarChain').disabled=!arrangement.slots.some(Boolean);
+ $('playBarChain').textContent=barRun?'Stop arrangement':'Play arrangement';
+ updateBarRunDisplay();
+}
+function saveBarDialog(existing=null){
+ if(barRun)return;
+ const start=state.rangeStart,length=state.range;
+ let snapshot=null;
+ if(!existing){
+  const grid=state.grid.map(row=>row.slice(start,start+length));
+  const cues=grid.map((row,i)=>row.some(v=>v&&!audioStep(v))?[
+   state.assign[i],state.pos[i]||0,
+   state.cueOverrides[i].some(Number.isFinite)?state.cueOverrides[i].slice():null,
+   state.cueFractions[i].some(Number.isFinite)?state.cueFractions[i].slice():null,
+  ]:null);
+  snapshot={length,grid,cues};
+ }
+ dialog(existing?'Rename bar set':'Save bar set',
+   (existing?'':'<p>Save a copy of steps '+(start+1)+'–'+(start+length)+' ('+barSetSpan(length)+'). Later edits in Sequence won’t change this set.</p>')+
+   '<form id="barSetForm">'+(!existing&&arrangement.sets.length?'<label for="barSetReplace">Save as</label><select id="barSetReplace"></select>':'')+'<label for="barSetName">Name</label><input id="barSetName" type="text" maxlength="48" required><div class="row" style="margin-top:12px"><button type="submit" class="primary">'+(existing?'Rename':'Save bar set')+'</button><button type="button" id="cancelBarSet">Cancel</button></div><p id="barSetFormStatus" role="status"></p></form>');
+ const input=$('barSetName');
+ const defaultName='Bar set '+Array.from({length:17},(_,i)=>i+1).find(n=>!arrangement.sets.some(s=>s.name.toLowerCase()===('Bar set '+n).toLowerCase()));
+ input.value=existing?.name||defaultName;
+ const replace=$('barSetReplace'), submit=$('barSetForm').querySelector('[type=submit]');
+ if(replace){
+  if(arrangement.sets.length<16)replace.add(new Option('New bar set',''));
+  for(const set of arrangement.sets)replace.add(new Option('Replace '+set.name,String(set.id)));
+  replace.onchange=()=>{
+   const saved=arrangement.sets.find(s=>s.id===Number(replace.value));
+   input.value=saved?.name||defaultName;
+   submit.textContent=saved?'Replace bar set':'Save bar set';
+  };
+  replace.onchange();
+ }
+ $('cancelBarSet').onclick=close;
+ $('barSetForm').onsubmit=e=>{
+  e.preventDefault();const name=input.value.trim();
+  const prior=existing||arrangement.sets.find(s=>s.id===Number(replace?.value));
+  if(!name||arrangement.sets.some(s=>s.id!==prior?.id&&s.name.toLowerCase()===name.toLowerCase())){
+    $('barSetFormStatus').textContent=name?'That name is already in use.':'Enter a name for this set.';return;
+  }
+  const sets=prior?arrangement.sets.map(s=>s.id===prior.id?{...s,...snapshot,name}:s):
+   [...arrangement.sets,{id:Array.from({length:16},(_,i)=>i+1).find(id=>!arrangement.sets.some(s=>s.id===id)),name,...snapshot}];
+  if(!persistBarSets({...arrangement,sets})){$('barSetFormStatus').textContent='The arrangement is too large. Remove an existing set first.';return;}
+  close();toast(existing?'Renamed to '+name:'Saved '+name+' · select it in Arrange');
+ };
+ input.focus();input.select();
+}
+function updateBarRunDisplay(entry=null,repeat=null){
+ const progress=$('barChainStatus');
+ for(const node of $('barChain').children)node.classList.toggle('active',!!entry&&+node.dataset.barChainSlot===entry.slot);
+ if(entry)progress.textContent='Playing '+entry.set.name+' · slot '+(entry.slot+1)+(arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
+ else progress.textContent=arrangement.slots.some(Boolean)?'Ready to play. Empty slots are skipped.':'Choose saved bar sets in the slots below.';
+}
+function endBarRun(){
+ if(!barRun)return;
+ barRun=null;renderBarSets();
+}
+function arrangementTick(missed){
+ const run=barRun;
+ run.step+=missed;
+ if(!run.loop&&run.step>=run.total){
+  stop();$('barChainStatus').textContent='Arrangement finished.';return;
+ }
+ if(run.step>=run.total)run.step%=run.total;
+ let within=run.step;
+ const entry=run.entries.find(e=>{
+  if(within<e.span)return true;
+  within-=e.span;return false;
+ });
+ const repeat=Math.floor(within/entry.set.length)+1, offset=within%entry.set.length;
+ if(run.slot!==entry.slot||run.repeat!==repeat){run.slot=entry.slot;run.repeat=repeat;updateBarRunDisplay(entry,repeat)}
+ clickBeat(offset);pulseLiveVfx(offset);
+ $('clockPos').textContent=String(Math.floor(run.step/16)+1).padStart(2,'0')+'.'+String(Math.floor(run.step%16/4)+1).padStart(2,'0');
+ loopDecks.forEach((item,i)=>{if(item?.owner!=null&&state.mutes[item.owner])stopLoop(i)});
+ entry.set.grid.forEach((row,lane)=>{if(row[offset])triggerLane(lane,row[offset],false,entry.set.cues[lane])});
+ run.step++;
+}
+function playBarChain(){
+ if(barRun){stop();return;}
+ const record=$('recOut');
+ if(record?.classList.contains('rec-active')||record?.disabled||record?.textContent?.includes('Cancel armed')){
+  toast('Finish or cancel Record Loop before playing an arrangement.');return;
+ }
+ const entries=arrangement.slots.flatMap((id,slot)=>{
+  const set=arrangement.sets.find(s=>s.id===id);
+  return set?[{slot,set,span:set.length*arrangement.repeats}]:[];
+ });
+ if(!entries.length)return;
+ stop();
+ barRun={entries,total:entries.reduce((n,e)=>n+e.span,0),loop:arrangement.loop,step:0};
+ renderBarSets();
+ togglePlay();
+}
+$('saveBarSet').onclick=()=>saveBarDialog();
+$('showBarArrange').onclick=()=>switchView('arrange');
+$('playBarChain').onclick=playBarChain;
+$('clearBarChain').onclick=()=>persistBarSets({...arrangement,slots:Array(16).fill(null)});
+$('barRepeats').onchange=e=>persistBarSets({...arrangement,repeats:Math.max(1,Math.min(16,Number(e.target.value)||1))|0});
+$('barLoop').onchange=e=>persistBarSets({...arrangement,loop:e.target.checked});
+$('recOut').addEventListener('click',e=>{
+ if(!barRun)return;
+ e.preventDefault();e.stopImmediatePropagation();toast('Record Loop captures a Sequence range. Stop the arrangement first.');
+},true);
+
+renderBarSets();renderAll();
 </script><script src="track-picker.js?v=slot-shuffle1"></script>
 <script src="quick-mode.js?v=video-chops2"></script>
 <script src="ripper-themes.js"></script>
