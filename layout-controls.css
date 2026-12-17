@@ -48,3 +48,5 @@
 #app.ripper-quick.rl-ready[data-rl-tools=off] #performView > #rpoControls{display:none!important}
 
 #app.ripper-quick>.header>button#rlToggle[aria-controls="rlPanel"]{display:inline-flex!important}
+
+#app.ripper-quick #performView > #performStage + .rl-resize{display:flex!important}
