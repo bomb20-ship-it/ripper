@@ -81,7 +81,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app .needs-local-file [data-track-file]{display:none}
 #quickRelinkNote{margin:4px 0}
 </style>
-<link rel="stylesheet" href="output-controls.css?v=1"><link rel="stylesheet" href="layout-controls.css?v=2"><link rel="stylesheet" href="output-popout.css?v=1"></head>
+<link rel="stylesheet" href="output-controls.css?v=1"><link rel="stylesheet" href="layout-controls.css?v=2"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -509,6 +509,11 @@ function download(type){
  $('sessionMsg').textContent='Requested download: '+a.download;
 }
 const fragment='#ripper=';
+const shortFragment='#s=';
+const githubRemixPage='https://bomb20-ship-it.github.io/ripper/ux.html';
+const githubShortBase=githubRemixPage+'?v=gs'+shortFragment;
+const shortCode=/^[A-Za-z0-9_-]{16}$/;
+const hasRemixHash=h=>h.startsWith(fragment)||h.startsWith(shortFragment);
 const compactMarker='z1.';
 const maxSessionBytes=65536;
 const damagedLink='This remix link is incomplete or damaged. Ask for a fresh Share Remix link.';
@@ -523,7 +528,7 @@ function shareTokenToBytes(token){
 }
 async function shareURL(){
  const bytes=new TextEncoder().encode(capture());
- const root='https://bomb20-ship-it.github.io/ripper/ux.html', base=root+fragment;
+ const root=githubRemixPage, base=root+fragment;
  const old=bytesToShareToken(bytes);
  if(typeof CompressionStream!=='function')return base+old;
  try{
@@ -549,10 +554,26 @@ async function readLimitedShareStream(stream){
  return bytes;
 }
 async function readLink(url){
- const hash=new URL(url,location.href).hash;
- if(!hash.startsWith(fragment))throw Error('Paste a Ripper session link.');
- if(hash.length>90000)throw Error(damagedLink);
- const token=hash.slice(fragment.length), compact=token.startsWith(compactMarker);
+ const parsed=new URL(url,location.href),hash=parsed.hash;
+ let token,code=null;
+ if(hash.startsWith(shortFragment)){
+  if(parsed.origin!==new URL(githubRemixPage).origin||parsed.pathname!==new URL(githubRemixPage).pathname)throw Error('Paste a Ripper session link.');
+  code=hash.slice(shortFragment.length);
+ }else if(parsed.origin===nativeShortOrigin&&shortCode.test(parsed.pathname.slice(1)))code=parsed.pathname.slice(1);
+ else if(hash.startsWith(fragment)&&hash.length<=90000)token=hash.slice(fragment.length);
+ else throw Error('Paste a Ripper session link.');
+ if(code!==null){
+  if(!shortCode.test(code))throw Error('This short remix link is incomplete. Ask for a fresh link.');
+  let response;
+  try{response=await fetch(nativeShortOrigin+'/api/links/'+code,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(8000)});}
+  catch{throw Error('Could not open this short link right now. Try again or ask for the full link.');}
+  if(response.status===404)throw Error('That short link was not found. Ask for a fresh share link.');
+  if(!response.ok)throw Error('Short links are temporarily unavailable. Try again or ask for the full link.');
+  const result=await response.json();
+  token=result.token;
+  if(typeof token!=='string'||token.length>8192||!/^z1\.[A-Za-z0-9_-]+$/.test(token))throw Error(damagedLink);
+ }
+ const compact=token.startsWith(compactMarker);
  if(compact&&typeof DecompressionStream!=='function')throw Error('This browser can’t open compact remix links. Try a newer browser.');
  try{
   let data=shareTokenToBytes(compact?token.slice(compactMarker.length):token);
@@ -569,30 +590,31 @@ async function shareRemix(){
  dialog('Share Remix',
   '<p>Send this link so someone can open your remix and make it their own.</p>'+
   (local?'<p class="muted">Files from your device aren’t included. The recipient will need their own copies in the same slots.</p>':'')+
-  '<p class="tiny muted">Copy the GitHub link to share directly. The optional short link uses a redirect.</p>'+
-  '<label for="remixShareUrl">Session link</label><div class="share-remix-copy">'+
-  '<input id="remixShareUrl" type="text" readonly spellcheck="false"></div><div class="share-remix-actions">'+
-  '<button class="primary" type="button" id="remixShareCopy" disabled>Copy GitHub link</button>'+
-  '<button type="button" id="remixShareShort" disabled>Copy short link</button></div><p id="shareRemixStatus" role="status"></p>');
+  '<p class="tiny muted">Anyone with the GitHub link can open this remix.</p>'+
+  '<div class="share-remix-actions">'+
+  '<button class="primary" type="button" id="remixShareShort" disabled>Copy short link</button>'+
+  '<button class="ghost small rgs-full" type="button" id="remixShareCopy" disabled>Copy full link</button></div>'+
+  '<div class="share-remix-copy" id="rgsLinkField" hidden><label for="remixShareUrl">GitHub link</label>'+
+  '<input id="remixShareUrl" type="text" readonly spellcheck="false"></div><p id="shareRemixStatus" role="status"></p>');
  const field=$('remixShareUrl'),button=$('remixShareCopy'),short=$('remixShareShort'),status=$('shareRemixStatus');
  status.textContent='Preparing link…';
  let url;
  try{url=await preparing;}catch(e){if($('shareRemixStatus')===status)status.textContent=e.message||'Could not create a remix link.';return;}
  if(!$('dialog').open||$('remixShareUrl')!==field)return;
- field.value=url;
  button.disabled=false;status.textContent='';
  const token=new URL(url).hash.slice(fragment.length);
  const shortAvailable=token.startsWith(compactMarker)&&token.length<=8192;
  short.disabled=!shortAvailable;
- short.title=shortAvailable?'Create and copy an unlisted Ripper link':'Use the full link for this session';
+ short.title=shortAvailable?'Copy a short GitHub link':'Use the full link for this session';
+ if(!shortAvailable)status.textContent='Short links are not available in this browser. You can still copy the full link.';
  field.onclick=()=>field.select();
  let savedShort=null;
  const copyValue=async(value,label)=>{
-  field.value=value;
+  field.value=value;$('rgsLinkField').hidden=false;
   try{await navigator.clipboard.writeText(value);status.textContent=label+' copied.'}
   catch{field.focus();field.select();status.textContent='Press Ctrl+C or ⌘C to copy the selected link.'}
  };
- button.onclick=()=>copyValue(url,'GitHub link');
+ button.onclick=()=>copyValue(url,'Full link');
  short.onclick=async()=>{
   if(savedShort){await copyValue(savedShort,'Short link');return;}
   short.disabled=true;status.textContent='Creating short link…';
@@ -600,15 +622,16 @@ async function shareRemix(){
    const r=await fetch(nativeShortOrigin+'/api/links',{method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),signal:AbortSignal.timeout(8000)});
    if(!r.ok)throw Error('Could not create a short link.');
-   const x=await r.json(), shortURL=new URL(x.url);
-   if(shortURL.origin!==nativeShortOrigin||!/^\/[A-Za-z0-9_-]{16}$/.test(shortURL.pathname)||shortURL.search||shortURL.hash)throw Error('Unexpected short link.');
+   const x=await r.json(), issued=new URL(x.url);
+   const id=issued.pathname.slice(1);
+   if(issued.origin!==nativeShortOrigin||!shortCode.test(id)||issued.search||issued.hash||x.githubUrl!==githubShortBase+id)throw Error('Unexpected short link.');
    if(!$('dialog').open||$('remixShareUrl')!==field)return;
-   savedShort=shortURL.href;
+   savedShort=githubShortBase+id;
    await copyValue(savedShort,'Short link');
   }catch{if($('remixShareUrl')===field)status.textContent='Short link unavailable right now. You can still copy the full link.';}
   finally{short.disabled=false;}
  };
- button.focus();
+ (shortAvailable?short:button).focus();
 }
 $('shareRemix').onclick=shareRemix;
 let shareOpenToken=0;
@@ -627,7 +650,7 @@ async function openSharedRemix(url,guard=()=>true){
  return true;
 }
 window.addEventListener('hashchange',async e=>{
- if(!location.hash.startsWith(fragment)){shareOpenToken++;return;}
+ if(!hasRemixHash(location.hash)){shareOpenToken++;return;}
  const current=()=>location.href===e.newURL;
  try{if(await openSharedRemix(e.newURL,current))return;}
  catch(err){if(current())report(err);}
@@ -643,7 +666,7 @@ function project(){
  on('rsLink',shareRemix);
  on('rlLink',()=>{
   $('sessionLinkBox').hidden=false;field.readOnly=false;
-  field.value=location.hash.startsWith(fragment)?location.href:'';
+  field.value=hasRemixHash(location.hash)?location.href:'';
   field.focus();field.select();action.textContent='Open link';
   on('sessionDo',()=>openSharedRemix(field.value.trim(),()=>$('dialog').open&&$('sessionLink')===field));
  });
@@ -652,7 +675,7 @@ function project(){
  on('rrAll',()=>{if(!confirm('Reset to factory settings? This clears your session, local media assignments and saved Ripper default. Export first to keep your work.'))return;
   let label='Factory settings restored';try{localStorage.removeItem(key)}catch{label='Reset session. Browser blocked clearing the default.'}
   apply(JSON.parse(factory),label);
-  if(location.hash.startsWith(fragment))history.replaceState(null,'',location.pathname+location.search);
+  if(hasRemixHash(location.hash))history.replaceState(null,'',location.pathname+location.search);
  });
 }
 $('project').onclick=project;
@@ -700,8 +723,9 @@ function startPublicStarter(){
 window.addEventListener('DOMContentLoaded',async ()=>{
  initial=sources.map(s=>({...s}));factory=capture();cleanSession=factory;
  try{
-  if(location.hash.startsWith(fragment)){
+  if(hasRemixHash(location.hash)){
    const initialURL=location.href;
+   if(location.hash.startsWith(shortFragment))toast('Opening shared remix…');
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
   const raw=localStorage.getItem(key);if(raw){restoreData(raw,'session','Default loaded',false);return;}
