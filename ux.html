@@ -425,7 +425,7 @@ function capture(type='session'){
  }
  return JSON.stringify(check(d,type));
 }
-let factory,initial;
+let factory,initial,cleanSession;
 function apply(d,label){
  const full=d.type==='session',missing=[];
  stop(); undo=[];redo=[];
@@ -469,6 +469,7 @@ function apply(d,label){
  if($('dialog').open)close();
  switchView($('app').classList.contains('ripper-quick')?'perform':'sequence',true);syncMediaMix();syncAudioBank();renderAll();
  if(full&&d.video.some(v=>v?.kind==='youtube'))ensureYouTube().then(()=>renderMonitor()).catch(()=>toast('Session restored, but YouTube is unavailable.'));
+ if(full)cleanSession=capture();
  if(missing.length)dialog(label,'<p>Reload '+missing.join(', ')+' into the same slots, then load this session again to restore the cues. Empty audio slots use built-in sounds.</p>');
  else toast(label);
 }
@@ -511,6 +512,23 @@ function readLink(url){
  if(!hash.startsWith(fragment)||hash.length>90000)throw Error('Paste a Ripper session link.');
  return decodeURIComponent(escape(atob(hash.slice(fragment.length).replaceAll('-','+').replaceAll('_','/'))));
 }
+function openSharedRemix(url,fresh=false){
+ const raw=readLink(url);
+ if(!raw||raw.length>65536)throw Error('Missing or oversized session.');
+ const d=check(JSON.parse(raw),'session');
+ if(!fresh){
+   const local=videoDecks.some(v=>v?.kind==='file')||audioBank.some(a=>a?.kind==='file');
+   if((local||capture()!==cleanSession)&&!confirm('Replace current remix? Unsaved changes and local files may be lost.'))return false;
+ }
+ apply(d,'Shared remix loaded');
+ return true;
+}
+window.addEventListener('hashchange',e=>{
+ if(!location.hash.startsWith(fragment))return;
+ try{if(openSharedRemix(location.href))return;}
+ catch(err){report(err)}
+ history.replaceState(null,'',e.oldURL);
+});
 function project(){
  dialog('Project and session tools','<div class="project-actions"><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
  const file=$('sessionFile'),field=$('sessionLink'),action=$('sessionDo');
@@ -523,9 +541,9 @@ function project(){
   $('sessionLinkBox').hidden=false;field.readOnly=false;
   field.value=location.hash.startsWith(fragment)?location.href:'';
   field.focus();field.select();action.textContent='Open link';
-  on('sessionDo',()=>restoreData(readLink(field.value.trim()),'session','Session loaded'));
+  on('sessionDo',()=>openSharedRemix(field.value.trim()));
  });
- on('rsDefault',()=>{localStorage.setItem(key,capture());$('sessionMsg').textContent='Saved. This session opens by default in this browser.'});
+ on('rsDefault',()=>{const saved=capture();localStorage.setItem(key,saved);cleanSession=saved;$('sessionMsg').textContent='Saved. This session opens by default in this browser.'});
  on('rlDefault',()=>{const raw=localStorage.getItem(key);if(!raw)throw Error('No default saved yet.');restoreData(raw,'session','Default loaded')});
  on('rrAll',()=>{if(!confirm('Reset to factory settings? This clears your session, local media assignments and saved Ripper default. Export first to keep your work.'))return;
   let label='Factory settings restored';try{localStorage.removeItem(key)}catch{label='Reset session. Browser blocked clearing the default.'}
@@ -576,9 +594,9 @@ function startPublicStarter(){
 }
 
 window.addEventListener('DOMContentLoaded',()=>{
- initial=sources.map(s=>({...s}));factory=capture();
+ initial=sources.map(s=>({...s}));factory=capture();cleanSession=factory;
  try{
-  if(location.hash.startsWith(fragment)){restoreData(readLink(location.href),'session','Shared session loaded');return}
+  if(location.hash.startsWith(fragment)){openSharedRemix(location.href,true);return}
   const raw=localStorage.getItem(key);if(raw){restoreData(raw,'session','Default loaded',false);return;}
   apply(check(JSON.parse(JSON.stringify(publicStarter)),'session'),'Basement Velvet loaded');
   startPublicStarter();
