@@ -62,7 +62,8 @@
   };
  }
  function rangeMatches(t){
-  return state.rangeStart===t.start&&state.range===t.count&&getMasterBpm()===t.bpm&&activeMonitor()===t.output&&outputVisible(t.output);
+  return state.rangeStart===t.start&&state.range===t.count&&getMasterBpm()===t.bpm&&activeMonitor()===t.output&&outputVisible(t.output)&&
+   (t.isolated||(!document.querySelector('dialog[open],#rlPanel:not([hidden]),.slot-link-popover:popover-open')));
  }
  function outputVisible(element){
   return !!element&&element.ownerDocument===document&&element.isConnected&&getComputedStyle(element).visibility==='visible'&&element.getBoundingClientRect().height>35;
@@ -84,9 +85,46 @@
   if(t.steps>=t.count)normalFinish(t);
  }
  function transport(on){if(!on&&['armed','recording'].includes(task?.phase))cancel('Recording cancelled when playback stopped.');}
+ // Read a restricted frame before handing the track to MediaRecorder.
+ // This video uses the same track (not a clone) and never connects tab audio.
+ function frameSize(track){
+  return new Promise((resolve,reject)=>{
+   const preview=document.createElement('video');preview.muted=true;preview.playsInline=true;
+   preview.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1';
+   let settled=false,callback;
+   const done=(okay,w,h)=>{
+    if(settled)return;settled=true;clearTimeout(timer);
+    if(callback!=null)preview.cancelVideoFrameCallback?.(callback);
+    preview.pause();preview.srcObject=null;preview.remove();
+    if(okay&&w>0&&h>0)resolve({width:w,height:h});else reject(Error('No output frame received.'));
+   };
+   const timer=setTimeout(()=>done(false),2800);
+   document.body.append(preview);preview.srcObject=new MediaStream([track]);
+   if(typeof preview.requestVideoFrameCallback==='function'){
+    callback=preview.requestVideoFrameCallback((_,frame)=>done(true,frame.width||preview.videoWidth,frame.height||preview.videoHeight));
+   }else{preview.onloadeddata=()=>done(true,preview.videoWidth,preview.videoHeight);}
+   preview.play().catch(()=>done(false));
+  });
+ }
+ async function isolateOutput(track,target){
+  const before=track.getSettings();
+  if(window.RestrictionTarget?.fromElement&&typeof track.restrictTo==='function'){
+   await track.restrictTo(await RestrictionTarget.fromElement(target));
+   await frameSize(track);
+   return true;
+  }
+  if(!window.CropTarget?.fromElement||typeof track.cropTo!=='function'||!before.width||!before.height)throw Error('This browser cannot verify output-only capture.');
+  await track.cropTo(await CropTarget.fromElement(target));
+  const size=await frameSize(track), box=target.getBoundingClientRect();
+  const maxW=Math.max(0,Math.min(innerWidth,box.right)-Math.max(0,box.left))/innerWidth*before.width;
+  const maxH=Math.max(0,Math.min(innerHeight,box.bottom)-Math.max(0,box.top))/innerHeight*before.height;
+  if((maxW<before.width-20&&size.width>=before.width-10)||(maxH<before.height-20&&size.height>=before.height-10)||
+    size.width>Math.ceil(maxW*1.05+9)||size.height>Math.ceil(maxH*1.05+9))throw Error('Cropping did not remove the rest of the tab.');
+  return false;
+ }
  async function askForCapture(){
   if(task){if(task.phase!=='permission'&&task.phase!=='saving')cancel('Loop recording cancelled.');return;}
-  if(!navigator.mediaDevices?.getDisplayMedia||!window.CropTarget||typeof MediaRecorder!=='function'){
+  if(!navigator.mediaDevices?.getDisplayMedia||(!window.RestrictionTarget&&!window.CropTarget)||typeof MediaRecorder!=='function'){
    say('Output-only recording needs a desktop browser with tab cropping, such as a recent Chrome or Edge.');return;
   }
   if(window.ripperPopout?.active()){
@@ -99,19 +137,19 @@
   const t={phase:'permission',output:target,stream:null,recorder:null,chunks:[],pattern:state.pattern,
    start:state.rangeStart,count:state.range,bpm:getMasterBpm()};
   t.duration=15000/t.bpm*t.count;
-  task=t;buttons();say('In the browser picker, select this Ripper tab and turn on tab audio. Only the Output will be recorded.');
+  task=t;buttons();say('Choose this Ripper tab and turn on tab audio. The picker previews the tab; the saved video includes only Output.');
   target.scrollIntoView({block:'nearest',inline:'nearest'});
   wakeSynth();
   try{
    t.stream=await navigator.mediaDevices.getDisplayMedia({preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude',systemAudio:'exclude',audio:{suppressLocalAudioPlayback:false},video:{displaySurface:'browser',frameRate:{ideal:30,max:30}}});
    if(task!==t){stopTracks(t.stream);return;}
    const video=t.stream.getVideoTracks()[0];
-   if(!video||typeof video.cropTo!=='function'||video.getSettings().displaySurface!=='browser'){
+   if(!video||video.getSettings().displaySurface!=='browser'){
     cancel('Select the Ripper tab, not a window or screen. No footage was saved.');return;
    }
    if(!t.stream.getAudioTracks().length){cancel('Tab audio was not shared. Try Record loop again with Share tab audio enabled.');return;}
-   try{await video.cropTo(await CropTarget.fromElement(target));}
-   catch{cancel('Could not crop to Ripper’s Output. Select this Ripper tab in the picker. No footage was saved.');return;}
+   try{t.isolated=await isolateOutput(video,target);}
+   catch{cancel('Could not verify an output-only video. Nothing was saved. Select this Ripper tab in up-to-date Chrome or Edge.');return;}
    if(task!==t){stopTracks(t.stream);return;}
    if(!rangeMatches(t)){cancel('The play range or layout changed. Start Record loop again.');return;}
    for(const mime of formats){

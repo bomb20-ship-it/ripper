@@ -3,3 +3,5 @@
 #rrecNotice a{color:var(--focus);text-underline-offset:2px;white-space:nowrap;margin-left:.4rem}
 #recOut,#rqRecordLoop{white-space:nowrap}
 #recSeq{display:none!important}
+/* Chromium Element Capture requires the recorded target to form a stacking context. */
+#monitor,#bigMonitor{isolation:isolate}
