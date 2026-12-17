@@ -28,7 +28,7 @@
  detail.className='rpo-video-rhythms';
  detail.style.cssText='position:relative;max-width:100%;';
  const summary=document.createElement('summary');summary.textContent='Video rhythms';
- summary.title='20 drum-inspired cut patterns, played by your videos instead of drum sounds';
+ summary.title='20 four-part video cuts with optional matched drum hits';
  summary.style.cssText='cursor:pointer;border:1px solid var(--line);border-radius:5px;padding:7px 10px;background:var(--panel2);';
  detail.append(summary);
  const panel=document.createElement('div');
@@ -36,9 +36,17 @@
  const style=document.createElement('select');style.setAttribute('aria-label','Video rhythm style');style.style.width='auto';style.style.maxWidth='100%';
  style.append(new Option('Any style (shuffle)','any'),...styles.map((s,i)=>new Option(s.name+' · '+s.bpm+' BPM feel',String(i))));
  const apply=document.createElement('button');apply.type='button';apply.textContent='Apply video rhythm';
- const tip=document.createElement('small');tip.textContent='Four video parts in every bar: 1 and 2 anchor the beat; 3 and 4 trade accents. Clips, cues and tempo stay. No drum hits.';
+ const option=document.createElement('label');
+ option.style.cssText='display:inline-flex;align-items:center;gap:4px;cursor:pointer;';
+ const matched=document.createElement('input');matched.type='checkbox';matched.id='rvRhythmDrums';
+ option.append(matched,document.createTextNode('Add matching drums'));
+ const tip=document.createElement('small');
+ function updateTip(){tip.textContent=matched.checked?
+   '1 kick · 2 snare · 3 closed hat · 4 open hat. Your clips’ own audio and the current kit play together.':
+   'Four video parts, no drum hits. Your clips, cues and tempo stay.';}
+ matched.addEventListener('change',updateTip);updateTip();
  tip.style.cssText='display:block;color:var(--muted);flex-basis:100%';
- panel.append(style,apply,tip);detail.append(panel);toolbar.append(detail);
+ panel.append(style,option,apply,tip);detail.append(panel);toolbar.append(detail);
  let last=-1;
  function notify(message){
   const status=$('rqMessage');if(status)status.textContent=message;
@@ -67,20 +75,31 @@
   // Match parts to their physical deck; only fold a missing role onto a populated slot.
   const roles=Array.from({length:4},(_,i)=>lanes.has(i)?i:order[i%order.length]);
   const grid=Array.from({length:16},()=>Array(32).fill(''));
+  const videoLanes=new Set(lanes.values());
+  const openLanes=state.mutes.flatMap((muted,i)=>muted?[]:[i]);
+  const drumLane=openLanes.find(i=>!videoLanes.has(i));
+  // Signal Forge has an open hat on E; the stock synth kit has it on F.
+  const drumMap=['A','B','C',audioBank[4]?.kind==='signal-forge-01'?'E':'F'];
   for(const [step,token] of [...recipe.steps].entries()){
    if(token==='.')continue;
    const lane=lanes.get(roles[Number(token)-1]);
    const hasCue=n=>Number.isFinite(state.cueOverrides[lane][n-1])||Number.isFinite(state.cueFractions[lane][n-1]);
    const preferred=token==='4'?3:token==='3'?2:1;
    grid[lane][step]=String(hasCue(preferred)?preferred:1);
+   if(matched.checked){
+    const drums=drumLane??openLanes.find(i=>i!==lane);
+    if(drums==null){notify('Unmute another sequencer lane to add matching drums.');return;}
+    grid[drums][step]=drumMap[Number(token)-1];
+   }
   }
+  if(window.ripperAutoBeat?.enabled())$('rmqAutoBeat')?.click();
   checkpoint();
   for(const [lane,deck] of reassigned){state.assign[lane]=deck;state.pos[lane]=35;}
   // Silence any previous drum one-shot without removing the loaded sample bank.
   audioBank.forEach(item=>{if(item?.el)item.el.pause()});
-  state.grid=grid;state.pattern='Video Rhythm · '+recipe.name;
+  state.grid=grid;state.pattern='Video Rhythm · '+recipe.name+(matched.checked?' + Drums':'');
   last=index;renderAll();
-  notify(recipe.name+' · video only'+' · tempo unchanged');
+  notify(recipe.name+(matched.checked?' · matching drums + clip audio':' · video only')+' · tempo unchanged');
  }
  function label(){apply.textContent=style.value==='any'?'Shuffle video rhythm':'Apply video rhythm';}
  style.addEventListener('change',label);apply.addEventListener('click',load);label();
