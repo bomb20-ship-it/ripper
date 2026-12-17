@@ -524,7 +524,7 @@ function shareTokenToBytes(token){
 }
 async function shareURL(){
  const bytes=new TextEncoder().encode(capture());
- const root=location.href.split(/[?#]/)[0], base=root+fragment;
+ const root='https://bomb20-ship-it.github.io/ripper/ux.html', base=root+fragment;
  const old=bytesToShareToken(bytes);
  if(typeof CompressionStream!=='function')return base+old;
  try{
@@ -570,11 +570,11 @@ async function shareRemix(){
  dialog('Share Remix',
   '<p>Send this link so someone can open your remix and make it their own.</p>'+
   (local?'<p class="muted">Files from your device aren’t included. The recipient will need their own copies in the same slots.</p>':'')+
-  '<p class="tiny muted">A short link saves an unlisted snapshot. Anyone with the link can open it.</p>'+
+  '<p class="tiny muted">Copy the GitHub link to share directly. The optional short link uses a redirect.</p>'+
   '<label for="remixShareUrl">Session link</label><div class="share-remix-copy">'+
   '<input id="remixShareUrl" type="text" readonly spellcheck="false"></div><div class="share-remix-actions">'+
-  '<button class="primary" type="button" id="remixShareShort" disabled>Copy short link</button>'+
-  '<button type="button" id="remixShareCopy" disabled>Copy full link</button></div><p id="shareRemixStatus" role="status"></p>');
+  '<button class="primary" type="button" id="remixShareCopy" disabled>Copy GitHub link</button>'+
+  '<button type="button" id="remixShareShort" disabled>Copy short link</button></div><p id="shareRemixStatus" role="status"></p>');
  const field=$('remixShareUrl'),button=$('remixShareCopy'),short=$('remixShareShort'),status=$('shareRemixStatus');
  status.textContent='Preparing link…';
  let url;
@@ -593,7 +593,7 @@ async function shareRemix(){
   try{await navigator.clipboard.writeText(value);status.textContent=label+' copied.'}
   catch{field.focus();field.select();status.textContent='Press Ctrl+C or ⌘C to copy the selected link.'}
  };
- button.onclick=()=>copyValue(url,'Full link');
+ button.onclick=()=>copyValue(url,'GitHub link');
  short.onclick=async()=>{
   if(savedShort){await copyValue(savedShort,'Short link');return;}
   short.disabled=true;status.textContent='Creating short link…';
@@ -609,7 +609,7 @@ async function shareRemix(){
   }catch{if($('remixShareUrl')===field)status.textContent='Short link unavailable right now. You can still copy the full link.';}
   finally{short.disabled=false;}
  };
- (shortAvailable?short:button).focus();
+ button.focus();
 }
 $('shareRemix').onclick=shareRemix;
 let shareOpenToken=0;
