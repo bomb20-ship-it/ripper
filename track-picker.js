@@ -85,7 +85,7 @@ function open(){
 async function loadPreset(marker,...buttons){
  const tracks=slots.map(s=>s.track);
  if(tracks.some(t=>!t))return setStatus('Pick four tracks or use Shuffle & load 4.');
- if(videoDecks.some(d=>d&&d.kind!=='youtube')&&!confirm('Replace all four video sources and their cue points? You will need to reload your local video files. Your beat grid and audio bank stay.'))return;
+ if(videoDecks.some(d=>d&&d.kind==='file')&&!confirm('Replace all four video sources and their cue points? You will need to reload your local video files. Your beat grid and audio bank stay.'))return;
  const stillOpen=()=>$('dialog').open&&$('rCatalogUI')===marker;
  buttons.forEach(b=>b.disabled=true);setStatus('Connecting to YouTube…');
  try{
@@ -109,10 +109,48 @@ function replaceTracks(tracks,autoStart,followTransport=false){
  if(!activeMonitor())switchView(state.simple?'perform':'sequence');
  renderAll();
 }
+function buildDemo(index){
+ return new Promise((resolve,reject)=>{
+  const el=document.createElement('video');el.preload='auto';el.controls=true;el.playsInline=true;
+  const url='./video-chop-demo-'+(index+1)+'.mp4';
+  const timer=setTimeout(()=>reject(Error('A built-in clip timed out.')),8000);
+  el.onloadedmetadata=()=>{clearTimeout(timer);el.onloadedmetadata=el.onerror=null;resolve({kind:'bundled',el,url})};
+  el.onerror=()=>{clearTimeout(timer);reject(Error('A built-in clip could not load.'))};
+  el.src=url;
+ });
+}
+let demoLoading;
+async function loadDemo(expected){
+ if(demoLoading)return demoLoading;
+ demoLoading=(async()=>{
+  const ready=await Promise.all([0,1,2,3].map(buildDemo));
+  if(!state.playing||!isVideoStarter()||expected.some((e,i)=>e!==videoDecks[i]))return false;
+  ready.forEach((v,i)=>{
+   disposeMedia(videoDecks[i]);videoDecks[i]=v;
+   Object.assign(sources[i],{name:['Copper Signal','Glass Current','Violet Relay','Green Module'][i],detail:'Built-in video clip',duration:v.el.duration,thumb:''});
+   applyVideoTempo(i);
+  });
+  state.source=0;state.lane=0;state.layout=true;state.solo=false;state.blackout=false;
+  state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));
+  videoStarterHold=null;state.playhead=state.rangeStart;
+  syncMediaMix();renderAll();toast('Using four built-in clips because YouTube did not start.');return true;
+ })().finally(()=>demoLoading=null);
+ return demoLoading;
+}
+function watchVideoAudio(entries){
+ let tries=0;
+ const watch=setInterval(()=>{
+  if(!state.playing||!isVideoStarter()||entries.some((d,i)=>d!==videoDecks[i])){clearInterval(watch);return}
+  if(entries.some(d=>[...d.players.values()].some(p=>p.ready&&p.player.getPlayerState?.()===1))){clearInterval(watch);return}
+  if(++tries>=18){clearInterval(watch);loadDemo(entries).catch(e=>toast(e.message));}
+ },300);
+}
 let shuffleInFlight;
+
 function shuffleAndLoad({start=true}={}){
  if(shuffleInFlight)return shuffleInFlight;
- if(videoDecks.some(d=>d&&d.kind!=='youtube')&&!confirm('Replace the four video slots? You can load your local videos again. Your rhythm and audio samples stay.'))return Promise.resolve(false);
+ if(videoDecks.some(d=>d&&d.kind==='file')&&!confirm('Replace the four video slots? You can load your local videos again. Your rhythm and audio samples stay.'))return Promise.resolve(false);
+ const canDemo=start&&isVideoStarter()&&videoDecks.every(d=>!d||d.kind==='bundled');
  const held=(start||state.playing)?startVideoBuffer():null;
  if(start&&!state.playing)togglePlay();
  toast('Shuffling tracks…');
@@ -121,10 +159,12 @@ function shuffleAndLoad({start=true}={}){
      await Promise.all([readCatalog(),ensureYouTube()]);
      if(!fill())throw Error('Could not find four different tracks. Try changing the genres.');
      replaceTracks(slots.map(s=>s.track),state.playing,true);finishVideoBuffer(held,true);
+     if(start&&isVideoStarter()&&state.playing)watchVideoAudio(videoDecks.slice());
      toast('Four tracks loaded. Press play on the video if YouTube asks.');
      return true;
    }catch(e){
      finishVideoBuffer(held,false);
+     if(canDemo&&state.playing){try{if(await loadDemo(videoDecks.slice()))return true}catch{}}
      const message=(e.message||'Could not load the tracks.')+(state.playing&&!isVideoStarter()?' Your rhythm is still playing.':'');toast(message);throw Error(message);
    }finally{shuffleInFlight=null}
  })();

@@ -44,7 +44,7 @@ function drawCards(){
  [...cardList.children].forEach((card,i)=>{
   const deck=videoDecks[i],label=card.querySelector('.rq-title'),kind=card.querySelector('.rq-origin'),play=card.querySelector('[data-track-play]');
   label.textContent=deck?sources[i].name:'No track yet';label.title=label.textContent;
-  kind.textContent=!deck?'Empty':deck.kind==='youtube'?'YouTube':'Your file';
+  kind.textContent=!deck?'Empty':deck.kind==='youtube'?'YouTube':deck.kind==='bundled'?'Built-in':'Your file';
   play.disabled=!deck;
   card.classList.toggle('rq-selected',state.source===i&&!!deck);
  });
@@ -79,7 +79,7 @@ async function shuffle(play){
  feedback('Finding four tracks…');
  try{
   const task=window.ripperCatalog.shuffleAndLoad({start:play});refresh();const loaded=await task;
-  if(loaded!==false)feedback(play?'If YouTube needs permission to play, press ▶ on the video.':'');
+  if(loaded!==false)feedback(play?'If YouTube doesn’t start, Ripper can use built-in clips.':'');
   else feedback('');
  }catch(e){feedback(e?.message||'Could not load tracks. Please try again.')}
  finally{busy=false;q('rqShufflePlay').disabled=q('rqShuffleTracks').disabled=false;refresh()}
