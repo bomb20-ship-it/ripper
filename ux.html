@@ -81,7 +81,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app .needs-local-file [data-track-file]{display:none}
 #quickRelinkNote{margin:4px 0}
 </style>
-<link rel="stylesheet" href="output-controls.css?v=1"><link rel="stylesheet" href="layout-controls.css?v=2"></head>
+<link rel="stylesheet" href="output-controls.css?v=1"><link rel="stylesheet" href="layout-controls.css?v=2"><link rel="stylesheet" href="output-popout.css?v=1"></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -148,8 +148,7 @@ function selectSource(i){state.source=i;const mapped=state.assign.indexOf(i);if(
 function renderSamples(){$('samples').innerHTML=samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button></div>').join('');document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()})}
 
 function renderMonitor(){
- for(const name of ['monitor','bigMonitor']){
-   const m=$(name);
+ for(const m of [$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean)){
    m.classList.toggle('solo',state.solo||!state.layout);
    m.classList.toggle('blackout',state.blackout);
    if(!m.children.length){
@@ -165,7 +164,7 @@ function renderMonitor(){
      tile.querySelector('span').textContent=slotLabel('video',i)+' · '+sources[i].name;
    }
  }
- mountVideos();renderTempoRates();$('gridMode').textContent=state.layout?'Single view':'4-up';
+ mountVideos();window.ripperPopout?.labelLayout();renderTempoRates();$('gridMode').textContent=state.layout?'Single view':'4-up';
  $('solo').classList.toggle('active',state.solo);$('blackout').classList.toggle('active',state.blackout);
 }
 
@@ -792,7 +791,7 @@ function makeAgentVideo(ref){
 
 
 function activeMonitor(){
-  return state.view==='sequence'?$('monitor'):state.view==='perform'?$('bigMonitor'):null;
+  return window.ripperPopout?.active()||(state.view==='sequence'?$('monitor'):state.view==='perform'?$('bigMonitor'):null);
 }
 function mountVideos(){
   const target=activeMonitor();
@@ -1190,8 +1189,10 @@ function loadYouTube(index,parsed,direct=false){
   }).catch(e=>tx.fail(e.message+' You can still load a local file.')).finally(()=>tx.finish());
 }
 function mountYouTube(entry,index,tile,monitorID){
-  if(entry.players.has(monitorID)||!window.YT?.Player)return;
-  const frame=document.createElement('iframe'), params=new URLSearchParams({enablejsapi:'1',playsinline:'1',origin:location.origin,start:String(entry.start)});
+  if(entry.players.has(monitorID))return;
+  const realm=tile.ownerDocument.defaultView||window;
+  if(!realm.YT?.Player){window.ripperPopout?.requestAPI(realm);return;}
+  const frame=tile.ownerDocument.createElement('iframe'), params=new URLSearchParams({enablejsapi:'1',playsinline:'1',origin:location.origin,start:String(entry.start)});
   frame.title='YouTube player for source '+slotLabel('video',index);
   frame.referrerPolicy='strict-origin-when-cross-origin';
   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
@@ -1200,8 +1201,8 @@ function mountYouTube(entry,index,tile,monitorID){
   tile.prepend(frame);
   const rec={frame,player:null,ready:false};entry.players.set(monitorID,rec);
   const isCurrent=()=>videoDecks[index]===entry&&entry.players.get(monitorID)===rec;
-  rec.player=new window.YT.Player(frame,{events:{
-    onReady:e=>{if(!isCurrent())return;rec.ready=true;const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();renderTempoRates(index);if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(!state.blackout&&activeMonitor()?.id===monitorID&&(entry.catalogFollowTransport?state.playing:!state.playing)){cutVideoCues(index,rec);e.target.playVideo?.()}}},
+  rec.player=new realm.YT.Player(frame,{events:{
+    onReady:e=>{if(!isCurrent())return;rec.ready=true;window.ripperPopout?.resumeYT(entry,index,rec,monitorID);const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();renderTempoRates(index);if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(!state.blackout&&activeMonitor()?.id===monitorID&&(entry.catalogFollowTransport?state.playing:!state.playing)){cutVideoCues(index,rec);e.target.playVideo?.()}}},
     onPlaybackRateChange:()=>{if(isCurrent())renderTempoRates(index)},
     onStateChange:e=>{if(!isCurrent())return;if(e.data===1||e.data===5)applyVideoTempo(index,rec);renderTempoRates(index);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
     onError:e=>{if(!isCurrent())return;const message={100:'Video unavailable or private.',101:'This video does not allow embedding.',150:'This video does not allow embedding.',153:'YouTube could not verify the embed. Try the full browser tab.'}[e.data]||'YouTube could not play this clip.';
@@ -1218,6 +1219,7 @@ function triggerYouTube(index,lane,event,manual){
   const rec=entry.players.get(target.id);
   if(!rec?.ready){if(manual)toast('Wait for the YouTube player or press ▶ in its preview.');return}
   const dur=rec.player.getDuration()||sources[index].duration;
+  window.ripperPopout?.cancelResume(entry,index,target.id);
   if(dur<=0&&!manual&&(isVideoStarter()||Number.isFinite(state.cueFractions[lane]?.[(Number(event)||1)-1])))return;
   cutVideoCues(index,rec);
   syncMediaMix();
@@ -1675,4 +1677,4 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=1"></script><script defer src="layout-controls.js?v=1"></script></body></html>
+<script defer src="output-controls.js?v=1"></script><script defer src="layout-controls.js?v=1"></script><script defer src="output-popout.js?v=1"></script></body></html>

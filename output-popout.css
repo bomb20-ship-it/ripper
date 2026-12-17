@@ -1,0 +1,6 @@
+.rpop-action{padding:5px 8px;min-height:29px;font-size:12px;white-space:nowrap;margin-left:auto}
+.rpop-banner{display:none;align-items:center;justify-content:center;gap:8px;min-height:64px;flex:1;color:var(--muted);background:var(--panel);text-align:center;padding:10px}
+.rpop-detached #monitor,.rpop-detached #bigMonitor{position:absolute!important;width:240px;height:135px!important;visibility:hidden!important;pointer-events:none}
+.rpop-detached #monitor *,.rpop-detached #bigMonitor *{visibility:hidden!important}
+.rpop-detached #monitor + .rpop-banner,.rpop-detached #bigMonitor + .rpop-banner{display:flex}
+.rpop-detached #performStage .rpop-banner{position:absolute;inset:0}
