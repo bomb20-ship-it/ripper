@@ -81,7 +81,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app .needs-local-file [data-track-file]{display:none}
 #quickRelinkNote{margin:4px 0}
 </style>
-<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style></head>
+<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=1"></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -374,12 +374,14 @@ function runClock(){
  if(missed)state.playhead=state.rangeStart+(state.playhead-state.rangeStart+missed)%state.range;
  clockDue+=(missed+1)*ms;
  scheduleClock();
+ window.ripperRecorder?.tick(state.playhead,missed);
  clickBeat();
  document.querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));document.querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));document.querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));document.querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true)setStartupMuted(false);wakeSynth();}
  state.playing=!state.playing;
+ window.ripperRecorder?.transport(state.playing);
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
  if(state.playing){clockDue=performance.now();runClock()}
@@ -1701,4 +1703,4 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script></body></html>
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=1"></script></body></html>

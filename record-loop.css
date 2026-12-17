@@ -1,0 +1,5 @@
+#rrecNotice{width:100%;margin:0;padding:6px 12px;color:var(--txt);background:var(--panel2);border-bottom:1px solid var(--line);font-size:12px;flex-shrink:0}
+#rrecNotice[hidden],#rrecNotice a[hidden]{display:none}
+#rrecNotice a{color:var(--focus);text-underline-offset:2px;white-space:nowrap;margin-left:.4rem}
+#recOut,#rqRecordLoop{white-space:nowrap}
+#recSeq{display:none!important}
