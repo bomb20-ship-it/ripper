@@ -137,7 +137,18 @@ const defaultAudioCues=()=>Array.from({length:8},()=>Array(audioCueCount).fill(0
 const defaultLoopMix=()=>Array.from({length:2},()=>({bpm:120,volume:40,mute:false}));
 state.audioCues=defaultAudioCues();
 state.loopMix=defaultLoopMix();
-const loopDecks=Array(2).fill(null), missingLoops=new Set(), loopLoadVersion=[0,0];
+const loopDecks=Array(2).fill(null), missingLoops=new Set(), loopLoadVersion=[0,0], pendingClassic=[null,null];
+// Original factory WAVs bundled in https://bomb20.net/ripper; lossless FLAC conversion.
+const classicLoops=Object.freeze({
+ 'classic-a':{name:'Amen Break',bpm:140,file:'classic-loop-a.flac'},
+ 'classic-b':{name:'80s Beat',bpm:90,file:'classic-loop-b.flac'},
+ 'classic-c':{name:'80s Drums',bpm:120,file:'classic-loop-c.flac'},
+ 'classic-d':{name:'Frankenstein Break',bpm:120,file:'classic-loop-d.flac'},
+ 'classic-e':{name:'Hybrid Breaks',bpm:180,file:'classic-loop-e.flac'},
+ 'classic-f':{name:'Midnight City',bpm:170,file:'classic-loop-f.flac'}
+});
+const validClassic=id=>typeof id==='string'&&Object.hasOwn(classicLoops,id);
+const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i])||missingLoops.has(i);
 let audioPeek=null,audioPeekTimer=null;
 const loopStep=v=>/^[GH][0-4]?$/.test(v);
 const audioStep=v=>/^(?:[A-F][1-4]?|[GH][0-4]?)$/.test(v);
@@ -194,27 +205,46 @@ function previewAudio(slot,cue){
 }
 function loadLoop(i,file,onDone,onError){
  if(!file||!acceptsMediaFile('audio',file)){onError('Choose an audio file such as WAV or MP3.');return;}
- const version=++loopLoadVersion[i],url=URL.createObjectURL(file),el=new Audio();
- const fail=()=>{el.onloadedmetadata=el.onerror=null;disposeMedia({el,url});if(version===loopLoadVersion[i])onError('This browser could not open that loop. Try WAV or MP3.');};
+ const url=URL.createObjectURL(file);
+ loadLoopMedia(i,url,safeName(file.name),null,url,false,onDone,onError);
+}
+function loadClassicLoop(i,id,restoring,onDone=()=>{},onError=toast){
+ if(!validClassic(id))return;
+ const kit=classicLoops[id];
+ loadLoopMedia(i,new URL(kit.file,location.href).href,kit.name,id,null,restoring,onDone,onError);
+}
+function loadLoopMedia(i,src,name,classicId,url,restoring,onDone,onError){
+ const version=++loopLoadVersion[i],el=new Audio();
+ pendingClassic[i]=restoring?classicId:null;
+ const clean=()=>{el.onloadedmetadata=el.onerror=null;};
+ const fail=()=>{
+  clean();disposeMedia({el,url});
+  if(version===loopLoadVersion[i])onError(classicId?'Could not load '+name+'. Choose it again to retry.':'This browser could not open that loop. Try WAV or MP3.');
+ };
  el.preload='auto';el.loop=true;el.onerror=fail;
  el.onloadedmetadata=()=>{
   if(version!==loopLoadVersion[i]||!Number.isFinite(el.duration)||el.duration<=0){fail();return;}
-  el.onloadedmetadata=el.onerror=null;
-  const relink=missingLoops.has(i);
-  stopLoop(i);disposeMedia(loopDecks[i]);loopDecks[i]={el,url,name:safeName(file.name),owner:null};
+  clean();
+  const relink=!classicId&&missingLoops.has(i),retry=!!classicId&&pendingClassic[i]===classicId;
+  stopLoop(i);disposeMedia(loopDecks[i]);loopDecks[i]={el,url,name,classicId,owner:null};
   el.dataset.ripperLoop=loopLetters[i];el.hidden=true;document.body.append(el);
-  missingLoops.delete(i);
-  if(!relink)state.audioCues[i+6].fill(0);
+  missingLoops.delete(i);pendingClassic[i]=null;
+  if(!restoring&&!relink&&!retry)state.audioCues[i+6].fill(0);
+  if(classicId&&!restoring)state.loopMix[i].bpm=classicLoops[classicId].bpm;
   syncLoopMix();syncRelinkSlots();onDone();
  };
- el.src=url;
+ el.src=src;
 }
 function restoreLoopFiles(wanted){
  missingLoops.clear();
  for(let i=0;i<2;i++){
-  loopLoadVersion[i]++;
-  if(!wanted?.[i]){stopLoop(i);disposeMedia(loopDecks[i]);loopDecks[i]=null;}
-  else if(!loopDecks[i])missingLoops.add(i);
+  loopLoadVersion[i]++;pendingClassic[i]=null;
+  const ref=wanted?.[i],item=loopDecks[i];
+  if(ref===true&&item&&!item.classicId)continue;
+  if(validClassic(ref)&&item?.classicId===ref)continue;
+  stopLoop(i);disposeMedia(item);loopDecks[i]=null;
+  if(validClassic(ref))loadClassicLoop(i,ref,true);
+  else if(ref===true)missingLoops.add(i);
  }
 }
 function audioSetup(initial=6){
@@ -227,9 +257,11 @@ function audioSetup(initial=6){
   const n=+slot.value,i=n-6,letter=audioLetters[n],isLoop=i>=0;
   const item=isLoop?loopDecks[i]:audioBank[n],cfg=isLoop?state.loopMix[i]:null;
   const duration=Number.isFinite(item?.el.duration)?item.el.duration:!item&&!isLoop&&!needsAudioRelink(n)?synthDurations[n]:0;
-  const name=isLoop?(item?.name||(missingLoops.has(i)?'Relink this loop to hear it':'No loop loaded')):samples[n];
+  const name=isLoop?(item?.name||(pendingClassic[i]?classicLoops[pendingClassic[i]].name+' · loading':missingLoops.has(i)?'Relink this loop to hear it':'No loop loaded')):samples[n];
+  const classicOptions=Object.entries(classicLoops).map(([id,k])=>'<option value="'+id+'" '+((item?.classicId||pendingClassic[i])===id?'selected':'')+'>'+k.name+' · '+k.bpm+' BPM</option>').join('');
   $('ralFields').innerHTML='<p><strong>'+catalogEscape(name)+'</strong>'+(duration?' · '+duration.toFixed(2)+' s':'')+'</p>'+
-   (isLoop?'<label for="ralFile">Load or relink loop</label><input id="ralFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff">'+
+   (isLoop?'<label for="ralClassic">Classic loop bank</label><div class="row"><select id="ralClassic" style="flex:1"><option value="">Choose an original loop…</option>'+classicOptions+'</select><button type="button" class="small" id="ralClassicLoad">Load into '+letter+'</button></div>'+
+   '<label for="ralFile">Or load a local loop</label><input id="ralFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff">'+
    '<div class="row"><label for="ralBpm">Original BPM</label><input id="ralBpm" type="number" min="30" max="300" step="0.1" value="'+cfg.bpm+'" style="max-width:90px"><label for="ralVol">Volume</label><input id="ralVol" type="range" min="0" max="100" value="'+cfg.volume+'" style="max-width:110px"><label><input id="ralMute" type="checkbox" '+(cfg.mute?'checked':'')+'> Mute</label></div>':
    '<button type="button" class="small" id="ralSampleFile">Load or relink sample</button>')+
    '<p class="tiny muted">Cue positions are in seconds. Choose Paint to stamp that cue onto any sequencer lane.</p>'+
@@ -239,6 +271,18 @@ function audioSetup(initial=6){
   if(item&&!duration)item.el.addEventListener('loadedmetadata',()=>{if($('ralSlot')===slot&&+slot.value===n)render()},{once:true});
   if(isLoop){
    $('ralStopNow').onclick=()=>{stopLoop(i);stopAudioPeek();};
+   const choose=$('ralClassic'),load=$('ralClassicLoad');
+   const refresh=()=>load.disabled=!validClassic(choose.value);
+   choose.onchange=refresh;refresh();
+   load.onclick=()=>{
+    stopAudioPeek();
+    const id=choose.value;
+    if(!validClassic(id))return;
+    if(loopDecks[i]?.classicId===id){$('ralStatus').textContent=classicLoops[id].name+' is already loaded.';return;}
+    load.disabled=true;$('ralStatus').textContent='Loading '+classicLoops[id].name+'…';
+    loadClassicLoop(i,id,pendingClassic[i]===id,()=>{if($('ralSlot')===slot&&+slot.value===n)render();toast('Loaded '+classicLoops[id].name+' in Loop '+letter);},
+     msg=>{if($('ralSlot')===slot&&+slot.value===n){$('ralStatus').textContent=msg;refresh();}});
+   };
    $('ralFile').onchange=e=>{const f=e.target.files[0];if(!f)return;$('ralStatus').textContent='Loading…';loadLoop(i,f,()=>{if($('ralSlot')===slot&&+slot.value===n)render();toast('Loaded loop '+letter);},msg=>{if($('ralSlot')===slot&&+slot.value===n)$('ralStatus').textContent=msg;})};
    $('ralBpm').onchange=e=>{const value=e.target.valueAsNumber;if(Number.isFinite(value)&&value>=30&&value<=300){checkpoint();cfg.bpm=value;syncLoopMix();}e.target.value=cfg.bpm};
    $('ralVol').oninput=e=>{cfg.volume=+e.target.value;syncLoopMix()};
@@ -564,7 +608,7 @@ function check(d,kind){
  !list(d.mutes,16,bool)||!list(d.sampleMute,6,bool)||
  (d.audioCues!=null&&!list(d.audioCues,8,row=>list(row,4,v=>num(v,0,43200))))||
  (d.loopMix!=null&&!list(d.loopMix,2,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)))||
- (d.loopFiles!=null&&!list(d.loopFiles,2,bool)))throw Error('Invalid Ripper '+kind+' data.');
+ (d.loopFiles!=null&&!list(d.loopFiles,2,v=>bool(v)||validClassic(v))))throw Error('Invalid Ripper '+kind+' data.');
  if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,(n,k)=>int(n,0,slots(chains[i])[k].options.length-1)))))throw Error('Invalid Ripper source or mixer data.');
@@ -576,7 +620,7 @@ function capture(type='session'){
  if(state.audioCues.some(row=>row.some(Boolean)))d.audioCues=state.audioCues;
  if(state.loopMix.some(m=>m.bpm!==120||m.volume!==40||m.mute))d.loopMix=state.loopMix;
  if(type==='session'){
-  if(loopDecks.some(Boolean)||missingLoops.size)d.loopFiles=loopDecks.map((v,i)=>!!v||missingLoops.has(i));
+  if(loopDecks.some(Boolean)||missingLoops.size||pendingClassic.some(Boolean))d.loopFiles=loopDecks.map((_,i)=>loopRef(i));
   d.tempoSource=state.tempoSource??-1;d.sampleVolume=state.sampleVolume||Array(6).fill(75);d.sampleSolo=state.sampleSolo||Array(6).fill(false);
   d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:v.agentRef||'file');
   d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:Boolean(a)||needsAudioRelink(i));
@@ -726,7 +770,7 @@ async function readLink(url){
 }
 const nativeShortOrigin='https://r.davidskiba.chatgpt.site';
 async function shareRemix(){
- const local=videoDecks.some((d,i)=>d?.kind==='file'||needsVideoRelink(i))||audioBank.some((a,i)=>a?.kind==='file'||needsAudioRelink(i))||loopDecks.some(Boolean)||missingLoops.size;
+ const local=videoDecks.some((d,i)=>d?.kind==='file'||needsVideoRelink(i))||audioBank.some((a,i)=>a?.kind==='file'||needsAudioRelink(i))||loopDecks.some(v=>v&&!v.classicId)||missingLoops.size;
  const preparing=shareURL();
  if($('dialog').open)close();
  dialog('Share Remix',
