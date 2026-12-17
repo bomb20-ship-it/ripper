@@ -81,7 +81,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #app .needs-local-file [data-track-file]{display:none}
 #quickRelinkNote{margin:4px 0}
 </style>
-<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=3"></head>
+<link rel="stylesheet" href="output-controls.css?v=2"><link rel="stylesheet" href="layout-controls.css?v=3"><link rel="stylesheet" href="output-popout.css?v=1"><style>.rgs-full{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.share-remix-copy[hidden]{display:none!important}#rgsLinkField{margin-top:8px}#shareRemixShort{font-weight:750}</style><link rel="stylesheet" href="record-loop.css?v=2"><link rel="stylesheet" href="minimal-quick.css?v=4"></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -161,6 +161,7 @@ function renderMonitor(){
    for(const tile of m.children){
      const i=+tile.dataset.monitor;
      tile.classList.toggle('active',state.source===i);
+     tile.classList.toggle('ripper-shuffle-warm',!!videoDecks[i]?.shuffleWarm);
      tile.querySelector('span').textContent=slotLabel('video',i)+' · '+sources[i].name;
    }
  }
@@ -285,7 +286,7 @@ function cutVideoCues(index,keepPlayer=null){
   if(d.kind==='youtube'){
    d.catalogAutoStart=false;
    for(const p of d.players.values())if(p!==keepPlayer&&p.ready)p.player.pauseVideo();
-  }else if(i!==index&&(incoming?.kind==='youtube'||isVideoStarter())){
+  }else if(i!==index&&(incoming?.kind==='youtube'||incoming?.agentRef?.id?.startsWith('video-chop-demo-')||isVideoStarter())){
    clearTimeout(d.agentTail);
    d.el.pause();
   }
@@ -828,7 +829,7 @@ function mountVideos(){
     if(entry){
       tile.querySelector('.video-empty')?.remove();
       if(entry.kind==='youtube'){
-        if(!state.blackout&&!tile.hidden&&!(target.classList.contains('solo')&&i!==state.source))mountYouTube(entry,i,tile,target.id);
+        if(!state.blackout&&!tile.hidden&&(entry.shuffleWarm||!(target.classList.contains('solo')&&i!==state.source)))mountYouTube(entry,i,tile,target.id);
       }else if(entry.el.parentNode!==tile){tile.prepend(entry.el)}
     }else if(!tile.querySelector('.video-empty')){
       const blank=document.createElement('div');blank.className='video-empty';
@@ -1230,7 +1231,7 @@ function mountYouTube(entry,index,tile,monitorID){
   rec.player=new realm.YT.Player(frame,{events:{
     onReady:e=>{if(!isCurrent())return;rec.ready=true;window.ripperPopout?.resumeYT(entry,index,rec,monitorID);const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();renderTempoRates(index);if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(!state.blackout&&activeMonitor()?.id===monitorID&&(entry.catalogFollowTransport?state.playing:!state.playing)){cutVideoCues(index,rec);e.target.playVideo?.()}}},
     onPlaybackRateChange:()=>{if(isCurrent())renderTempoRates(index)},
-    onStateChange:e=>{if(!isCurrent())return;if(e.data===1||e.data===5)applyVideoTempo(index,rec);renderTempoRates(index);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
+    onStateChange:e=>{if(!isCurrent())return;if(e.data===1&&entry.shuffleWarm)entry.shufflePlayed=true;if(e.data===1||e.data===5)applyVideoTempo(index,rec);renderTempoRates(index);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
     onError:e=>{if(!isCurrent())return;window.ripperPopout?.embedError(monitorID,e.data);const message={100:'Video unavailable or private.',101:'This video does not allow embedding.',150:'This video does not allow embedding.',153:'YouTube could not verify the embed. Try the full browser tab.'}[e.data]||'YouTube could not play this clip.';
       toast('Source '+slotLabel('video',index)+': '+message+' Try another URL or a local file.')},
     onAutoplayBlocked:()=>{if(isCurrent())toast('Click ▶ in the YouTube player first to enable playback.')}
@@ -1246,7 +1247,8 @@ function triggerYouTube(index,lane,event,manual){
   if(!rec?.ready){if(manual)toast('Wait for the YouTube player or press ▶ in its preview.');return}
   const dur=rec.player.getDuration()||sources[index].duration;
   window.ripperPopout?.cancelResume(entry,index,target.id);
-  if(dur<=0&&!manual&&(isVideoStarter()||Number.isFinite(state.cueFractions[lane]?.[(Number(event)||1)-1])))return;
+  // A ready embed can report zero duration until playback starts. Play it unseeked first.
+  if(dur<=0&&!manual&&!entry.shuffleWarm&&(isVideoStarter()||Number.isFinite(state.cueFractions[lane]?.[(Number(event)||1)-1])))return;
   cutVideoCues(index,rec);
   syncMediaMix();
   const start=cueAt(lane,Number(event)||1,dur,entry.start);
@@ -1639,10 +1641,44 @@ renderChains();renderAll();
   state.sampleVolume=kind==='forge'?signalForgeGains.map(n=>n*100):Array(6).fill(75);
   syncAudioBank();
  }
+ let shuffleWatch=null;
+ const fallbackNames=['Copper Signal','Glass Current','Violet Relay','Green Module'];
+ function watchShuffledSources(){
+  clearTimeout(shuffleWatch);
+  const expected=videoDecks.slice(),grid=state.grid,recipe=JSON.stringify(grid);
+  const scheduled=new Set(state.assign.filter((_,lane)=>!state.mutes[lane]&&grid[lane].slice(state.rangeStart,state.rangeStart+state.range).some(isVideoStep)));
+  if(scheduled.size<2)return;
+  const stillCurrent=()=>state.playing&&state.grid===grid&&JSON.stringify(grid)===recipe&&expected.every((d,i)=>d===videoDecks[i]);
+  shuffleWatch=setTimeout(async()=>{
+   if(!stillCurrent()||document.hidden||state.blackout||!activeMonitor())return;
+   const played=expected.filter(d=>d?.shufflePlayed).length;
+   if(played>=2)return;
+   const missing=expected.flatMap((d,i)=>scheduled.has(i)&&d?.shuffleWarm&&!d.shufflePlayed?[i]:[]);
+   if(!missing.length)return;
+   const built=[];
+   try{
+    for(const i of missing)built.push([i,makeAgentVideo({kind:'agent',id:'video-chop-demo-'+(i+1),title:fallbackNames[i]})]);
+    await Promise.all(built.map(([,clip])=>clip.ready));
+    if(!stillCurrent()||document.hidden||state.blackout||!activeMonitor())return;
+    if(expected.filter(d=>d?.shufflePlayed).length>=2)return;
+    for(const [i,clip] of built){
+     if(expected[i].shufflePlayed)continue;
+     disposeMedia(videoDecks[i]);videoDecks[i]=clip;
+     Object.assign(sources[i],{name:fallbackNames[i],detail:'Built-in · YouTube stalled',duration:clip.el.duration,thumb:''});
+     applyVideoTempo(i);
+    }
+    syncMediaMix();renderAll();
+    const status=q('rqMessage');if(status)status.textContent='YouTube stalled. Using built-in clips for this shuffle.';
+    toast('YouTube stalled. Using built-in clips for this shuffle.');
+   }catch(e){toast(e.message||'The built-in shuffle clips could not load.');}
+   finally{for(const [,clip] of built)if(!videoDecks.includes(clip))disposeMedia(clip);}
+  },Math.min(22000,Math.max(8500,state.range*30000/getMasterBpm())));
+ }
  const originalShuffle=main.onclick;
  main.onclick=async()=>{
   if(busy)return;
-  const opts={...config}, status=q('rqMessage');
+  const app=q('app'), minimal=app.classList.contains('ripper-quick')&&!app.classList.contains('rmq-full');
+  const opts={...config,...(minimal?{mode:'mix'}:{})}, status=q('rqMessage');
   if(opts.mode==='tracks'){originalShuffle?.call(main);return;}
   const videos=opts.mode!=='drums', drums=opts.mode!=='video';
   const hasLocalVideo=videos&&videoDecks.some(d=>d?.kind==='file');
@@ -1671,7 +1707,7 @@ renderChains();renderAll();
    if(mix)stop();
    if(drums&&!mix){stopSynth();audioBank.forEach(a=>a?.el.pause());}
    if(!mix&&!videos&&opts.kit==='current')checkpoint();else{undo=[];redo=[];}
-   if(videos){loadTracks();sources.forEach(source=>{source.bpm=bpm});syncVideoTempo();}
+   if(videos){loadTracks();videoDecks.forEach(d=>{if(d?.kind==='youtube')d.shuffleWarm=true;});sources.forEach(source=>{source.bpm=bpm});syncVideoTempo();}
    if(drums){switchKit(opts.kit,kit);kit=[];}
    if(videos){
     for(let i=0;i<4;i++){
@@ -1690,6 +1726,7 @@ renderChains();renderAll();
    state.pattern=mix?cuts[cut].label+' · '+dStyles[style]+' Shuffle':
     drums?dStyles[style]+' Drum Shuffle':cuts[cut].label+' Video Shuffle';
    renderAll();if(!state.playing)togglePlay();
+   if(videos)watchShuffledSources();
    if(opts.style==='auto')lastStyleByGroup[group]=style;
    status.textContent=(drums?dStyles[style]+' · ':'')+getMasterBpm()+' BPM'+(videos?' · '+cuts[cut].label+' cuts':'');
   }catch(e){
@@ -1703,4 +1740,4 @@ renderChains();renderAll();
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=2"></script><script defer src="minimal-quick.js?v=1"></script></body></html>
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=2"></script><script defer src="output-popout.js?v=2"></script><script defer src="record-loop.js?v=4"></script><script defer src="video-rhythms.js?v=2"></script><script defer src="minimal-quick.js?v=2"></script></body></html>
