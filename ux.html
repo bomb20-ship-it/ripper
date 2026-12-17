@@ -141,7 +141,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Video trigger pads</h3><span class="muted tiny">Q–J · select source and cue in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
- <div class="card"><div class="spread"><h3>Bar-set chain</h3><button type="button" id="playBarChain" class="primary">Play arrangement</button></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop one bar</label><select id="barAuditionChoice" aria-label="Bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selected bar</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
+ <div class="card"><div class="spread"><h3>Bar-set chain</h3><button type="button" id="playBarChain" class="primary">Play arrangement</button></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><h3>Master audio effects</h3><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
@@ -2159,11 +2159,13 @@ function barAuditionChoices(){
  return arrangement.slots.flatMap((id,slot)=>{
   const set=arrangement.sets.find(s=>s.id===id);
   if(!set)return [];
-  return Array.from({length:Math.ceil(set.length/16)},(_,bar)=>{
-   const offset=bar*16,span=Math.min(16,set.length-offset);
-   const name=set.name+' · '+(span===16?'Bar '+(bar+1):barSetSpan(span));
-   return {id:slot+':'+id+':'+bar,slot,set,offset,span,bar,name};
-  });
+  const prefix=slot+':'+id+':';
+  const whole={id:prefix+'all',slot,set,offset:0,span:set.length,bar:null,name:set.name+' · Whole set ('+barSetSpan(set.length)+')'};
+  if(set.length<=16)return [whole];
+  const bars=Array.from({length:set.length/16},(_,bar)=>({
+   id:prefix+bar,slot,set,offset:bar*16,span:16,bar,name:set.name+' · Bar '+(bar+1)
+  }));
+  return [whole,...bars];
  });
 }
 function renderBarAudition(){
@@ -2175,7 +2177,7 @@ function renderBarAudition(){
 function updateBarAuditionButton(){
  const b=$('playBarAudition'), same=barRun?.audition?.id===barAuditionKey;
  b.disabled=!barAuditionKey;
- b.textContent=same?'Stop bar loop':'Loop selected bar';
+ b.textContent=same?'Stop loop':'Loop selection';
 }
 function loopSelectedBar(){
  const choice=barAuditionChoices().find(o=>o.id===barAuditionKey);
