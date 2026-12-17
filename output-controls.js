@@ -40,7 +40,23 @@
   b.className='rpo-drop';b.setAttribute('aria-label','Load or drop into Video '+(i+1));
   b.innerHTML='<strong>Video '+(i+1)+'</strong><span></span>';
   b.onclick=()=>chooseMedia('video',i);
-  slots.append(b);chips.push(b);
+  const group=document.createElement('div');group.className='rpo-slotpair';
+  const random=document.createElement('button');random.type='button';random.className='rpo-dice';
+  random.setAttribute('aria-label','Shuffle Video '+(i+1)+' only');
+  random.title='Shuffle only Video '+(i+1)+' using the selected shuffle group';
+  random.innerHTML='<span aria-hidden="true">⚄</span>';
+  random.onclick=async()=>{
+   if(!window.ripperCatalog?.shuffleOneSlot){toast('The video catalog did not load. Refresh Ripper and try again.');return;}
+   if(main.disabled||clip.disabled){toast('Wait for the current shuffle to finish.');return;}
+   random.disabled=true;random.setAttribute('aria-busy','true');
+   if(status)status.textContent='Finding a new clip for Video '+(i+1)+'…';
+   try{
+    const hit=await window.ripperCatalog.shuffleOneSlot(i);
+    if(status)status.textContent=hit?'Video '+(i+1)+': '+hit.artist+' · '+hit.title+' loaded.':'No change to Video '+(i+1)+'.';
+   }catch(e){if(status)status.textContent=e.message||'Could not shuffle this slot.';else toast(e.message);}
+   finally{random.disabled=false;random.removeAttribute('aria-busy');}
+  };
+  group.append(b,random);slots.append(group);chips.push(b);
  }
  function update(){
   chips.forEach((b,i)=>{

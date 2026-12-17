@@ -259,7 +259,34 @@ async function prepareArrangementShuffle(){
    state.cueFractions=emptyCueFractions();
  };
 }
-window.ripperCatalog={open,shuffleAndLoad,prepareArrangementShuffle};
+async function shuffleOneSlot(index){
+ if(!Number.isInteger(index)||index<0||index>=4)throw Error('Pick Video 1 through 4.');
+ if(shuffleInFlight||pendingSlotLoads.has('video'+index))throw Error('Wait for the current video load to finish.');
+ const before=videoDecks[index];
+ if(before?.kind==='file'&&!confirm('Replace the local file in Video '+(index+1)+'? You can load the file again later.'))return false;
+ const group=shuffleGroups.find(g=>g.id===selectedGroup)||shuffleGroups[0];
+ const slotGenres=slots.map(s=>s.genre);
+ const tx=beginSlotLoad('video',index,true);
+ try{
+  await Promise.all([readCatalog(),ensureYouTube()]);
+  if(!tx.active())throw Error('Shuffle cancelled because this slot or pattern changed.');
+  if(group.id!==selectedGroup||slotGenres.some((genre,i)=>genre!==slots[i].genre))throw Error('Shuffle cancelled because the genre settings changed.');
+  const genres=group.id==='custom'?(slotGenres[index]?[slotGenres[index]]:slotGenres.filter(Boolean)):group.genres;
+  if(group.id==='custom'&&!genres?.length)throw Error('Set a genre for this slot, or choose another shuffle group.');
+  const occupied=new Set(videoDecks.filter(d=>d?.kind==='youtube').map(d=>d.id));
+  const options=unique(catalog.filter(t=>(!genres||genres.includes(t.genre))&&!occupied.has(t.id)));
+  if(!options.length)throw Error('No unused clips in this shuffle group. Choose another genre or group.');
+  const pick=options[Math.floor(Math.random()*options.length)];
+  disposeMedia(before);slots[index].track=pick;
+  videoDecks[index]={kind:'youtube',id:pick.id,start:0,players:new Map()};
+  Object.assign(sources[index],{name:pick.title,detail:pick.artist+' · YouTube · '+pick.genre,duration:0,thumb:''});
+  // Keep the grid and normalized cue positions. Absolute timestamps belonged to the old clip.
+  for(let lane=0;lane<state.assign.length;lane++)if(state.assign[lane]===index)state.cueOverrides[lane]=Array(10).fill(null);
+  renderAll();
+  return pick;
+ }finally{tx.finish();}
+}
+window.ripperCatalog={open,shuffleAndLoad,prepareArrangementShuffle,shuffleOneSlot};
 const presets=document.querySelector('.legacy-presets');
 if(presets){const b=button('Genre presets',open,'primary small');b.id='rCatalogOpen';presets.after(b)}
 })();
