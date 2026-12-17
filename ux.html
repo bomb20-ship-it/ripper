@@ -379,7 +379,7 @@ let toastTimer;function toast(s){$('toast').textContent=s;$('toast').classList.r
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function color(i){return colors[i]||colors[0]}
 function catalogEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function renderDecks(){syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(state.source===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted">'+s.bpm+' BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono">'+s.vol+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div></div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
+function renderDecks(){syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(state.source===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted"><span data-source-bpm="'+i+'">'+sourceBpmDisplay(i)+'</span> BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono">'+s.vol+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div></div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
 function selectSource(i){state.source=i;const mapped=state.assign.indexOf(i);if(state.assign[state.lane]!==i&&mapped>=0)state.lane=mapped;state.ins='source';renderAll()}
 function renderSamples(){$('samples').innerHTML=samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button></div>').join('')+loopLetters.split('').map((letter,i)=>{
  const item=loopDecks[i],name=item?.name||(missingLoops.has(i)?'Relink local file':'No loop loaded');
@@ -439,7 +439,7 @@ function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v=
 window.addEventListener('pointerup',()=>{if(paintDrag){paintDrag=false;renderMatrix()}})
 function field(label,html){return '<div class="field"><span class="label">'+label+'</span>'+html+'</div>'}
 function renderInspector(){document.querySelectorAll('[data-ins]').forEach(b=>b.classList.toggle('active',b.dataset.ins===state.ins));let s=sources[state.source],r=state.lane,c=state.step;let badge=state.ins==='source'?'SOURCE 0'+(state.source+1):state.ins==='step'?'STEP '+String(c+1).padStart(2,'0'):'LANE '+laneKeys[r];$('insBadge').textContent=badge;
-if(state.ins==='source'){$('inspector').innerHTML='<div class="detail-title" style="color:'+color(state.source)+'">'+catalogEscape(s.name)+'</div><div class="detail-sub">'+catalogEscape(s.detail)+' · Video source 0'+(state.source+1)+'</div>'+field('Source BPM (manual)','<input type="number" id="srcBpm" value="'+s.bpm+'" min="30" max="300" aria-label="Video '+(state.source+1)+' source BPM">'+bpmScaleMarkup(state.source))+rateReadout(state.source)+(videoDecks[state.source]?.kind==='file'?'<button type="button" class="small" id="srcLoopFit">Video Loop Fit</button>':'')+field('Role','<select><option>Music</option><option>Speech</option><option>Visual</option></select>')+field('Source volume','<input type="range" id="srcVol" value="'+s.vol+'">')+field('Tempo master','<select id="syncMaster"><option>Sequencer</option><option>Video 1</option><option>Video 2</option><option>Video 3</option><option>Video 4</option></select><p class="tiny muted">Speed = Master BPM ÷ Source BPM. Halving Source BPM requests a faster clip; doubling it requests a slower clip. Edit Master BPM to return to the sequencer clock.</p>')+'<div class="field-actions"><button onclick="actions.randomCue()">Random cues</button><button onclick="actions.load()">Replace media</button></div>';$('srcBpm').onchange=e=>editTempo(state.source,e.target);if($('srcLoopFit'))$('srcLoopFit').onclick=()=>openVideoLoopFit(state.source);$('srcVol').oninput=e=>{s.vol=+e.target.value;syncMediaMix();renderDecks()};$('syncMaster').selectedIndex=state.tempoSource+1;$('syncMaster').onchange=e=>setMasterBpm(getMasterBpm(),e.target.selectedIndex-1);renderTempoRates(state.source);return}
+if(state.ins==='source'){$('inspector').innerHTML='<div class="detail-title" style="color:'+color(state.source)+'">'+catalogEscape(s.name)+'</div><div class="detail-sub">'+catalogEscape(s.detail)+' · Video source 0'+(state.source+1)+'</div>'+field('Source BPM',ytTempoOption(state.source)+'<input type="number" id="srcBpm" data-source-bpm="'+state.source+'" value="'+sourceBpmDisplay(state.source)+'" min="30" max="300" aria-label="Video '+(state.source+1)+' source BPM">'+bpmScaleMarkup(state.source))+rateReadout(state.source)+(videoDecks[state.source]?.kind==='file'?'<button type="button" class="small" id="srcLoopFit">Video Loop Fit</button>':'')+field('Role','<select><option>Music</option><option>Speech</option><option>Visual</option></select>')+field('Source volume','<input type="range" id="srcVol" value="'+s.vol+'">')+field('Tempo master','<select id="syncMaster"><option>Sequencer</option><option>Video 1</option><option>Video 2</option><option>Video 3</option><option>Video 4</option></select><p class="tiny muted">Speed = Master BPM ÷ Source BPM. Halving Source BPM requests a faster clip; doubling it requests a slower clip. Edit Master BPM to return to the sequencer clock.</p>')+'<div class="field-actions"><button onclick="actions.randomCue()">Random cues</button><button onclick="actions.load()">Replace media</button></div>';$('srcBpm').onchange=e=>editTempo(state.source,e.target);if($('srcLoopFit'))$('srcLoopFit').onclick=()=>openVideoLoopFit(state.source);$('srcVol').oninput=e=>{s.vol=+e.target.value;syncMediaMix();renderDecks()};$('syncMaster').selectedIndex=state.tempoSource+1;$('syncMaster').onchange=e=>setMasterBpm(getMasterBpm(),e.target.selectedIndex-1);renderTempoRates(state.source);return}
 let cs=color(state.assign[r]);let srcButtons='<div class="source-select">'+sources.map((_,i)=>'<button style="--deck:'+color(i)+'" data-assign="'+i+'" class="'+(i===state.assign[r]?'active':'')+'">0'+(i+1)+'</button>').join('')+'</div>';
 if(state.ins==='step'){let v=state.grid[r][c];$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses either a numbered segment of the lane’s video source or an independent sample or loop.</div>';$('eventType').onchange=e=>{checkpoint();state.grid[r][c]=e.target.value;renderMatrix()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
 else{$('inspector').innerHTML='<div class="detail-title" style="color:'+cs+'">Pad '+laneKeys[r]+'</div><div class="detail-sub">Lane '+String(r+1).padStart(2,'0')+' · '+catalogEscape(sources[state.assign[r]].name)+'</div>'+field('Assigned video source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'"><div class="readouts"><div class="readout"><small>POSITION</small><strong id="posRead">'+state.pos[r].toFixed(2)+'%</strong></div><div class="readout"><small>TIMECODE</small><strong id="timeRead">'+fmt(state.pos[r]/100*sources[state.assign[r]].duration)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.audition()">▷ Audition</button><button onclick="actions.capture()">Capture cue</button><button onclick="actions.randomCue()">⤨ Random cue</button><button onclick="actions.resetCue()">Reset cue</button></div><div class="inspect-section"><h4>Lane controls</h4>'+field('Keyboard / MIDI trigger','<div class="readouts"><div class="readout"><small>PAD</small><strong>'+laneKeys[r]+'</strong></div><div class="readout"><small>MIDI</small><strong>Note '+(60+r)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.remap()">Remap</button><button onclick="actions.muteLane()">'+(state.mutes[r]?'Unmute':'Mute lane')+'</button></div></div>'}
@@ -458,7 +458,7 @@ function renderMix(){
      return '<div class="channel" style="border-top:2px solid '+(isVideo?color(i):'#d4a373')+'"><div class="label">'+(isVideo?'SOURCE 0'+(i+1):'SAMPLE '+String.fromCharCode(65+i))+'</div><div class="name" title="'+name+'">'+name+'</div>'+
      '<input type="range" min="0" max="100" value="'+vol+'" aria-label="'+kind+' '+(i+1)+' volume" data-vol-kind="'+kind+'" data-vol-index="'+i+'">'+
      '<div class="controls"><button class="small '+(muted?'active':'')+'" aria-pressed="'+Boolean(muted)+'" title="Mute '+kind+' '+(i+1)+'" data-mix-mute="'+i+'">M</button><button class="small '+(solo?'active':'')+'" aria-pressed="'+Boolean(solo)+'" title="Solo '+kind+' '+(i+1)+'" data-mix-solo="'+i+'">S</button></div>'+
-     (isVideo?'<div class="field" style="margin:10px 0 0"><label class="label">Source tempo <input type="number" min="30" max="300" data-tempo="'+i+'" value="'+entry.bpm+'" aria-label="Video '+(i+1)+' source BPM"></label>'+bpmScaleMarkup(i)+'</div>'+rateReadout(i)+'':'')+'</div>';
+     (isVideo?'<div class="field" style="margin:10px 0 0"><label class="label">Source tempo <input type="number" min="30" max="300" data-tempo="'+i+'" data-source-bpm="'+i+'" value="'+sourceBpmDisplay(i)+'" aria-label="Video '+(i+1)+' source BPM"></label>'+bpmScaleMarkup(i)+ytTempoOption(i)+'</div>'+rateReadout(i)+'':'')+'</div>';
    }).join('');
    $(target).querySelectorAll('[data-vol-index]').forEach(x=>x.oninput=()=>{
      const i=+x.dataset.volIndex;if(isVideo){sources[i].vol=+x.value;syncMediaMix();renderDecks()}else{state.sampleVolume[i]=+x.value;syncAudioBank()}
@@ -539,6 +539,7 @@ function checkedTempo(v,prev){
 }
 function setMasterBpm(bpm,source=-1){
  const index=Number.isInteger(source)&&sources[source]?source:-1;
+ if(index>=0&&youtubeFollowsSequencer(index)){sources[index].bpm=clockBpm;videoDecks[index].manualTempo=true;}
  const next=checkedTempo(index<0?bpm:sources[index].bpm,clockBpm);
  const previous=clockBpm;
  state.tempoSource=index;
@@ -556,7 +557,7 @@ function setMasterBpm(bpm,source=-1){
 }
 function editTempo(i,input){
  const s=sources[i];
- if(!s)return;
+ if(!s||youtubeFollowsSequencer(i))return;
  s.bpm=checkedTempo(input.value,checkedTempo(s.bpm,110));
  input.value=s.bpm;
  if(state.source===i&&$('srcBpm'))$('srcBpm').value=s.bpm;
@@ -677,7 +678,8 @@ function check(d,kind){
  (d.audioCues!=null&&!list(d.audioCues,8,row=>list(row,4,v=>num(v,0,43200))))||
  (d.loopMix!=null&&!list(d.loopMix,2,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)))||
  (d.loopFiles!=null&&!list(d.loopFiles,2,v=>bool(v)||validClassic(v)))||
- (d.videoLoopBars!=null&&!list(d.videoLoopBars,4,v=>videoFitLengths.includes(v))))throw Error('Invalid Ripper '+kind+' data.');
+ (d.videoLoopBars!=null&&!list(d.videoLoopBars,4,v=>videoFitLengths.includes(v)))||
+ (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool)))throw Error('Invalid Ripper '+kind+' data.');
  if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,(n,k)=>int(n,0,slots(chains[i])[k].options.length-1)))))throw Error('Invalid Ripper source or mixer data.');
@@ -695,7 +697,8 @@ function capture(type='session'){
   d.tempoSource=state.tempoSource??-1;d.sampleVolume=state.sampleVolume||Array(6).fill(75);d.sampleSolo=state.sampleSolo||Array(6).fill(false);
   d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{kind:v.kind,id:v.id,start:v.start||0}:v.agentRef||'file');
   d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:Boolean(a)||needsAudioRelink(i));
-  d.mix=sources.map(s=>({vol:+s.vol,bpm:+s.bpm,mute:!!s.mute,solo:!!s.solo}));
+  if(videoDecks.some(v=>v?.kind==='youtube'))d.ytTempoManual=videoDecks.map(v=>v?.kind==='youtube'&&!!v.manualTempo);
+  d.mix=sources.map((s,i)=>({vol:+s.vol,bpm:sourceBpmDisplay(i),mute:!!s.mute,solo:!!s.solo}));
   d.chains=chains.map(id=>slots(id).map(el=>el.selectedIndex));
  }
  return JSON.stringify(check(d,type));
@@ -722,7 +725,7 @@ function apply(d,label){
      item.ready.then(()=>{if(videoDecks[i]===item){s.duration=item.el.duration;applyVideoTempo(i);syncMediaMix();renderAll()}}).catch(()=>toast('One saved agent clip could not load.'));
     }
     else if(v){
-     videoDecks[i]={kind:'youtube',id:v.id,start:v.start,players:new Map()};
+     videoDecks[i]={kind:'youtube',id:v.id,start:v.start,players:new Map(),manualTempo:d.ytTempoManual?.[i]??true};
      Object.assign(s,{name:'YouTube · '+v.id,detail:'YouTube URL',duration:0,thumb:''});
     }
    }
@@ -987,7 +990,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
   const raw=localStorage.getItem(key);if(raw){restoreData(raw,'session','Default loaded',false);return;}
-  apply(check(JSON.parse(JSON.stringify(publicStarter)),'session'),'Basement Velvet loaded');
+  apply(check({...JSON.parse(JSON.stringify(publicStarter)),ytTempoManual:[false,false,false,false]},'session'),'Basement Velvet loaded');
   startPublicStarter();
  }catch(e){report(e)}
 });
@@ -1116,6 +1119,7 @@ function tempoRateText(i){
   const media=videoDecks[i];
   const clock=state.tempoSource===i?'Tempo master.':'Master stays at '+getMasterBpm()+' BPM when editing this source.';
   if(!media)return 'No video loaded. '+clock;
+  if(youtubeFollowsSequencer(i))return 'Following sequencer · '+getMasterBpm()+' BPM shown · 1× playback. Enable Manual source BPM if you know the track’s tempo.';
   const requested=getMasterBpm()/sources[i].bpm, goal=videoTempoRatio(i);
   const speed=n=>Number(n.toFixed(2))+'×';
   if(media.kind!=='youtube'){
@@ -1136,6 +1140,7 @@ function tempoRateText(i){
   return 'YouTube speed '+speed(actual)+(limited?' ('+speed(requested)+' requested; nearest available)':'')+'. '+clock;
 }
 function renderTempoRates(i){
+  if(i==null)sources.forEach((_,j)=>refreshYoutubeTempoUI(j));else refreshYoutubeTempoUI(i);
   for(const node of document.querySelectorAll(i==null?'[data-bpm-rate]':'[data-bpm-rate="'+i+'"]')){
     const next=tempoRateText(+node.dataset.bpmRate);
     if(node.textContent!==next)node.textContent=next;
@@ -1166,7 +1171,37 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&(e.target.id==='srcBpm'||e.target.dataset?.tempo!=null)){e.preventDefault();e.target.blur()}
 });
 
+function youtubeFollowsSequencer(i){
+ const item=videoDecks[i];return item?.kind==='youtube'&&!item.manualTempo;
+}
+function sourceBpmDisplay(i){return youtubeFollowsSequencer(i)?getMasterBpm():sources[i].bpm;}
+function ytTempoOption(i){
+ return videoDecks[i]?.kind==='youtube'?'<label class="tiny muted" style="display:block;margin:4px 0"><input type="checkbox" data-yt-manual="'+i+'" '+(youtubeFollowsSequencer(i)?'':'checked')+'> Manual source BPM</label>':'';
+}
+function refreshYoutubeTempoUI(i){
+ const follow=youtubeFollowsSequencer(i);
+ document.querySelectorAll('[data-source-bpm="'+i+'"]').forEach(el=>{
+  const bpm=sourceBpmDisplay(i);
+  if(el.tagName==='INPUT'){
+   if(el.disabled!==follow)el.disabled=follow;
+   if((follow||document.activeElement!==el)&&el.value!==String(bpm))el.value=bpm;
+  }else if(el.textContent!==String(bpm))el.textContent=bpm;
+ });
+ document.querySelectorAll('[data-bpm-index="'+i+'"]').forEach(el=>{if(el.disabled!==follow)el.disabled=follow;});
+ document.querySelectorAll('[data-yt-manual="'+i+'"]').forEach(el=>{if(el.checked===follow)el.checked=!follow;});
+}
+document.addEventListener('change',e=>{
+ const field=e.target.closest?.('[data-yt-manual]');if(!field)return;
+ const i=+field.dataset.ytManual,item=videoDecks[i];if(item?.kind!=='youtube')return;
+ if(field.checked&&!item.manualTempo&&!item.lastManualBpm)sources[i].bpm=getMasterBpm();
+ if(!field.checked&&item.manualTempo)item.lastManualBpm=sources[i].bpm;
+ if(field.checked&&item.lastManualBpm)sources[i].bpm=item.lastManualBpm;
+ item.manualTempo=field.checked;
+ if(!field.checked&&state.tempoSource===i)setMasterBpm(getMasterBpm(),-1);
+ else{applyVideoTempo(i);renderTempoRates(i);}
+});
 function videoTempoRatio(index){
+  if(youtubeFollowsSequencer(index))return 1;
   const sourceBpm=Number(sources[index]?.bpm);
   if(!Number.isFinite(sourceBpm)||sourceBpm<=0)return 1;
   return Math.max(.25,Math.min(4,getMasterBpm()/sourceBpm));
