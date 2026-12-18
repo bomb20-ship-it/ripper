@@ -311,6 +311,9 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .bar-playing-label[hidden],.bar-now-playing[hidden]{display:none}
 #barChainStatus.is-playing{color:var(--focus);font-weight:750}
 @media(max-width:600px){.bar-now-playing{max-width:100px}}
+.bar-set-actions{gap:6px;flex-wrap:wrap;margin-bottom:10px}.bar-set-actions button{min-height:36px;font-weight:700}
+#barCopySourceRow{margin-bottom:10px}#barSlotGrid{user-select:none}#barSlotGrid[data-dragging=true],#barSlotGrid[data-dragging=true] button{cursor:grabbing}#barSlotGrid[data-copying=true],#barSlotGrid[data-copying=true] button{cursor:copy}.bar-save-tile[data-bar-draggable=true]{cursor:grab}
+#stepMoveMode[aria-pressed=true]{color:var(--focus);border-color:currentColor}#matrix.rstep-move .step.filled{cursor:grab}#matrix .rstep-dest{outline:2px solid var(--focus);outline-offset:-1px}#matrix .rstep-blocked{outline:2px solid #ee8b7b;outline-offset:-1px}#stepCopy[hidden],#stepPaste[hidden]{display:none}
 </style>
 </head>
 <body><div class="wrap" id="app">
@@ -356,7 +359,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
  <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
- <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
+ <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
  </section></div>
@@ -2823,10 +2826,10 @@ function saveBarDialog(existing=null){
  }
  let selected=Array.from({length:16},(_,i)=>i+1).find(id=>!arrangement.sets.some(s=>s.id===id))||null;
  let page=selected>8?1:0;
- let dragged=null, dragCopy=false, picked=null;
+ let mode='new', copySource=null, picked=null;
  dialog(existing?'Rename bar set':'Save bar set',
-   (existing?'':'<p>Save a copy of steps '+(start+1)+'–'+(start+length)+' ('+barSetSpan(length)+'). Later edits in Sequence won’t change this set.</p><div class="row bar-slot-nav"><button type="button" id="barSlotPrev" aria-label="Previous eight bar-set slots">‹</button><strong id="barSlotPage" aria-live="polite"></strong><button type="button" id="barSlotNext" aria-label="Next eight bar-set slots">›</button></div><div id="barSlotGrid" role="group" aria-label="Saved bar-set slots"></div><p id="barSlotHint" aria-live="polite"></p><p id="barTransferStatus" role="status">Drag to move or swap. Alt + drag copies to an empty slot.</p><details class="bar-transfer-menu"><summary>Move or copy across pages</summary><div class="row bar-transfer"><button type="button" id="barPick">Pick up</button><button type="button" id="barPlace">Move here</button><button type="button" id="barCopy">Copy here</button></div></details>')+
-   '<form id="barSetForm"><label for="barSetName">Name</label><input id="barSetName" type="text" maxlength="48" required><div class="row" style="margin-top:12px"><button type="submit" class="primary">'+(existing?'Rename':'Save bar set')+'</button><button type="button" id="cancelBarSet">Cancel</button></div><p id="barSetFormStatus" role="status"></p></form>');
+   (existing?'':'<div class="row bar-set-actions" role="group" aria-label="Bar set action"><button type="button" data-bar-action="new">Save as new bar set</button><button type="button" data-bar-action="save">Save</button><button type="button" data-bar-action="copy">Copy to</button></div><div id="barCopySourceRow" hidden><label for="barCopySource">Copy from</label><select id="barCopySource"></select></div><p>Current range: steps '+(start+1)+'–'+(start+length)+' ('+barSetSpan(length)+').</p><div class="row bar-slot-nav"><button type="button" id="barSlotPrev" aria-label="Previous eight bar-set slots">‹</button><strong id="barSlotPage" aria-live="polite"></strong><button type="button" id="barSlotNext" aria-label="Next eight bar-set slots">›</button></div><div id="barSlotGrid" role="group" aria-label="Saved bar-set slots"></div><p id="barSlotHint" aria-live="polite"></p><p id="barTransferStatus" role="status">Drag to move or swap. Alt + drag copies to an empty slot.</p><details class="bar-transfer-menu"><summary>Move or copy across pages</summary><div class="row bar-transfer"><button type="button" id="barPick">Pick up</button><button type="button" id="barPlace">Move here</button><button type="button" id="barCopy">Copy here</button></div></details>')+
+   '<form id="barSetForm"><div id="barSetNameRow"><label for="barSetName">Name</label><input id="barSetName" type="text" maxlength="48" required></div><div class="row" style="margin-top:12px"><button type="submit" class="primary">'+(existing?'Rename':'Save bar set')+'</button><button type="button" id="cancelBarSet">Cancel</button></div><p id="barSetFormStatus" role="status"></p></form>');
  const input=$('barSetName'), submit=$('barSetForm').querySelector('[type=submit]');
  const getSaved=id=>arrangement.sets.find(s=>s.id===id);
  const slotLabel=id=>String(id).padStart(2,'0');
@@ -2836,12 +2839,35 @@ function saveBarDialog(existing=null){
   while(arrangement.sets.some(s=>s.name.toLowerCase()===name.toLowerCase()))name=base+' ('+(n++)+')';
   return name;
  };
+ const emptySlot=()=>Array.from({length:16},(_,i)=>i+1).find(id=>!getSaved(id))||null;
+ const eligible=id=>id!=null&&(mode==='save'?!!getSaved(id):!getSaved(id));
+ function chooseMode(next){
+  mode=next;
+  if(mode==='copy')copySource=getSaved(selected)?.id??getSaved(copySource)?.id??arrangement.sets[0]?.id??null;
+  if(!eligible(selected))selected=mode==='save'?arrangement.sets[0]?.id??null:emptySlot();
+  if(selected!=null)page=selected>8?1:0;
+  updateChoice();renderSlots(selected);
+ }
  function updateChoice(){
-  const saved=getSaved(selected), n=chainUses(selected);
-  input.value=saved?.name||(selected==null?'':fallbackName(selected));
-  input.disabled=selected==null;submit.disabled=selected==null;
-  submit.textContent=selected==null?'Choose a slot':(saved?'Replace slot ':'Save to slot ')+slotLabel(selected);
-  $('barSlotHint').textContent=selected==null?'Select a slot to save or replace a set.':saved?'Replacing this set keeps its place in Arrange'+(n?' and updates '+n+' chain '+(n===1?'position':'positions'):'')+'.':'Saves to an empty slot. It won’t change the Arrange chain.';
+  const saved=getSaved(selected), n=chainUses(selected), ok=eligible(selected), copy=mode==='copy';
+  for(const b of $('dialogBody').querySelectorAll('[data-bar-action]')){
+   b.classList.toggle('active',b.dataset.barAction===mode);b.setAttribute('aria-pressed',String(b.dataset.barAction===mode));
+   b.disabled=b.dataset.barAction!=='new'&&!arrangement.sets.length;
+  }
+  $('barCopySourceRow').hidden=!copy;
+  if(copy){
+   if(!getSaved(copySource))copySource=arrangement.sets[0]?.id??null;
+   const source=$('barCopySource');
+   source.replaceChildren(...arrangement.sets.map(set=>new Option(slotLabel(set.id)+' · '+set.name,String(set.id))));
+   source.value=String(copySource??'');
+  }
+  $('barSetNameRow').hidden=copy;
+  input.value=copy||!ok?'':saved?.name??fallbackName(selected);
+  input.disabled=copy||!ok;submit.disabled=!ok||(copy&&!copySource);
+  submit.textContent=!ok?'Choose a slot':(copy?'Copy to slot ':mode==='save'?'Save to slot ':'Create in slot ')+slotLabel(selected);
+  $('barSlotHint').textContent=copy?(emptySlot()?'Pick a saved set and an empty destination. Copy does not use the current grid.':'No empty slots available for copying.'):
+   mode==='save'?(ok?'Update '+saved.name+' from the current range'+(n?' and keep its '+n+' Arrange '+(n===1?'assignment':'assignments'):'')+'.':'Choose a saved set to update.'):
+   emptySlot()?'Save the current range to an empty slot.':'No empty slots. Choose Save to update an existing set.';
   $('barSetFormStatus').textContent='';
  }
  function updateTransfer(){
@@ -2853,8 +2879,8 @@ function saveBarDialog(existing=null){
  }
  function transfer(from,to,copy){
   const source=getSaved(from),target=getSaved(to),status=$('barTransferStatus');
-  if(!source||from===to||!Number.isInteger(to)||to<1||to>16)return;
-  if(copy&&target){status.textContent='That slot is occupied. Choose an empty slot to copy into.';return;}
+  if(!source||from===to||!Number.isInteger(to)||to<1||to>16)return false;
+  if(copy&&target){status.textContent='That slot is occupied. Choose an empty slot to copy into.';return false;}
   let sets,slots=arrangement.slots;
   if(copy){
    let n=1,name;
@@ -2865,10 +2891,11 @@ function saveBarDialog(existing=null){
    const swap=id=>id===from?to:id===to?from:id;
    sets=arrangement.sets.map(s=>swap(s.id)===s.id?s:{...s,id:swap(s.id),color:barColorIndex(s)});slots=slots.map(swap);
   }
-  if(!persistBarSets({...arrangement,sets,slots})){status.textContent='The bar-set bank is full. Remove a set before copying.';return;}
+  if(!persistBarSets({...arrangement,sets,slots})){status.textContent='The bar-set bank is full. Remove a set before copying.';return false;}
   picked=null;selected=to;page=to>8?1:0;
   updateChoice();renderSlots(to);
   status.textContent=copy?'Copied to slot '+slotLabel(to)+'.':target?'Swapped slots '+slotLabel(from)+' and '+slotLabel(to)+'.':'Moved to slot '+slotLabel(to)+'.';
+  return true;
  }
  function renderSlots(focusId){
   $('barSlotPage').textContent='Saved bar sets · '+(page?'09–16':'01–08');
@@ -2882,32 +2909,60 @@ function saveBarDialog(existing=null){
    const label=document.createElement('span');label.textContent=saved?barSetSpan(saved.length)+(n?' · '+n+' in Arrange':''):'Save here';
    button.append(num,title,label);
    button.onclick=()=>{if(selected!==id){selected=id;updateChoice();renderSlots(id);}};
-   button.draggable=!!saved;
+   if(saved)button.dataset.barDraggable='true';
    if(picked===id)button.dataset.picked='true';
-   button.ondragstart=e=>{
-    if(!saved||!e.dataTransfer){e.preventDefault();return;}
-    dragged=id;dragCopy=e.altKey;e.dataTransfer.effectAllowed='copyMove';
-    e.dataTransfer.setData('application/x-ripper-bar-set',String(id));
-   };
-   button.ondragover=e=>{
-    if(!dragged||dragged===id||!e.dataTransfer)return;
-    e.preventDefault();e.dataTransfer.dropEffect=dragCopy||e.altKey?'copy':'move';button.dataset.over='true';
-   };
-   button.ondragleave=()=>{delete button.dataset.over;};
-   button.ondragend=()=>{dragged=null;dragCopy=false;delete button.dataset.over;};
-   button.ondrop=e=>{
-    if(!dragged||!e.dataTransfer)return;
-    e.preventDefault();delete button.dataset.over;
-    const from=dragged,copy=dragCopy||e.altKey;dragged=null;dragCopy=false;
-    if(e.dataTransfer.getData('application/x-ripper-bar-set')!==String(from))return;
-    transfer(from,id,copy);
-   };
    $('barSlotGrid').append(button);if(id===focusId)button.focus();
   }
   updateTransfer();
  }
  if(existing)input.value=existing.name;
  else{
+  for(const button of $('dialogBody').querySelectorAll('[data-bar-action]'))button.onclick=()=>chooseMode(button.dataset.barAction);
+  $('barCopySource').onchange=e=>{copySource=Number(e.target.value)||null;};
+  const grid=$('barSlotGrid');
+  let drag=null,suppressClick=false;
+  const tileAt=e=>{
+   const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bar-save-tile');
+   return tile&&grid.contains(tile)?tile:null;
+  };
+  function clearSlotDrag(){
+   const d=drag;drag=null;
+   delete grid.dataset.dragging;delete grid.dataset.copying;
+   grid.querySelectorAll('[data-over]').forEach(tile=>delete tile.dataset.over);
+   if(d&&grid.hasPointerCapture(d.pointerId))grid.releasePointerCapture(d.pointerId);
+   return d;
+  }
+  grid.addEventListener('pointerdown',e=>{
+   if(e.button!==0||!e.isPrimary||e.pointerType==='touch')return;
+   const tile=e.target.closest('[data-bar-draggable]');
+   suppressClick=false;
+   drag=tile?{id:Number(tile.dataset.slot),pointerId:e.pointerId,x:e.clientX,y:e.clientY,copy:e.altKey,active:false}:null;
+  });
+  grid.addEventListener('pointermove',e=>{
+   if(drag?.pointerId!==e.pointerId)return;
+   if(!e.buttons){clearSlotDrag();return;}
+   if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+   if(!drag.active){
+    drag.active=true;grid.dataset.dragging='true';
+    try{grid.setPointerCapture(e.pointerId)}catch{}
+   }
+   grid.dataset.copying=String(drag.copy||e.altKey);
+   grid.querySelectorAll('[data-over]').forEach(tile=>delete tile.dataset.over);
+   const target=tileAt(e);
+   if(target&&Number(target.dataset.slot)!==drag.id)target.dataset.over='true';
+  });
+  grid.addEventListener('pointerup',e=>{
+   if(drag?.pointerId!==e.pointerId)return;
+   const target=tileAt(e),d=clearSlotDrag();
+   if(!d.active)return;
+   suppressClick=true;
+   if(target)transfer(d.id,Number(target.dataset.slot),d.copy||e.altKey);
+  });
+  for(const type of ['pointercancel','lostpointercapture'])grid.addEventListener(type,()=>{if(drag)clearSlotDrag()});
+  grid.addEventListener('click',e=>{
+   if(!suppressClick||e.detail===0)return;
+   suppressClick=false;e.preventDefault();e.stopImmediatePropagation();
+  },true);
   $('barSlotPrev').onclick=()=>{page=0;renderSlots(1);};
   $('barSlotNext').onclick=()=>{page=1;renderSlots(9);};
   $('barPick').onclick=()=>{
@@ -2921,7 +2976,11 @@ function saveBarDialog(existing=null){
  }
  $('cancelBarSet').onclick=close;
  $('barSetForm').onsubmit=e=>{
-  e.preventDefault();if(!existing&&selected==null)return;
+  e.preventDefault();if(!existing&&!eligible(selected))return;
+  if(!existing&&mode==='copy'){
+   if(copySource&&transfer(copySource,selected,true)){close();toast('Copied to slot '+slotLabel(selected));}
+   return;
+  }
   const name=input.value.trim(),prior=existing||getSaved(selected);
   if(!name||arrangement.sets.some(s=>s.id!==prior?.id&&s.name.toLowerCase()===name.toLowerCase())){
    $('barSetFormStatus').textContent=name?'That name is already in use.':'Enter a name for this set.';return;
@@ -4024,6 +4083,44 @@ document.addEventListener('DOMContentLoaded',()=>{
  };
  const find=(r,c)=>matrix.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');
  let stroke=null,tap=null;
+ let transfer=null, clipboardStep='';
+ const moveButton=by('stepMoveMode'), copyButton=by('stepCopy'), pasteButton=by('stepPaste');
+ const moving=()=>moveButton.getAttribute('aria-pressed')==='true';
+ const captureStep=p=>{const value=state.grid[p.r][p.c];if(!value){toast('Choose a filled step to copy.');return}clipboardStep=value;pasteButton.disabled=false;toast('Step copied. Choose an empty step to paste.');};
+ function setStepTarget(p,value){editStep(p.b,value||'erase');renderMatrix();find(p.r,p.c)?.focus({preventScroll:true});}
+ function putStep(p,value,from){
+  if(!value||!p||from&&(from.grid!==state.grid||state.grid[from.r][from.c]!==value))return;
+  if(from&&from.r===p.r&&from.c===p.c)return;
+  if(state.grid[p.r][p.c]){toast('That step is already filled. Choose an empty step.');return;}
+  checkpoint();if(from&&!from.copy)state.grid[from.r][from.c]='';setStepTarget(p,value);
+ }
+ const selectedCell=()=>cell(matrix.querySelector('.step.selected'));
+ moveButton.onclick=()=>{const on=!moving();moveButton.setAttribute('aria-pressed',String(on));moveButton.textContent=on?'✓ Move / Copy':'Move / Copy';matrix.classList.toggle('rstep-move',on);copyButton.hidden=pasteButton.hidden=!on;};
+ copyButton.onclick=()=>{const p=selectedCell();if(p)captureStep(p);else toast('Select a filled step first.');};
+ pasteButton.onclick=()=>{const p=selectedCell();if(p)putStep(p,clipboardStep);else toast('Select an empty step first.');};
+ matrix.addEventListener('keydown',e=>{
+  const p=cell(e.target);if(!p)return;
+  const command=(e.ctrlKey||e.metaKey)&&!e.altKey?e.key.toLowerCase():'';
+  if(command==='c'||command==='v'){e.preventDefault();e.stopImmediatePropagation();if(command==='c')captureStep(p);else if(clipboardStep)putStep(p,clipboardStep);return;}
+  if(moving()&&(e.key===' '||e.key==='Enter')){e.preventDefault();e.stopImmediatePropagation();setStepTarget(p,state.grid[p.r][p.c]);}
+ },true);
+ matrix.addEventListener('pointermove',e=>{
+  if(transfer?.id!==e.pointerId)return;transfer.copy ||= e.altKey;
+  const p=cell(document.elementFromPoint(e.clientX,e.clientY)), b=p?.b||null;
+  if(transfer.mark===b)return;transfer.mark?.classList.remove('rstep-dest','rstep-blocked');transfer.mark=b;
+  if(b&&(p.r!==transfer.r||p.c!==transfer.c))b.classList.add(state.grid[p.r][p.c]?'rstep-blocked':'rstep-dest');
+ });
+ function finishTransfer(e){
+  if(!transfer||(e&&transfer.id!==e.pointerId))return;
+  const d=transfer;transfer=null;d.mark?.classList.remove('rstep-dest','rstep-blocked');
+  if(matrix.hasPointerCapture(d.id))matrix.releasePointerCapture(d.id);
+  if(e?.type!=='pointerup'||d.grid!==state.grid)return;
+  const p=cell(document.elementFromPoint(e.clientX,e.clientY));if(!p)return;
+  if(d.r===p.r&&d.c===p.c){if(moving())setStepTarget(p,state.grid[p.r][p.c]);return;}
+  putStep(p,d.value,{...d,copy:d.copy||e.altKey});
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])matrix.addEventListener(type,finishTransfer);
+ window.addEventListener('blur',()=>finishTransfer());
  function point(s,p){
   if(s.grid!==state.grid||s.seen.has(p.r*32+p.c))return;
   s.seen.add(p.r*32+p.c);s.selected=p;
@@ -4060,6 +4157,11 @@ document.addEventListener('DOMContentLoaded',()=>{
  matrix.addEventListener('pointerdown',e=>{
   if(e.button!==0||!e.isPrimary||stroke)return;
   const p=cell(e.target);if(!p)return;
+  if(transfer)return;
+  if(moving()||e.altKey){
+   if(e.pointerType==='touch'&&!wrap.classList.contains('rd-paint-mode')){tap={r:p.r,c:p.c,id:e.pointerId,x:e.clientX,y:e.clientY};return;}
+   tap=null;e.preventDefault();transfer={id:e.pointerId,r:p.r,c:p.c,grid:state.grid,value:state.grid[p.r][p.c],copy:e.altKey,mark:null};try{matrix.setPointerCapture(e.pointerId)}catch{} return;
+  }
   if(e.pointerType==='touch'&&!wrap.classList.contains('rd-paint-mode')){
    tap={r:p.r,c:p.c,id:e.pointerId,x:e.clientX,y:e.clientY};return;
   }
@@ -4090,6 +4192,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const expectedTap=tap&&tap.r===p.r&&tap.c===p.c;
   tap=null;
   if(e.detail!==0&&!expectedTap)return;
+  if(moving()){setStepTarget(p,state.grid[p.r][p.c]);return;}
   checkpoint();editStep(p.b,paintForLane(p.r),true);renderMatrix();
  });
  const startDrag=(track,zoom)=>{

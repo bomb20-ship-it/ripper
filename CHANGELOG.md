@@ -2,6 +2,11 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Save, copy and move bar sets and steps
+
+- Save Bar Set separates **Save as new bar set**, **Save** (update the selected set), and **Copy to** (duplicate a saved set without reading the current grid). Drag moves or swaps bar sets; Alt-drag copies to an empty slot.
+- **Move / Copy** in Sequence moves individual steps with drag or copies them with Alt-drag. Copy Step and Paste Step also work without dragging. Transfers leave occupied destination steps unchanged.
+
 ## December 18, 2026 · Signal Relay arrangement
 
 - Open `ux.html?song=signal-relay` to go straight to Arrange with the song loaded, without overwriting a saved default or starting playback.
