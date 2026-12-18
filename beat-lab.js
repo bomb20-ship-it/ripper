@@ -286,7 +286,7 @@ function animateCut(){
  for(const a of node.getAnimations())if(a.id==='beat-lab-motion')a.cancel();
  const a=node.animate(motion===1?[{transform:'scale(1.09)'},{transform:'scale(1)'}]:[{transform:'scale(1.08) translateX(-1.5%)'},{transform:'scale(1.02) translateX(1%)'}],{duration:motion===1?170:550,easing:'ease-out'});a.id='beat-lab-motion';
 }
-window.ripperBeatLab={swing,kitCount:6,installPad,playPad,boundary,fillStep,animateCut,cutSeconds:()=>[.24,.42,.76][length],
+window.ripperBeatLab={swing,kitCount:6,installPad,playPad,boundary,fillStep,animateCut,cutSeconds:()=>panel.hidden?null:[.24,.42,.76][length],
  cueFocusIndex:()=>cueFocus,
  isGroupMuted:group=>groupMutes[group]===true,
  nextCueFraction:index=>takeRolledCue(cueRoll?.[index]),
@@ -314,6 +314,7 @@ function mode(lab){
   if(app.classList.contains('ripper-quick'))$('rqStudio')?.click();
   switchView('sequence',true);monitor.inert=false;$('blMonitorHost').append(monitor);app.classList.add('bl-mode');panel.hidden=false;
  }else{
+  if(!panel.hidden)for(const d of videoDecks)if(d)clearTimeout(d.agentTail);
   app.classList.remove('bl-mode');anchor.after(monitor);monitor.inert=app.dataset.rlOutput==='off';panel.hidden=true;
   $('rqStudio')?.click();switchView('sequence',true);
  }
