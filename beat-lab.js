@@ -52,10 +52,10 @@ function wave(k,p){
  let plain='';for(let i=0;i<b.length;i+=8192)plain+=String.fromCharCode(...b.subarray(i,i+8192));
  const url='data:audio/wav;base64,'+btoa(plain);waveCache.set(key,url);return url;
 }
-let style=0,variation=0,kit=0,swing=58,cut=0,length=1,motion=0,bank='originals',shuffle=0;
+let style=0,variation=0,kit=0,swing=58,cut=0,length=1,motion=0,bank='published',shuffle=0;
 let pending={},fillQueued=false,fillBar=-1,displayed=0,sourceSeq=0;
 let deckSpec=[],note='60 grooves · six kits · four clip roles';
-const lengths=['Short','Medium','Long'],cutNames=['Anchor','Pocket','Sparse'],motions=['Off','Punch','Drift'];
+const lengths=['Short','Medium','Long'],cutNames=['Style match','Pocket','Sparse'],motions=['Off','Punch','Drift'];
 function installPad(i,k){
  const prior=audioBank[i];if(prior?.labKit===k)return;
  disposeMedia(prior);
@@ -79,21 +79,34 @@ function writeDrums(grid,beat,variant){
  patterns.forEach((hits,pad)=>{for(let bar=0;bar<2;bar++)for(const n of hits)grid[pad+4][bar*16+n]='ABC'[pad]});
  if(variant%3===2)grid[7][30]='D';if(variant%4===3)grid[7][15]='E';
 }
-function writeCuts(grid,pattern){
+// Each style chooses different roles on its own drum grid, with room for the sampled audio.
+const cutProfiles=[
+ {kicks:[1,1],answer:[0,-1],texture:[[10,6,14],[6,10,14]],ends:[15,14,13]},
+ {kicks:[2,2],answer:[0,-1],texture:[[6,2,10],[14,10,6]],ends:[14,15,13]},
+ {kicks:[1,2],answer:[-1,0],texture:[[7,11,3],[11,7,13]],ends:[15,14,12]},
+ {kicks:[2,1],answer:[-1,-1],texture:[[3,7,10],[7,3,11]],ends:[14,15,13]},
+ {kicks:[2,2],answer:[-1,-1],texture:[[2,10,6],[10,2,14]],ends:[12,15,14]},
+ {kicks:[1,1],answer:[0,1],texture:[[6,10,2],[9,13,5]],ends:[15,14,13]}
+];
+function writeCuts(grid,pattern,beat){
  for(let lane=0;lane<4;lane++)grid[lane]=Array(32).fill('');
- const used=new Set();
- const pick=(lane,bar,order)=>{
-  const t=[...order,...Array.from({length:16},(_,i)=>i)].find(n=>!used.has(bar*16+n));
+ const profile=cutProfiles[beat],used=new Set();
+ const pick=(lane,bar,order,strict=false)=>{
+  const fallback=strict?[]:Array.from({length:16},(_,i)=>i);
+  const t=[...order,...fallback].find(n=>n!=null&&!used.has(bar*16+n));
   if(t==null)return;const at=bar*16+t;used.add(at);grid[lane][at]='1';
  };
  for(let bar=0;bar<2;bar++){
   const kicks=grid[4].flatMap((v,i)=>v&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
   const snares=grid[5].flatMap((v,i)=>v&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
   if(pattern!==2||bar===0)pick(0,bar,kicks);
-  pick(1,bar,pattern===1?snares.slice().reverse():snares);
-  if(pattern===0||bar===0)pick(2,bar,pattern===1?[3,7,11,13]:[6,10,14,2]);
-  if(bar===1)pick(3,bar,[15,14,13,12]);
-  if(pattern===1&&kicks.length>1)pick(0,bar,kicks.slice(1));
+  const answer=snares.at(pattern===1?-1:pattern===2?0:profile.answer[bar]);
+  pick(1,bar,[answer,...snares]);
+  if(bar===1)pick(3,bar,pattern===0?profile.ends:[15,14,13,12]);
+  if(pattern===0||bar===0)pick(2,bar,pattern===1?[3,7,11,13]:profile.texture[bar]);
+  if((pattern===1||pattern===0&&profile.kicks[bar]>1)&&kicks.length>1){
+   pick(0,bar,pattern===0&&[1,4].includes(beat)?[...kicks.slice(1)].sort((x,y)=>Math.abs(x-8)-Math.abs(y-8)):kicks.slice(1),true);
+  }
  }
 }
 function selectSources(which,seed){
@@ -101,20 +114,14 @@ function selectSources(which,seed){
  return roles.map((_,i)=>{
   let group=which==='published'?published[i]:originals[i],kind=which==='published'?'youtube':'agent';
   let candidates=group.filter(x=>!used.has(x[0]));
-  if(!candidates.length){candidates=originals[i].filter(x=>!used.has(x[0]));kind='agent'}
+  if(!candidates.length)throw Error('Not enough distinct cues in this bank. Current clips are unchanged.');
   let row=candidates[(seed+i)%candidates.length],cue=row[2+Math.floor(seed/candidates.length)%(row.length-2)];
   used.add(row[0]);return {id:row[0],title:row[1],cue,kind};
  });
 }
 async function loadClips(which,seed){
- const n=++sourceSeq,next=selectSources(which,seed);
- if(which==='published'){
-  note='Opening published YouTube cues…';render();
-  try{await ensureYouTube()}catch{if(n===sourceSeq){note='YouTube did not load. The current clips stayed put.';render()}return}
- }
- if(n!==sourceSeq)return;
- let media;
- try{media=next.map(x=>x.kind==='agent'?makeAgentVideo(x):{kind:'youtube',id:x.id,start:0,players:new Map(),manualTempo:true});}
+ const n=++sourceSeq;let next,media;
+ try{next=selectSources(which,seed);media=next.map(x=>x.kind==='agent'?makeAgentVideo(x):{kind:'youtube',id:x.id,start:0,players:new Map(),manualTempo:true});}
  catch(e){note=e.message;render();return}
  media.forEach((item,i)=>{
   disposeMedia(videoDecks[i]);videoDecks[i]=item;
@@ -124,12 +131,18 @@ async function loadClips(which,seed){
   if(item.ready)item.ready.then(()=>{if(videoDecks[i]===item){sources[i].duration=item.el.duration;applyVideoTempo(i);renderCue();renderDecks()}}).catch(()=>{if(videoDecks[i]===item)toast(x.title+' could not load.')});
  });
  deckSpec=next;state.source=0;state.solo=true;state.layout=false;state.blackout=false;renderAll();
- note=which==='published'?'Published marks, not precision cuts. YouTube may need a play click.':'Original clips with authored cue points.';render();
+ note=which==='published'?'Published sample cues loaded. Connecting YouTube…':'Original clips with authored cue points.';render();
+ if(which==='published'){
+  try{
+   await ensureYouTube();
+   if(n===sourceSeq){renderMonitor();note='Published sample cues. Press play in the video if YouTube needs a click.';render()}
+  }catch{if(n===sourceSeq){note='The cues are loaded, but YouTube couldn’t connect. Shuffle clips to retry.';render()}}
+ }
 }
 function commit(p,first=false){
  if(!first&&(p.beat||p.cuts))checkpoint();
  if(p.beat){writeDrums(state.grid,style,variation);state.pattern=beats[style][0]+' · '+decode(beats[style][4][variation]).name}
- if(p.cuts||p.beat)writeCuts(state.grid,cut);
+ if(p.cuts||p.beat)writeCuts(state.grid,cut,style);
  if(p.kit){for(let i=0;i<6;i++)installPad(i,kit);syncAudioBank()}
  if(p.tempo){
   setMasterBpm(beats[style][1]);
@@ -176,7 +189,7 @@ monitor.before(anchor);
 const panel=document.createElement('main');panel.id='beatLabPanel';
 panel.innerHTML='<header class="bl-top"><div><div class="bl-kicker">RIPPER / PERFORMANCE LAB</div><h1>Beat Lab</h1></div><div class="bl-transport"><button type="button" class="primary" id="blPlay">▶ Play</button><button type="button" id="blStop">Stop</button><button type="button" id="blShare">Share Remix</button><button type="button" id="blStudio">Full Studio ↗</button></div></header>'+
  '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
- '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Cue bank <select id="blBank"><option value="originals">Original clips</option><option value="published">Published sample cues</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
+ '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Cue bank <select id="blBank"><option value="published" selected>Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
 app.querySelector('.shell').before(panel);
 const back=document.createElement('button');back.id='blReturn';back.type='button';back.textContent='← Beat Lab';app.querySelector('.header').append(back);
 function mode(lab){
@@ -234,7 +247,7 @@ $('blDecks').onclick=e=>{const b=e.target.closest('[data-bl-deck]');if(!b)return
 const fresh=()=>!hasRemixHash(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
 window.addEventListener('DOMContentLoaded',()=>{
  let initialize=false;try{initialize=fresh()}catch{initialize=true}
- if(initialize){commit({beat:true,kit:true,cuts:true,tempo:true,swing:true},true);void loadClips('originals',0)}
+ if(initialize){commit({beat:true,kit:true,cuts:true,tempo:true,swing:true},true);void loadClips('published',0)}
  mode(!new URLSearchParams(location.search).has('song'));
 });
 setInterval(()=>{
