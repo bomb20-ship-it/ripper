@@ -2,6 +2,10 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Paint immediately on a new lane
+
+- An untouched lane starts with Cue 1; edited lanes keep their own brush. Erase is a temporary toggle for the selected lane and switches off when you change lanes.
+
 ## December 18, 2026 · Highlight the bar-set workflow
 
 - Save Bar Set is the primary action above the sequencer; Arrange sits alongside it in the same Bar sets group.
