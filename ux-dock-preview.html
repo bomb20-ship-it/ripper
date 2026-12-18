@@ -231,6 +231,20 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  #rdGridTip{font-size:12px}
 }
 </style>
+<style>
+#ripperSpectrum{max-height:calc(100dvh - 75px);overflow:auto}
+#ripperSpectrum [hidden]{display:none!important}
+#ripperSpectrum .spec-view-switch{display:flex;gap:4px;margin:6px 0}
+#ripperSpectrum .spec-view-switch button[aria-pressed=true]{border-color:#b8f278;color:#b8f278;background:#29392b}
+#ripperSpectrum .spec-history-graph{display:grid;grid-template-columns:45px minmax(0,1fr);gap:5px}
+#ripperSpectrum .spec-history-main{min-width:0}
+#ripperSpectrum #spectrumHistoryCanvas{height:170px;width:100%;image-rendering:pixelated}
+#ripperSpectrum .spec-history-hz{position:relative;height:170px;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;padding-bottom:42px}
+#ripperSpectrum .spec-history-lanes{position:absolute;height:42px;bottom:0;display:grid;grid-template-rows:repeat(4,1fr);font:10px/1 monospace}
+#ripperSpectrum .spec-history-legend{display:flex;gap:5px;align-items:center;font-size:10px;margin-top:8px;flex-wrap:wrap}
+#ripperSpectrum .spec-history-legend i{width:53px;height:7px;background:linear-gradient(90deg,#0b1018,#212c66,#8f2c89,#fa6f3b,#fff3a7);border-radius:8px}
+#ripperSpectrum .spec-history-legend label{display:flex;align-items:center;margin-left:auto;gap:3px}
+</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -293,8 +307,25 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 <section id="ripperSpectrum" hidden aria-labelledby="spectrumTitle">
  <div class="row"><h3 id="spectrumTitle">Live spectrum · Full mix</h3><span class="spacer"></span><button type="button" class="small" id="spectrumClose" aria-label="Close live spectrum">Close</button></div>
  <p class="muted">Shows sound from this tab, including YouTube, drums and loops. Nothing is saved.</p>
+ <div class="spec-view-switch" role="group" aria-label="Spectrum view">
+  <button type="button" class="small" id="spectrumBarsView" aria-pressed="true">Live bars</button>
+  <button type="button" class="small" id="spectrumHistoryView" aria-pressed="false">Spectrogram</button>
+ </div>
  <canvas id="spectrumCanvas" width="780" height="250" role="img" aria-label="Live frequency spectrum, bass at left and treble at right"></canvas>
  <div class="spec-axis" id="spectrumAxis" aria-hidden="true"></div>
+ <div id="spectrumHistory" hidden>
+  <div class="spec-history-graph">
+   <div class="spec-history-hz"><span id="spectrumHistoryHigh"></span><span id="spectrumHistoryMid"></span><span id="spectrumHistoryLow"></span><div class="spec-history-lanes" aria-label="Cue lanes"><span>V1</span><span>V2</span><span>V3</span><span>V4</span></div></div>
+   <div class="spec-history-main">
+    <canvas id="spectrumHistoryCanvas" width="640" height="304" role="img" aria-label="Last eight seconds of tab audio, with high frequencies at the top and video cue triggers below"></canvas>
+    <div class="spec-axis"><span>−8 s</span><span>−6 s</span><span>−4 s</span><span>−2 s</span><span>Now</span></div>
+   </div>
+  </div>
+  <div class="spec-history-legend"><span id="spectrumHistoryQuiet"></span><i aria-hidden="true"></i><span id="spectrumHistoryLoud"></span>
+  <label><input id="spectrumCueOverlay" type="checkbox" checked> Cue markers</label></div>
+  <p class="muted" id="spectrumCueInfo">Markers show cue triggers, not the exact instant audio arrived.</p>
+ </div>
+
  <details class="spec-settings"><summary>Settings · Frequency and dB range</summary>
   <div class="spec-range-row"><label for="spectrumPreset">Frequency view</label><select id="spectrumPreset"><option value="full">Full range</option><option value="bass">Sub and bass</option><option value="voice">Voice and mids</option><option value="high">Highs</option><option value="custom">Custom</option></select></div>
   <div class="spec-range-row"><span>Frequency (Hz)</span><input type="number" id="spectrumLowHz" aria-label="Minimum frequency in hertz" value="20" min="9" max="19999"><span>to</span><input type="number" id="spectrumHighHz" aria-label="Maximum frequency in hertz" value="20000" min="10" max="20000"></div>
@@ -1743,6 +1774,7 @@ function triggerLane(lane,event,manual,barCue=null){
   syncMediaMix();
   applyVideoTempo(index);
   playFrom(item.el,cueAt(lane,Number(event)||1,item.el.duration,0,barCue),manual);
+  window.ripperSpectrumCue?.(index,Number(event)||1);
   if(item.agentRef){
     clearTimeout(item.agentTail);
     const length=item.agentRef.id.startsWith('flood-')?1.38:item.agentRef.id.startsWith('fault-')?.26:.42;
@@ -1865,6 +1897,7 @@ function triggerYouTube(index,lane,event,manual,barCue){
   if(dur>0||entry.start>0){window.ripperRecorder?.markSeek(index);rec.player.seekTo(start,true);}
   applyVideoTempo(index,rec);
   rec.player.playVideo();
+  window.ripperSpectrumCue?.(index,Number(event)||1);
 }
 
 const musicRecipes={"Four on the Floor":{"q":[0,4,8,12],"w":[4,12],"e":[2,6,10,14],"r":[0,8]},"Rock Backbeat":{"q":[0,8],"w":[4,12],"e":[0,2,4,6,8,10,12,14],"r":[10]},"Boom Bap":{"q":[0,6,10],"w":[4,12],"e":[2,7,14],"r":[9]},"Trap Half-Time":{"q":[0,10],"w":[8],"e":[0,2,3,4,6,8,9,10,12,14,15],"r":[6]},"Reggae One Drop":{"q":[8],"w":[8],"e":[2,6,10,14],"r":[12]},"House Groove":{"q":[0,4,8,12],"w":[4,12],"e":[2,6,10,14],"r":[0]},"Breakbeat / DnB":{"q":[0,10],"w":[4,12],"e":[0,2,3,5,7,9,11,13,15],"r":[6,14]},"Afrobeat Swing":{"q":[0,7,10],"w":[4,12],"e":[2,5,8,11,14],"r":[3,13]},"Reggaeton Dembow":{"q":[0,3,6,8,11,14],"w":[4,12],"e":[2,10],"r":[6]},"Motorik Drive":{"q":[0,8],"w":[4,12],"e":[2,6,10,14],"r":[15]},"Dubstep Halftime":{"q":[0],"w":[10],"e":[4,12],"r":[6,7,14,15]},"Samba Bounce":{"q":[0,3,6,9,12,15],"w":[2,10],"e":[4,8,11,14],"r":[7]},"Drill Shuffle":{"q":[0,10],"w":[3,13],"e":[6,9],"r":[12,15]},"Techno Pulse":{"q":[0,4,8,12],"w":[2,10],"e":[6,14],"r":[1,9]},"Amapiano Log Drum":{"q":[0],"w":[7],"e":[10],"r":[3,13]},"UK Garage Skip":{"q":[0,9],"w":[3,12],"e":[6,14],"r":[2,11]},"Dancehall Riddim":{"q":[0,7],"w":[3,10],"e":[12,15],"r":[5]},"Baile Funk":{"q":[0,2,4,6,8,10,12,14],"w":[1,9],"e":[5,13],"r":[3,11]},"Jungle Chop":{"q":[0,3,7,10,14],"w":[5,12],"e":[2,9],"r":[6,13]},"Post-Punk Drive":{"q":[0,4,8,12],"w":[2,6,10,14],"e":[1,9],"r":[3,11]},"Shoegaze Wash":{"q":[0],"w":[8],"e":[4,12],"r":[2,6,10,14]},"Math Rock Odd":{"q":[0,3,6,9,12],"w":[1,7,13],"e":[4,10],"r":[2,8,14]},"Highlife Guitar":{"q":[0,6,10],"w":[3,13],"e":[8],"r":[1,5,11,15]},"Gqom Rumble":{"q":[0],"w":[6,7],"e":[10,11],"r":[3]},"Footwork 160":{"q":[0,5,10],"w":[2,7,12],"e":[4,9,14],"r":[1,6,11]},"Vaporwave Slowmo":{"q":[0],"w":[8],"e":[4],"r":[12]},"Industrial Stomp":{"q":[0,4,8,12],"w":[2,10],"e":[6,14],"r":[1,3,5,7,9,11,13,15]},"Ambient Sparse":{"q":[0],"w":[12],"e":[8]},"Big Room Drop":{"q":[0,8],"w":[4,12],"e":[2,6,10,14],"r":[1,15]}};
@@ -3008,6 +3041,106 @@ document.addEventListener('DOMContentLoaded',()=>{
  const by=id=>document.getElementById(id);
  const panel=by('ripperSpectrum'),canvas=by('spectrumCanvas'),button=by('spectrumToggle'),status=by('spectrumStatus'),paint=canvas.getContext('2d');
  const waiting='Choose this Ripper tab and turn on Share tab audio.';
+const historyCanvas=by('spectrumHistoryCanvas'),historyCtx=historyCanvas.getContext('2d');
+const historyWrap=by('spectrumHistory'),barsView=by('spectrumBarsView'),historyView=by('spectrumHistoryView');
+const cueToggle=by('spectrumCueOverlay'),cueInfo=by('spectrumCueInfo');
+const N=125,ROWS=64,STEP=64,WINDOW=N*STEP,W=historyCanvas.width,H=historyCanvas.height,LANES=76,plotH=H-LANES;
+const frameStrip=document.createElement('canvas');frameStrip.width=N;frameStrip.height=ROWS;
+const strip=frameStrip.getContext('2d');
+const raster=strip?.createImageData(N,ROWS);
+const LUT=Array.from({length:256},(_,i)=>{
+ const stops=[[11,16,24],[33,44,102],[143,44,137],[250,111,59],[255,243,167]];
+ const t=i/255*(stops.length-1),j=Math.min(stops.length-2,Math.floor(t)),p=t-j;
+ return stops[j].map((c,k)=>Math.round(c+(stops[j+1][k]-c)*p));
+});
+let historyEnabled=false,frames=Array(N),cueEvents=[],lastSlot=-1,historyBins=[],rangeKey='';
+const labelHz=f=>f>=1000?Number((f/1000).toPrecision(2))+' kHz':Math.round(f)+' Hz';
+function clearHistory(){
+ frames=Array(N);cueEvents=[];lastSlot=-1;
+ historyCtx?.clearRect(0,0,W,H);
+ updateCueInfo();
+}
+function updateCueInfo(){
+ const last=cueEvents.at(-1),line=last?'Last trigger: Video '+(last.index+1)+' · Cue '+last.cue:'Markers show cue triggers, not the exact instant audio arrived.';
+ if(cueInfo.textContent!==line)cueInfo.textContent=line;
+}
+function configureHistory(low,high){
+ const key=low+':'+high+':'+current?.ctx?.sampleRate;
+ if(key!==rangeKey){
+  rangeKey=key;clearHistory();
+  if(current?.ctx){
+   const ratio=current.ctx.sampleRate/current.analyser.fftSize, n=current.bins.length;
+   historyBins=Array.from({length:ROWS},(_,i)=>{
+    const a=low*Math.pow(high/low,i/ROWS),b=low*Math.pow(high/low,(i+1)/ROWS);
+    const start=Math.min(n-1,Math.max(1,Math.floor(a/ratio)));
+    return [start,Math.min(n,Math.max(start+1,Math.ceil(b/ratio)))];
+   });
+  }
+ }
+ for(const [id,f] of [['spectrumHistoryHigh',high],['spectrumHistoryMid',Math.sqrt(low*high)],['spectrumHistoryLow',low]])by(id).textContent=labelHz(f);
+ by('spectrumHistoryQuiet').textContent=limits.floor+' dBFS';
+ by('spectrumHistoryLoud').textContent=limits.ceiling+' dBFS';
+}
+function setHistory(on){
+ if(on!==historyEnabled)clearHistory();
+ historyEnabled=on;historyWrap.hidden=!on;canvas.hidden=on;axis.hidden=on;
+ historyView.setAttribute('aria-pressed',String(on));barsView.setAttribute('aria-pressed',String(!on));
+}
+historyView.onclick=()=>setHistory(true);
+barsView.onclick=()=>setHistory(false);
+cueToggle.onchange=()=>{cueEvents=[];updateCueInfo();if(current?.analyser&&historyEnabled)paintHistory(Math.floor(performance.now()/STEP));};
+window.ripperSpectrumCue=(index,cue)=>{
+ if(!current?.analyser||panel.hidden||!historyEnabled||!cueToggle.checked||document.hidden)return;
+ const now=performance.now();
+ cueEvents.push({index,cue,time:now});
+ while(cueEvents.length>240||cueEvents[0]?.time<now-WINDOW)cueEvents.shift();
+};
+function paintHistory(slot){
+ if(!raster||!historyCtx)return;
+ const pixels=raster.data;
+ for(let x=0;x<N;x++){
+  const t=slot-N+1+x;
+  const frame=t>=0?frames[t%N]:null;
+  const valid=frame?.slot===t;
+  for(let y=0;y<ROWS;y++){
+   const j=(y*N+x)*4;
+   if(!valid){pixels[j]=14;pixels[j+1]=20;pixels[j+2]=20;pixels[j+3]=255;continue;}
+   const db=frame.vals[ROWS-1-y];
+   const p=Math.max(0,Math.min(255,Math.round(255*(db-limits.floor)/(limits.ceiling-limits.floor))))||0;
+   const rgb=LUT[p];pixels[j]=rgb[0];pixels[j+1]=rgb[1];pixels[j+2]=rgb[2];pixels[j+3]=255;
+  }
+ }
+ strip.putImageData(raster,0,0);
+ const ctx=historyCtx;
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(frameStrip,0,0,W,plotH);
+ ctx.fillStyle='#19211d';ctx.fillRect(0,plotH,W,LANES);
+ for(let i=0;i<4;i++){
+  const x=i*W/4,y=plotH+i*19;
+  ctx.fillStyle='#39473d';ctx.fillRect(x,0,1,H);ctx.fillRect(0,y,W,1);
+ }
+ const edge=(slot+1)*STEP,start=edge-WINDOW;
+ cueEvents=cueEvents.filter(e=>e.time>=start);
+ if(cueToggle.checked)for(const e of cueEvents){
+  const x=Math.floor(W*(e.time-start)/WINDOW),y=plotH+19*e.index;
+  const c=color(e.index);
+  ctx.fillStyle=c;ctx.globalAlpha=.25;ctx.fillRect(x,0,2,plotH);ctx.globalAlpha=1;
+  ctx.fillRect(x,y+3,3,14);
+  if(e===cueEvents.at(-1)&&x>32){ctx.font='14px monospace';ctx.fillText('C'+e.cue,x-29,y+14);}
+ }
+ updateCueInfo();
+}
+function drawHistory(task){
+ const slot=Math.floor(performance.now()/STEP);
+ if(slot===lastSlot)return;
+ lastSlot=slot;
+ task.analyser.getFloatFrequencyData(task.bins);
+ frames[slot%N]={slot,vals:Float32Array.from(historyBins,([a,b])=>{
+  let peak=-Infinity;for(let j=a;j<b;j++)peak=Math.max(peak,task.bins[j]);return peak;
+ })};
+ paintHistory(slot);
+}
+
  let current=null;
  const presets={full:[20,20000],bass:[20,200],voice:[150,4500],high:[4000,20000]};
  const defaults={low:20,high:20000,floor:-85,ceiling:-18};
@@ -3024,6 +3157,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  function applyRange(){
   const high=activeHigh();
   const low=Math.min(limits.low,high-1);
+  configureHistory(low,high);
   if(current?.analyser)current.ranges=rangeBins(current.ctx.sampleRate/current.analyser.fftSize,current.bins.length,low,high);
   axis.replaceChildren(...Array.from({length:5},(_,i)=>{
    const e=document.createElement('span'), hz=low*Math.pow(high/low,i/4);
@@ -3066,11 +3200,12 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  function stop(message=waiting){
   const task=current;current=null;release(task);
-  button.textContent='Start spectrum';status.textContent=message;clear();
+  button.textContent='Start spectrum';status.textContent=message;clear();clearHistory();
  }
  function draw(task){
   if(current!==task)return;
-  if(paint){
+  if(historyEnabled)drawHistory(task);
+  else if(paint){
    task.analyser.getFloatFrequencyData(task.bins);
    const ratio=canvas.width/36,h=canvas.height;
    clear();
@@ -3136,7 +3271,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  by('spectrumClose').addEventListener('click',()=>{stop();panel.hidden=true;by('project')?.focus();});
  window.addEventListener('pagehide',()=>stop());
  // A deep link reveals the panel only; capture remains behind Start spectrum.
- if(new URLSearchParams(location.search).get('panel')==='spectrum')panel.hidden=false;
+ const deep=new URLSearchParams(location.search);
+ if(deep.get('panel')==='spectrum'){panel.hidden=false;if(deep.get('view')==='history')setHistory(true);}
 })();
 </script>
 <script>
