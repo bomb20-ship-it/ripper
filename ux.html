@@ -3046,6 +3046,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  button.addEventListener('click',start);
  by('spectrumClose').addEventListener('click',()=>{stop();panel.hidden=true;by('project')?.focus();});
  window.addEventListener('pagehide',()=>stop());
+ // A deep link reveals the panel only; capture remains behind Start spectrum.
+ if(new URLSearchParams(location.search).get('panel')==='spectrum')panel.hidden=false;
 })();
 </script>
 </body></html>
