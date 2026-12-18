@@ -2,6 +2,10 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Highlight the bar-set workflow
+
+- Save Bar Set is the primary action above the sequencer; Arrange sits alongside it in the same Bar sets group.
+
 ## December 18, 2026 · Bar-set slots and a clearer beat grid
 
 - Save Bar Set shows eight numbered slots at a time, with arrows for slots 9–16. See saved names and lengths before choosing where to save. Replacing a saved set asks for confirmation and keeps its Arrange assignments.

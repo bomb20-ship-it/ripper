@@ -289,6 +289,14 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #matrix .step.outside:not(.filled){opacity:.61}
 #matrix .lane.selected{box-shadow:inset 2px 0 var(--deck)}
 #matrix .matrix-heading.label{font-size:9px;white-space:nowrap}
+.seq-top .bar-workflow{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 5px 4px 9px;border:1px solid var(--focus);border-color:color-mix(in srgb,var(--focus) 42%,var(--line));border-radius:8px;background:var(--panel2)}
+.bar-workflow-label{color:var(--muted);font:700 9px var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;margin-right:2px}
+.bar-workflow button{min-height:34px;padding:5px 10px;font-weight:750;white-space:nowrap}
+.bar-workflow #saveBarSet:not(:disabled):hover{background:color-mix(in srgb,var(--focus) 83%,white)}
+.bar-workflow #showBarArrange{border-color:var(--focus);color:var(--focus);background:transparent}
+.bar-workflow #showBarArrange:hover{background:#333b40;background:color-mix(in srgb,var(--focus) 14%,var(--panel2))}
+.bar-workflow button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:600px){.bar-workflow button{min-height:40px}.bar-workflow-label{display:none}.seq-top .bar-workflow{padding-left:5px}}
 </style>
 </head>
 <body><div class="wrap" id="app">
@@ -333,7 +341,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="cue-detail-row" id="cuePanRow"><label for="cuePan">Pan view</label><input id="cuePan" type="range" min="0" max="0" step="any" value="0"><button type="button" id="cueZoomCenter" class="small">Center on cue</button></div>
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><button class="small" id="saveBarSet" title="Save a copy of the active play range">Save bar set</button><button class="small ghost" id="showBarArrange">Arrange ↗</button><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Erase steps">⌫ Erase</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
