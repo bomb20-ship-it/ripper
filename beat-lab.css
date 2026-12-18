@@ -31,3 +31,19 @@
 #blReturn{color:var(--focus);white-space:nowrap;min-height:32px}
 @media(max-width:780px){.bl-styles{grid-template-columns:repeat(3,minmax(0,1fr))}.bl-video{grid-template-columns:1fr}#blMonitorHost{order:-1;height:clamp(220px,41vw,300px)}}
 @media(max-width:420px){.bl-actions button{flex:1 0 28%}.bl-card{padding:8px}.bl-transport button{padding-inline:7px}.bl-head{justify-content:flex-start}}
+
+/* The lab has its own video controls; don't duplicate the Studio console over the picture. */
+#app.bl-mode #rpoControls{display:none!important}
+#blMonitorHost .monitor-view{flex:1 1 0;min-height:0}
+.bl-master-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 11px;background:var(--bl-panel);border:1px solid var(--bl-line);border-radius:11px;padding:8px 10px;margin-bottom:10px}
+#blMaster{min-height:39px;background:var(--bl-green);color:#141b0d;font-weight:850;letter-spacing:-.02em}
+#blMasterScope{font:11px var(--mono);color:var(--bl-quiet)}
+#blMasterDetails{margin-left:auto;max-width:100%}
+#blMasterDetails summary{cursor:pointer;color:var(--bl-green);padding:6px;min-height:30px}
+#blMasterDetails[open]{margin-left:0;flex:0 0 100%}
+#blMasterOptions{border-top:1px solid var(--bl-line);padding:8px 6px}
+.bl-master-presets,.bl-master-checks{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:7px}
+.bl-master-presets button{font-size:11px;padding:5px 8px;min-height:29px}
+.bl-master-checks label{display:flex;align-items:center;gap:4px;padding:4px 8px;background:#242a2c;border:1px solid var(--bl-line);border-radius:4px;font-size:12px}
+.bl-master-checks input{accent-color:var(--bl-green)}
+#blMasterOptions small{color:var(--bl-quiet)}
