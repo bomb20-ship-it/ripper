@@ -2,6 +2,10 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Share cloud drum kits
+
+- New short and full remix links restore the exact public 606, 808 and 909 samples, even if you mix kits across pads. My Cloud URLs and local files are not included.
+
 ## December 18, 2026 · Cue Map selection
 
 - Selecting a video now opens cues for a lane that plays it in the current range, before falling back to an unused lane. Cue edits still belong to individual lanes.

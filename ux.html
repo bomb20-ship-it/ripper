@@ -942,6 +942,7 @@ function check(d,kind){
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))||
  (d.fx!=null&&!validSessionFx(d.fx))||(d.output!=null&&!validSessionOutput(d.output))||
+ (d.cloudPads!=null&&(!list(d.cloudPads,6,id=>id===null||typeof id==='string'&&window.ripperCloudKits?.valid(id))||d.cloudPads.some((id,i)=>id!==null&&(d.audio[i]!==false||d.amenBuiltIn?.[i]||d.breakcorePads?.[i]))))||
  (d.amenBuiltIn!=null&&(!list(d.amenBuiltIn,6,bool)||d.amenBuiltIn.some((yes,i)=>yes&&(d.audio[i]!==false||d.breakcorePads?.[i]))))||
  (d.breakcorePads!=null&&(!list(d.breakcorePads,2,(id)=>id===null||typeof id==='string')||!d.breakcorePads.every((id,i)=>id===null||validBreakcoreSound(id,i))))))throw Error('Invalid Ripper source or mixer data.');
  return d;
@@ -959,7 +960,9 @@ function capture(type='session'){
   d.video=videoDecks.map((v,i)=>!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{
    kind:v.kind,id:v.id,start:v.start||0,title:String(sources[i].name).slice(0,100),detail:String(sources[i].detail).slice(0,120)
   }:v.agentRef||'file');
-  d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:a?.kind==='breakcore-set-1'||a?.kind==='amen-175'?false:Boolean(a)||needsAudioRelink(i));
+  d.audio=audioBank.map((a,i)=>a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:a?.kind==='breakcore-set-1'||a?.kind==='amen-175'||a?.kind==='cloud-kit'?false:Boolean(a)||needsAudioRelink(i));
+  const cloudPads=audioBank.map(a=>a?.cloudAsset||null);
+  if(cloudPads.some(Boolean))d.cloudPads=cloudPads;
   const amenBuiltIn=audioBank.map(a=>a?.kind==='amen-175');
   if(amenBuiltIn.some(Boolean))d.amenBuiltIn=amenBuiltIn;
   const breakcorePads=audioBank.slice(0,2).map(a=>a?.breakcoreSound||null);
@@ -1011,7 +1014,9 @@ function apply(d,label){
   });
    d.audio.forEach((audio,i)=>{
     const prior=audioBank[i], breakcore=d.breakcorePads?.[i];
-    if(d.amenBuiltIn?.[i]){
+    if(d.cloudPads?.[i]){
+      if(prior?.cloudAsset!==d.cloudPads[i])window.ripperCloudKits.restore(i,d.cloudPads[i]);
+    }else if(d.amenBuiltIn?.[i]){
       if(prior?.kind!=='amen-175')installAmenPad(i,makeAmenPublicPad(i));
     }else if(breakcore){
       if(prior?.breakcoreSound!==breakcore)installBreakcoreSound(i,makeBreakcoreSound(breakcore));
@@ -1136,7 +1141,7 @@ async function shareRemix(){
  if($('dialog').open)close();
  dialog('Share Remix',
   '<p>This link saves your remix, including its arrangement, mix and effects.</p>'+
-  (local?'<p class="muted">Files from your device aren’t included. The recipient will need their own copies in the same slots.</p>':'')+
+  (local?'<p class="muted">Local files and My Cloud links aren’t included. Recipients can reload their own copies in the same slots.</p>':'')+
   '<p class="tiny muted">Anyone with the GitHub link can open this remix.</p>'+
   '<div class="share-remix-actions">'+
   '<button class="primary" type="button" id="remixShareShort" disabled>Copy short link</button>'+
@@ -1795,7 +1800,7 @@ function playFrom(el,t,manual){
 }
 function triggerAudio(index,manual,cue=0){
   if(audioBankMuted(index))return;
-  const item=audioBank[index];if(!item){if(cue&&needsAudioRelink(index))return;playSynth(index,getAudioOffset(index,cue,synthDurations[index]));if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
+  const item=audioBank[index];if(item?.cloudPending){if(manual)toast(item.cloudPending==='failed'?'Cloud sample unavailable. Reopen Cloud Kits to reload it.':'Cloud sample is still loading.');return}if(!item){if(cue&&needsAudioRelink(index))return;playSynth(index,getAudioOffset(index,cue,synthDurations[index]));if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
   playFrom(item.el,getAudioOffset(index,cue,item.el.duration),manual);if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+samples[index]);
 }
 function triggerLane(lane,event,manual,barCue=null){
@@ -3876,6 +3881,27 @@ async function prepare(item){
   finally{clearTimeout(timer);}
  }
 }
+// Only these public catalogue IDs can cross from a share link into a media request.
+const sharedAssets=new Map(Object.values(data.kits).flat().map(item=>[item.asset,item]));
+function restoreCloudSample(i,id){
+ const item=sharedAssets.get(id);
+ if(!item)return;
+ disposeMedia(audioBank[i]);
+ const pending={kind:'cloud-kit',cloudAsset:id,cloudPending:true,el:document.createElement('audio')};
+ audioBank[i]=pending;samples[i]=safeName(item.name);missingLocalAudio.delete(i);
+ void prepare(item).then(ready=>{
+   if(audioBank[i]!==pending){closeMedia(ready.el);return;}
+   disposeMedia(pending);audioBank[i]={...ready,kind:'cloud-kit',cloudAsset:id};
+   syncAudioBank();
+ }).catch(()=>{
+   if(audioBank[i]!==pending)return;
+   pending.cloudPending='failed';toast('Cloud sample could not load: '+safeName(item.name)+'.');
+ });
+}
+window.ripperCloudKits=Object.freeze({
+ valid:id=>sharedAssets.has(id),
+ restore:restoreCloudSample
+});
 function openDriveKit(){
  dialog('Cloud sample kits',
  '<p class="muted">The 606, 808 and 909 kits stream from Ripper’s external sample host. Only files you preview or load are requested.</p>'+
@@ -3887,7 +3913,7 @@ function openDriveKit(){
  '<div class="row"><label for="rdDriveSlot">Slot</label> <select id="rdDriveSlot"></select></div>'+
  '<div class="row"><button id="rdAudition" type="button">Preview sample</button><button id="rdDriveOne" type="button">Load into slot</button>'+
  '<button id="rdDriveAll" class="primary" type="button">Load suggested A–F kit</button></div>'+
- '<p id="rdDriveStatus" class="muted" role="status"></p><p class="tiny muted">A–F loads keep your pattern and tempo. Reopen this menu to reload cloud samples after a refresh.</p>');
+ '<p id="rdDriveStatus" class="muted" role="status"></p><p class="tiny muted">A–F loads keep your pattern and tempo. Shared remixes restore the public kits. My Cloud links stay in this browser.</p>');
  const {rdKit:kit,rdClipPick:pick,rdDriveSlot:slot,rdDriveStatus:stateLine,rdAudition:audition,rdDriveOne:one,rdDriveAll:all}=Object.fromEntries(
  ['rdKit','rdClipPick','rdDriveSlot','rdDriveStatus','rdAudition','rdDriveOne','rdDriveAll'].map(id=>[id,$(id)]));
  for(let i=0;i<6;i++)slot.add(new Option(String.fromCharCode(65+i),String(i)));
@@ -3937,7 +3963,8 @@ function openDriveKit(){
     return;
    }
    indices.forEach((i,j)=>{
-    disposeMedia(audioBank[i]);audioBank[i]=good[j];samples[i]=safeName(items[j].name);
+    const item=items[j];
+    disposeMedia(audioBank[i]);audioBank[i]=item.asset?{...good[j],kind:'cloud-kit',cloudAsset:item.asset}:good[j];samples[i]=safeName(item.name);
     missingLocalAudio.delete(i);state.audioCues[i].fill(0);
    });
    syncAudioBank();renderAll();if(state.view==='mixer')renderMix();
