@@ -318,11 +318,12 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
    <div class="spec-history-hz"><span id="spectrumHistoryHigh"></span><span id="spectrumHistoryMid"></span><span id="spectrumHistoryLow"></span><div class="spec-history-lanes" aria-label="Cue lanes"><span>V1</span><span>V2</span><span>V3</span><span>V4</span></div></div>
    <div class="spec-history-main">
     <canvas id="spectrumHistoryCanvas" width="640" height="304" role="img" aria-label="Last eight seconds of tab audio, with high frequencies at the top and video cue triggers below"></canvas>
-    <div class="spec-axis"><span>−8 s</span><span>−6 s</span><span>−4 s</span><span>−2 s</span><span>Now</span></div>
+    <div class="spec-axis"><span>−8 s</span><span>−6 s</span><span>−4 s</span><span>−2 s</span><span id="spectrumHistoryEdge">Now</span></div>
    </div>
   </div>
   <div class="spec-history-legend"><span id="spectrumHistoryQuiet"></span><i aria-hidden="true"></i><span id="spectrumHistoryLoud"></span>
   <label><input id="spectrumCueOverlay" type="checkbox" checked> Cue markers</label></div>
+  <button type="button" class="small" id="spectrumFreeze" disabled title="Hold the visible history without pausing playback">Freeze</button>
   <p class="muted" id="spectrumCueInfo">Markers show cue triggers, not the exact instant audio arrived.</p>
  </div>
 
@@ -3055,13 +3056,33 @@ const LUT=Array.from({length:256},(_,i)=>{
 });
 let historyEnabled=false,frames=Array(N),cueEvents=[],lastSlot=-1,historyBins=[],rangeKey='';
 const labelHz=f=>f>=1000?Number((f/1000).toPrecision(2))+' kHz':Math.round(f)+' Hz';
+const freezeButton=by('spectrumFreeze'),edgeLabel=by('spectrumHistoryEdge');
+let historyFrozen=false;
+function syncFreeze(){
+ freezeButton.disabled=lastSlot<0;
+ freezeButton.textContent=historyFrozen?'Resume live':'Freeze';
+ edgeLabel.textContent=historyFrozen?'Freeze point':'Now';
+}
+freezeButton.onclick=()=>{
+ if(!historyEnabled||lastSlot<0)return;
+ if(historyFrozen)clearHistory();
+ else{
+  historyFrozen=true;
+  const edge=(lastSlot+1)*STEP;
+  cueEvents=cueEvents.filter(e=>e.time<edge);
+  paintHistory(lastSlot);
+  syncFreeze();
+ }
+};
 function clearHistory(){
+ historyFrozen=false;
  frames=Array(N);cueEvents=[];lastSlot=-1;
  historyCtx?.clearRect(0,0,W,H);
+ syncFreeze();
  updateCueInfo();
 }
 function updateCueInfo(){
- const last=cueEvents.at(-1),line=last?'Last trigger: Video '+(last.index+1)+' · Cue '+last.cue:'Markers show cue triggers, not the exact instant audio arrived.';
+ const last=cueToggle.checked?cueEvents.at(-1):null,line=(historyFrozen?'Frozen · playback controls are unchanged. ':'')+(last?'Last trigger: Video '+(last.index+1)+' · Cue '+last.cue:'Markers show cue triggers, not the exact instant audio arrived.');
  if(cueInfo.textContent!==line)cueInfo.textContent=line;
 }
 function configureHistory(low,high){
@@ -3080,6 +3101,7 @@ function configureHistory(low,high){
  for(const [id,f] of [['spectrumHistoryHigh',high],['spectrumHistoryMid',Math.sqrt(low*high)],['spectrumHistoryLow',low]])by(id).textContent=labelHz(f);
  by('spectrumHistoryQuiet').textContent=limits.floor+' dBFS';
  by('spectrumHistoryLoud').textContent=limits.ceiling+' dBFS';
+ if(historyFrozen)paintHistory(lastSlot);
 }
 function setHistory(on){
  if(on!==historyEnabled)clearHistory();
@@ -3088,9 +3110,9 @@ function setHistory(on){
 }
 historyView.onclick=()=>setHistory(true);
 barsView.onclick=()=>setHistory(false);
-cueToggle.onchange=()=>{cueEvents=[];updateCueInfo();if(current?.analyser&&historyEnabled)paintHistory(Math.floor(performance.now()/STEP));};
+cueToggle.onchange=()=>{if(!historyFrozen)cueEvents=[];if(lastSlot>=0&&historyEnabled)paintHistory(lastSlot);else updateCueInfo();};
 window.ripperSpectrumCue=(index,cue)=>{
- if(!current?.analyser||panel.hidden||!historyEnabled||!cueToggle.checked||document.hidden)return;
+ if(!current?.analyser||panel.hidden||!historyEnabled||historyFrozen||!cueToggle.checked||document.hidden)return;
  const now=performance.now();
  cueEvents.push({index,cue,time:now});
  while(cueEvents.length>240||cueEvents[0]?.time<now-WINDOW)cueEvents.shift();
@@ -3131,9 +3153,11 @@ function paintHistory(slot){
  updateCueInfo();
 }
 function drawHistory(task){
+ if(historyFrozen)return;
  const slot=Math.floor(performance.now()/STEP);
  if(slot===lastSlot)return;
  lastSlot=slot;
+ if(freezeButton.disabled)syncFreeze();
  task.analyser.getFloatFrequencyData(task.bins);
  frames[slot%N]={slot,vals:Float32Array.from(historyBins,([a,b])=>{
   let peak=-Infinity;for(let j=a;j<b;j++)peak=Math.max(peak,task.bins[j]);return peak;
