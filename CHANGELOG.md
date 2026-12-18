@@ -2,6 +2,10 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Click to jump in Sequence
+
+- Click the step ruler above the grid to jump to a step inside the loop. If stopped, Play starts there; if running, the next tick plays that step. This changes neither hits nor the loop bracket.
+
 ## December 18, 2026 · Sequencer loop bracket
 
 - Drag the bracket handles above the step numbers to loop any selection, from one step to both bars. Drag the middle to move the selection without resizing. Arrow keys move a focused handle; Shift moves it by one beat.

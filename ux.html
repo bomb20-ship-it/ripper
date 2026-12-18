@@ -261,6 +261,11 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .rl-loop-grip:hover,.rl-loop-grip:focus-visible{border-color:currentColor;background:#172328;z-index:2}
 .rl-loop-numbers{pointer-events:none;position:absolute;left:50%;transform:translateX(-50%);top:-2px;white-space:nowrap;font:10px/13px var(--mono);color:var(--text,#eef5f7);text-shadow:0 1px 3px #15181b}
 .rl-loop-span.tiny-loop .rl-loop-numbers{display:none}
+
+#matrix button.step-label{min-width:0;min-height:17px;width:100%;height:17px;padding:0;border:1px solid transparent;border-radius:3px;background:transparent;cursor:pointer;line-height:15px;touch-action:manipulation}
+#matrix button.step-label:hover,#matrix button.step-label:focus-visible{color:var(--focus,#63cddd);border-color:currentColor;outline:none}
+#matrix button.step-label[aria-disabled=true]{cursor:default;opacity:.62}
+#matrix button.step-label.jump-target{background:var(--focus,#63cddd);color:#182023;font-weight:bold}
 </style>
 </head>
 <body><div class="wrap" id="app">
@@ -700,7 +705,37 @@ function loopBracketMarkup(){
   '<span class="rl-loop-numbers" aria-hidden="true">'+(state.rangeStart+1)+'–'+(state.rangeStart+state.range)+'</span>'+
   '<button type="button" class="rl-loop-grip end" data-loop-edge="end" aria-label="Loop end, step '+(state.rangeStart+state.range)+'. Arrow keys adjust."></button></div></div>';
 }
-function renderMatrix(){let h=loopBracketMarkup()+'<div class="matrix-heading label" style="padding-top:5px">Lane / src</div><div class="steps-head">'+Array.from({length:32},(_,i)=>'<div class="step-label '+(i%4===0?'beat ':'')+(state.playing&&state.playhead===i?'playing':'')+'" data-label="'+i+'">'+(i%4===0?String(Math.floor(i/16)+1)+'.'+String(Math.floor(i%16/4)+1):'·')+'</div>').join('')+'</div>';for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;document.querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;state.lane=r;state.source=state.assign[r];state.ins='lane';renderAll()});document.querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});document.querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});document.querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,state.paint,true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
+let seqJumpTarget=null;
+function rulerStepText(i){return 'bar '+(Math.floor(i/16)+1)+', step '+(i%16+1);}
+function clockStepText(i){return String(Math.floor(i/16)+1).padStart(2,'0')+'.'+String(Math.floor(i%16/4)+1).padStart(2,'0');}
+function stepInLoop(i){return i>=state.rangeStart&&i<state.rangeStart+state.range;}
+function jumpToSequenceStep(i){
+ if(!Number.isInteger(i)||i<0||i>31)return false;
+ if(barRun){toast('Stop Arrange playback before jumping in Sequence.');return false;}
+ const record=$('recOut');
+ if(record?.classList.contains('rec-active')||/cancel armed/i.test(record?.textContent||'')){
+  toast('Finish or cancel Record Loop before jumping.');return false;
+ }
+ if(!stepInLoop(i)){toast('Step '+(i+1)+' is outside the loop. Move the bracket to include it.');return false;}
+ state.playhead=i;seqJumpTarget=i;
+ $('matrix').querySelectorAll('[data-label]').forEach(button=>{
+  const selected=+button.dataset.label===i;
+  button.classList.toggle('jump-target',selected);
+  button.tabIndex=selected?0:-1;
+ });
+ if(!state.playing)$('clockPos').textContent=clockStepText(i);
+ return true;
+}
+function stepRulerMarkup(){
+ const target=seqJumpTarget===state.playhead&&stepInLoop(seqJumpTarget)?seqJumpTarget:null;
+ const tab=stepInLoop(state.playhead)?state.playhead:state.rangeStart;
+ return '<div class="steps-head" role="group" aria-label="Click a step to jump playback">'+Array.from({length:32},(_,i)=>
+  '<button type="button" class="step-label '+(i%4===0?'beat ':'')+(state.playing&&state.playhead===i?'playing ':'')+
+  (target===i?'jump-target':'')+'" data-label="'+i+'" tabindex="'+(tab===i?0:-1)+'" aria-disabled="'+(!stepInLoop(i))+
+  '" aria-label="Jump to '+rulerStepText(i)+'" title="Jump to '+rulerStepText(i)+'">'+
+  (i%4===0?String(Math.floor(i/16)+1)+'.'+String(Math.floor(i%16/4)+1):'·')+'</button>').join('')+'</div>';
+}
+function renderMatrix(){let h=loopBracketMarkup()+'<div class="matrix-heading label" style="padding-top:5px">Lane / src</div>'+stepRulerMarkup();for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;document.querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;state.lane=r;state.source=state.assign[r];state.ins='lane';renderAll()});document.querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});document.querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});document.querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,state.paint,true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
 function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;state.lane=r;state.source=state.assign[r];state.step=c;state.ins='step';b.textContent=state.grid[r][c];b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));document.querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
 
 function field(label,html){return '<div class="field"><span class="label">'+label+'</span>'+html+'</div>'}
@@ -872,7 +907,7 @@ function runClock(){
  const now=performance.now(),ms=15000/clockBpm;
  if(!barRun&&videoStarterHold&&isVideoStarter()){
    if(now<videoStarterHold.until&&(!videoStarterHold.loaded||!starterVideosReady())){clockDue=now+100;scheduleClock();return}
-   videoStarterHold=null;state.playhead=state.rangeStart;clockDue=now;
+   videoStarterHold=null;if(seqJumpTarget!==state.playhead)state.playhead=state.rangeStart;clockDue=now;
  }
 
  if(now<clockDue){scheduleClock();return}
@@ -882,6 +917,7 @@ function runClock(){
  clockDue+=(missed+1)*ms;
  scheduleClock();
  if(barRun){arrangementTick(missed);return;}
+ if(seqJumpTarget!=null){$('matrix').querySelector('.jump-target')?.classList.remove('jump-target');seqJumpTarget=null;}
  window.ripperRecorder?.tick(state.playhead,missed);
  window.ripperBeatNav?.tick(state.playhead,missed);
  window.ripperDockPads?.tick(state.playhead);
@@ -902,7 +938,7 @@ function togglePlay(automatic=false){
  else{endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
-function stop(){if(state.playing)togglePlay();pauseMedia();state.playhead=state.rangeStart;$('clockPos').textContent='01.01';renderMatrix();toast('All playback stopped')}
+function stop(){seqJumpTarget=null;if(state.playing)togglePlay();pauseMedia();state.playhead=state.rangeStart;$('clockPos').textContent=clockStepText(state.rangeStart);renderMatrix();toast('All playback stopped')}
 function mutate(){checkpoint();for(let i=0;i<14;i++){let r=Math.floor(Math.random()*8),c=Math.floor(Math.random()*32);state.grid[r][c]=state.grid[r][c]?'':String(1+Math.floor(Math.random()*4))}renderAll();toast('Pattern mutated · undo available')}
 function randomCue(){const duration=sources[state.assign[state.lane]].duration;if(!duration){toast('Load a video before setting its cues');return}setCueAt(Math.random()*Math.max(0,duration-.08));toast('Randomized cue '+state.segment+' on lane '+laneKeys[state.lane])}
 function randomAll(){checkpoint();state.cueFractions=emptyCueFractions();state.pos=state.pos.map(()=>Math.random()*100);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));renderAll();toast('All lane cue positions randomized')}
@@ -3673,6 +3709,19 @@ document.addEventListener('DOMContentLoaded',()=>{
 document.addEventListener('DOMContentLoaded',()=>{
  const by=id=>document.getElementById(id);
  const matrix=by('matrix'),wrap=matrix?.closest('.grid-wrap');
+ matrix.addEventListener('click',e=>{
+  const step=e.target.closest('button[data-label]');
+  if(step)jumpToSequenceStep(Number(step.dataset.label));
+ });
+ matrix.addEventListener('keydown',e=>{
+  const target=e.target.closest('button[data-label]');
+  if(!target||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  const start=state.rangeStart,last=start+state.range-1;
+  const i=e.key==='Home'?start:e.key==='End'?last:Math.max(start,Math.min(last,Number(target.dataset.label)+(e.key==='ArrowLeft'?-1:1)));
+  const next=matrix.querySelector('[data-label="'+i+'"]');
+  if(next&&next!==target){target.tabIndex=-1;next.tabIndex=0;next.focus();}
+ });
  let loopDrag=null;
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const recorderBusy=()=>by('recOut')?.classList.contains('rec-active')||/cancel armed/i.test(by('recOut')?.textContent||'');
