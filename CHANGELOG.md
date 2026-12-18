@@ -2,7 +2,14 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
-## December 18, 2026
+## December 18, 2026 · Main update
+
+- **[Main Ripper](https://bomb20-ship-it.github.io/ripper/ux.html):** Released sticky controls, video pads and optional Record Hits, cue dragging, sequencer paint, and the full spectrogram tools (Freeze, cursor, demo and PNG export).
+- **Google Drive kits:** In **Studio → Sequence → Sample Bank → Google Drive**, switch between 606, 808, 909 and My Drive without replacing the sequence or changing BPM. The WAVs stream from Google Drive; no samples were added to the repository.
+- **My Drive:** Paste up to six public audio file links to fill A–F. Links for your kit are kept in your browser. Private Drive files and whole-folder links aren’t supported in this release.
+- The standalone spectrum page and the editing preview are still available. Experimental social-clip visualizations and stem separation are not part of this release.
+
+## December 18, 2026 · Preview release
 
 ### Preview
 
