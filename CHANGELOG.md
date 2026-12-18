@@ -2,6 +2,11 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Sequencer loop bracket
+
+- Drag the bracket handles above the step numbers to loop any selection, from one step to both bars. Drag the middle to move the selection without resizing. Arrow keys move a focused handle; Shift moves it by one beat.
+- The selected range follows the remix link and can be saved as a bar set or recorded as a loop. The Full button restores the two-bar range.
+
 ## December 18, 2026 · Share cloud drum kits
 
 - New short and full remix links restore the exact public 606, 808 and 909 samples, even if you mix kits across pads. My Cloud URLs and local files are not included.

@@ -249,6 +249,18 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #ripperSpectrum .spec-history-legend{display:flex;gap:5px;align-items:center;font-size:10px;margin-top:8px;flex-wrap:wrap}
 #ripperSpectrum .spec-history-legend i{width:53px;height:7px;background:linear-gradient(90deg,#0b1018,#212c66,#8f2c89,#fa6f3b,#fff3a7);border-radius:8px}
 #ripperSpectrum .spec-history-legend label{display:flex;align-items:center;margin-left:auto;gap:3px}
+
+.rl-loop-caption{align-self:center;color:var(--muted);font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.rl-loop-rail.steps-head{height:28px;position:relative;align-items:center;touch-action:none;user-select:none;isolation:isolate}
+.rl-loop-rail::before{content:'';position:absolute;inset:auto 0;top:50%;height:1px;background:var(--line);z-index:-1}
+.rl-loop-span{position:relative;height:13px;border:2px solid var(--focus,#63cddd);border-bottom:0;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--focus,#63cddd) 17%,transparent);cursor:grab}
+.rl-loop-span:active,.rl-loop-grip:active{cursor:grabbing}
+.rl-loop-grip{position:absolute;box-sizing:border-box;top:-7px;min-height:0;width:19px;height:26px;line-height:1;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--focus,#63cddd);cursor:ew-resize}
+.rl-loop-grip::after{content:'';display:block;margin:auto;width:4px;height:15px;border-radius:3px;background:currentColor}
+.rl-loop-grip.start{left:0;transform:translateX(-50%)}.rl-loop-grip.end{right:0;transform:translateX(50%)}
+.rl-loop-grip:hover,.rl-loop-grip:focus-visible{border-color:currentColor;background:#172328;z-index:2}
+.rl-loop-numbers{pointer-events:none;position:absolute;left:50%;transform:translateX(-50%);top:-2px;white-space:nowrap;font:10px/13px var(--mono);color:var(--text,#eef5f7);text-shadow:0 1px 3px #15181b}
+.rl-loop-span.tiny-loop .rl-loop-numbers{display:none}
 </style>
 </head>
 <body><div class="wrap" id="app">
@@ -681,7 +693,14 @@ function renderCue(){
 }
 function setPaint(v){state.paint=v;renderPalette()}
 function renderPalette(){$('videoPalette').innerHTML=Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="paint-button '+(state.paint===String(n)?'active':'')+'" data-paint="'+n+'">'+n+'</button>').join('');$('audioPalette').innerHTML=[...audioLetters,...(audioStep(state.paint)&&state.paint.length>1?[state.paint]:[])].map(s=>{return '<button class="paint-button audio '+(state.paint===s?'active':'')+'" data-paint="'+s+'">'+s+'</button>'}).join('');document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>setPaint(b.dataset.paint));$('erase').classList.toggle('active',state.paint==='erase')}
-function renderMatrix(){let h='<div class="matrix-heading label" style="padding-top:5px">Lane / src</div><div class="steps-head">'+Array.from({length:32},(_,i)=>'<div class="step-label '+(i%4===0?'beat ':'')+(state.playing&&state.playhead===i?'playing':'')+'" data-label="'+i+'">'+(i%4===0?String(Math.floor(i/16)+1)+'.'+String(Math.floor(i%16/4)+1):'·')+'</div>').join('')+'</div>';for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;document.querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;state.lane=r;state.source=state.assign[r];state.ins='lane';renderAll()});document.querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});document.querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});document.querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,state.paint,true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
+function loopBracketMarkup(){
+ return '<span class="rl-loop-caption" aria-hidden="true">Loop</span><div class="steps-head rl-loop-rail" role="group" aria-label="Sequencer loop range" title="Drag either handle to trim. Drag the middle to move the loop. Each move snaps to a step.">'+
+  '<div class="rl-loop-span'+(state.range<4?' tiny-loop':'')+'" id="seqLoopBracket" style="grid-column:'+(state.rangeStart+1)+' / '+(state.rangeStart+state.range+1)+'">'+
+  '<button type="button" class="rl-loop-grip start" data-loop-edge="start" aria-label="Loop start, step '+(state.rangeStart+1)+'. Arrow keys adjust."></button>'+
+  '<span class="rl-loop-numbers" aria-hidden="true">'+(state.rangeStart+1)+'–'+(state.rangeStart+state.range)+'</span>'+
+  '<button type="button" class="rl-loop-grip end" data-loop-edge="end" aria-label="Loop end, step '+(state.rangeStart+state.range)+'. Arrow keys adjust."></button></div></div>';
+}
+function renderMatrix(){let h=loopBracketMarkup()+'<div class="matrix-heading label" style="padding-top:5px">Lane / src</div><div class="steps-head">'+Array.from({length:32},(_,i)=>'<div class="step-label '+(i%4===0?'beat ':'')+(state.playing&&state.playhead===i?'playing':'')+'" data-label="'+i+'">'+(i%4===0?String(Math.floor(i/16)+1)+'.'+String(Math.floor(i%16/4)+1):'·')+'</div>').join('')+'</div>';for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;document.querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;state.lane=r;state.source=state.assign[r];state.ins='lane';renderAll()});document.querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});document.querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});document.querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,state.paint,true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
 function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;state.lane=r;state.source=state.assign[r];state.step=c;state.ins='step';b.textContent=state.grid[r][c];b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));document.querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
 
 function field(label,html){return '<div class="field"><span class="label">'+label+'</span>'+html+'</div>'}
@@ -691,7 +710,7 @@ let cs=color(state.assign[r]);let srcButtons='<div class="source-select">'+sourc
 if(state.ins==='step'){let v=state.grid[r][c];$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses either a numbered segment of the lane’s video source or an independent sample or loop.</div>';$('eventType').onchange=e=>{checkpoint();state.grid[r][c]=e.target.value;renderMatrix()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
 else{$('inspector').innerHTML='<div class="detail-title" style="color:'+cs+'">Pad '+laneKeys[r]+'</div><div class="detail-sub">Lane '+String(r+1).padStart(2,'0')+' · '+catalogEscape(sources[state.assign[r]].name)+'</div>'+field('Assigned video source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'"><div class="readouts"><div class="readout"><small>POSITION</small><strong id="posRead">'+state.pos[r].toFixed(2)+'%</strong></div><div class="readout"><small>TIMECODE</small><strong id="timeRead">'+fmt(state.pos[r]/100*sources[state.assign[r]].duration)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.audition()">▷ Audition</button><button onclick="actions.capture()">Capture cue</button><button onclick="actions.randomCue()">⤨ Random cue</button><button onclick="actions.resetCue()">Reset cue</button></div><div class="inspect-section"><h4>Lane controls</h4>'+field('Keyboard / MIDI trigger','<div class="readouts"><div class="readout"><small>PAD</small><strong>'+laneKeys[r]+'</strong></div><div class="readout"><small>MIDI</small><strong>Note '+(60+r)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.remap()">Remap</button><button onclick="actions.muteLane()">'+(state.mutes[r]?'Unmute':'Mute lane')+'</button></div></div>'}
 document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{checkpoint();if(state.assign[r]!==+b.dataset.assign){state.cueOverrides[r]=Array(10).fill(null);state.pos[r]=0}state.assign[r]=+b.dataset.assign;state.source=state.assign[r];renderAll()});$('cuePos').oninput=e=>{state.pos[r]=+e.target.value;if($('posRead'))$('posRead').textContent=state.pos[r].toFixed(2)+'%';if($('timeRead'))$('timeRead').textContent=fmt(state.pos[r]/100*sources[state.assign[r]].duration);renderCue()}}
-function renderRange(){$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
+function renderRange(){$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,32-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
 function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+color(state.assign[i])+'" data-pad="'+i+'" aria-keyshortcuts="'+k+'">'+k+' <small style="opacity:.6;font-size:10px">0'+(state.assign[i]+1)+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
 
@@ -929,7 +948,7 @@ const validSessionOutput=o=>o&&bool(o.fourUp)&&bool(o.solo)&&int(o.source,0,3);
 function check(d,kind){
  if(!d||d.version!==1||d.type!==kind||typeof d.pattern!=='string'||d.pattern.length>100||
  !num(d.bpm,30,300)||!list(d.grid,16,r=>list(r,32,cell))||
- ![4,8,16,32].includes(d.range)||!int(d.rangeStart,0,32-d.range)||d.rangeStart%d.range||
+ !int(d.range,1,32)||!int(d.rangeStart,0,32-d.range)||
  !list(d.assign,16,n=>int(n,0,3))||!list(d.pos,16,n=>num(n,0,100))||
  !list(d.cueOverrides,16,r=>list(r,10,n=>n===null||num(n,0,1e8)))||(d.cueFractions!=null&&!list(d.cueFractions,16,r=>list(r,10,n=>n===null||num(n,0,1))))||
  !list(d.mutes,16,bool)||!list(d.sampleMute,6,bool)||
@@ -2571,7 +2590,6 @@ $('sourcePresets').onclick=()=>{
 };
 
 const barSetsKey='ripper.bar-sets.v1';
-const barLengths=[4,8,16,32];
 const emptyArrangement=()=>({version:1,sets:[],slots:Array(16).fill(null),repeats:1,loop:true});
 let arrangement=emptyArrangement(), barRun=null, barAuditionKey="";
 const savedBarCell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v));
@@ -2583,7 +2601,7 @@ function validArrangement(a){
  const ids=new Set();
  for(const x of a.sets){
   if(!x||!barInt(x.id,1,16)||ids.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>48||
-     !barLengths.includes(x.length)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
+     !barInt(x.length,1,32)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
      !barArray(x.cues,16,c=>c===null||(Array.isArray(c)&&c.length===4&&barInt(c[0],0,3)&&barNumber(c[1],0,100)&&
        (c[2]===null||barArray(c[2],10,v=>v===null||barNumber(v,0,1e8)))&&(c[3]===null||barArray(c[3],10,v=>v===null||barNumber(v,0,1))))))return false;
   ids.add(x.id);
@@ -2689,9 +2707,10 @@ function barAuditionChoices(){
   const prefix=slot+':'+id+':';
   const whole={id:prefix+'all',slot,set,offset:0,span:set.length,bar:null,name:set.name+' · Whole set ('+barSetSpan(set.length)+')'};
   if(set.length<=16)return [whole];
-  const bars=Array.from({length:set.length/16},(_,bar)=>({
-   id:prefix+bar,slot,set,offset:bar*16,span:16,bar,name:set.name+' · Bar '+(bar+1)
-  }));
+  const bars=Array.from({length:Math.ceil(set.length/16)},(_,bar)=>{
+   const span=Math.min(16,set.length-bar*16);
+   return {id:prefix+bar,slot,set,offset:bar*16,span,bar,name:set.name+' · Bar '+(bar+1)+(span<16?' ('+span+' steps)':'')};
+  });
   return [whole,...bars];
  });
 }
@@ -3654,6 +3673,64 @@ document.addEventListener('DOMContentLoaded',()=>{
 document.addEventListener('DOMContentLoaded',()=>{
  const by=id=>document.getElementById(id);
  const matrix=by('matrix'),wrap=matrix?.closest('.grid-wrap');
+ let loopDrag=null;
+ const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ const recorderBusy=()=>by('recOut')?.classList.contains('rec-active')||/cancel armed/i.test(by('recOut')?.textContent||'');
+ const mayEdit=()=>!barRun&&!recorderBusy();
+ function applyLoop(start,end,edge){
+  if(!mayEdit()||start===state.rangeStart&&end===state.rangeStart+state.range)return;
+  state.rangeStart=start;state.range=end-start;
+  // Preserve the clock phase and running position when it is still within the loop.
+  if(!state.playing||state.playhead<start||state.playhead>=end)state.playhead=start;
+  renderRange();renderMatrix();
+  if(edge)matrix.querySelector('[data-loop-edge="'+edge+'"]')?.focus({preventScroll:true});
+ }
+ function shiftSelection(which,start,end,delta){
+  if(which==='start')return [clamp(start+delta,0,end-1),end];
+  if(which==='end')return [start,clamp(end+delta,start+1,32)];
+  const size=end-start,left=clamp(start+delta,0,32-size);
+  return [left,left+size];
+ }
+ matrix.addEventListener('keydown',e=>{
+  const edge=e.target.closest('[data-loop-edge]')?.dataset.loopEdge;
+  if(!edge||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  const [a,b]=shiftSelection(edge,state.rangeStart,state.rangeStart+state.range,(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?4:1));
+  applyLoop(a,b,edge);
+ });
+ matrix.addEventListener('pointerdown',e=>{
+  const band=e.target.closest('.rl-loop-span');
+  if(!band||!e.isPrimary||e.button!==0||loopDrag||!mayEdit())return;
+  const labels=matrix.querySelectorAll('[data-label]'), step=labels[1].getBoundingClientRect().left-labels[0].getBoundingClientRect().left;
+  if(!step)return;
+  const which=e.target.closest('[data-loop-edge]')?.dataset.loopEdge||'move';
+  loopDrag={id:e.pointerId,x:e.clientX,step,band,which,start:state.rangeStart,end:state.rangeStart+state.range};
+  e.preventDefault();matrix.setPointerCapture(e.pointerId);
+ });
+ function loopPointer(e){
+  const d=loopDrag;
+  return shiftSelection(d.which,d.start,d.end,Math.round((e.clientX-d.x)/d.step));
+ }
+ matrix.addEventListener('pointermove',e=>{
+  if(loopDrag?.id!==e.pointerId)return;
+  const [a,b]=loopPointer(e),band=loopDrag.band;
+  band.style.gridColumn=(a+1)+' / '+(b+1);
+  band.classList.toggle('tiny-loop',b-a<4);band.querySelector('.rl-loop-numbers').textContent=(a+1)+'–'+b;
+ });
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])matrix.addEventListener(type,e=>{
+  if(loopDrag?.id!==e.pointerId)return;
+  const d=loopDrag,[a,b]=type==='pointerup'?loopPointer(e):[d.start,d.end];
+  loopDrag=null;
+  if(matrix.hasPointerCapture(e.pointerId))matrix.releasePointerCapture(e.pointerId);
+  const edge=d.which==='move'?null:d.which;
+  if(!mayEdit()||type!=='pointerup'||state.rangeStart!==d.start||state.rangeStart+state.range!==d.end||a===d.start&&b===d.end){
+   renderMatrix();
+   if(edge&&type==='pointerup')matrix.querySelector('[data-loop-edge="'+edge+'"]')?.focus({preventScroll:true});
+   return;
+  }
+  applyLoop(a,b,edge);
+ });
+
  if(!wrap)return;
  const paint=document.createElement('button');paint.type='button';paint.id='rdGridPaint';
  paint.textContent='Touch Paint';paint.setAttribute('aria-pressed','false');
