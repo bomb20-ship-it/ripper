@@ -2,6 +2,12 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Cloud sample playback
+
+- **[Cloud Kits](https://ripper-cloud-kits.davidskiba.chatgpt.site):** All 78 sounds in the 606, 808 and 909 kits now stream from a separate cloud file host. The audio samples were not added to GitHub.
+- **[Main Ripper](https://bomb20-ship-it.github.io/ripper/ux.html):** Open **Studio → Audio Bank → Cloud Kits** to switch kits without changing the pattern or BPM.
+- **My Cloud** accepts up to six direct HTTPS audio URLs from a host that allows browser playback. Google Drive sharing pages and private cloud files aren’t supported.
+
 ## December 18, 2026 · Main update
 
 - **[Main Ripper](https://bomb20-ship-it.github.io/ripper/ux.html):** Released sticky controls, video pads and optional Record Hits, cue dragging, sequencer paint, and the full spectrogram tools (Freeze, cursor, demo and PNG export).

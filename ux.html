@@ -265,7 +265,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 <div class="shell">
 <aside class="left">
  <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button></div><p class="tiny muted drop-help">Drop a video on any source.</p><div id="decks"></div>
- <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Google Drive</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop audio on slots A–F.</p><div id="samples"></div></div>
+ <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop audio on slots A–F.</p><div id="samples"></div></div>
  <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Name current pattern</button></div>
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
 </aside>
@@ -3778,41 +3778,38 @@ document.addEventListener('DOMContentLoaded',()=>{
  });
 },{once:true});
 </script>
-<script type="application/json" id="rdDriveCatalog">{"kits":{"606":[{"name":"606bass.wav","id":"1RD2pNqjplYc5ro9SsUXfordB6MFBouKQ"},{"name":"606bassacc.wav","id":"1US95Sk7kbYhvYK1UwMkDGvfESaKMwnk4"},{"name":"606chat.wav","id":"163ALx4KSJqpw7CUdg6CbPm_VR0pEe6yz"},{"name":"606chatacc.wav","id":"1wyQf_UmOWjXFg6H8bAOtUXzgsOeNdGYc"},{"name":"606cymbal.wav","id":"1B8EHagcgpNQaoWVpRxMJDKcNOfFlHSwd"},{"name":"606cymbalacc.wav","id":"1mRm7isyCkp3weTPM0t1aTmbHgTbttEzZ"},{"name":"606htom.wav","id":"1GyAaxwC3OkUOEfqUeSsyqDeWnLpPslyU"},{"name":"606htomacc.wav","id":"16D1WqkG93wtEbDO0wJIzCK5-f8SE_9n2"},{"name":"606ltom.wav","id":"1Y-5MeUCfZzo8jxdQyQoXbOggb1H8slxr"},{"name":"606ltomacc.wav","id":"1YBLLULdA72SgOBUTxhY6E0wyVSQP4qXi"},{"name":"606ohat.wav","id":"1IQK_Ws5hXv-dQqIItFZqDhUtZXgU9Qaw"},{"name":"606ohatacc.wav","id":"11Yg21yhgyMa6RXG5JIliMzv73gH_Y2CY"},{"name":"606snare.wav","id":"1HhiAFFObMnvN044A9ll6hqsg8SAi_fx5"},{"name":"606snareacc.wav","id":"1WNJHBS_wR4oqCVilsNb0SzvK4oKuGDgG"}],"808":[{"name":"808 BD 08 - 1A.wav","id":"1faCzQE0zMorh0eP2u-WkYUazDQgx8brB"},{"name":"808 BONGO D - 4B.wav","id":"1quadZJ1j9jXy4Q4NviL_WOBZqBHEvLO5"},{"name":"808 BONGO H - 7A.wav","id":"1qHm3VZDk_0hkZltTuEJRHH5DcAe09HBG"},{"name":"808 BONGO HM - 4A.wav","id":"1NCEPqtP_m-rSC2v-2LeVCs7tBMbpWrdd"},{"name":"808 BONGO L.wav","id":"1Y9smbiAO_G8QM18nC0Sm3_OrJWW2RhYX"},{"name":"808 BONGO M1 - 4A.wav","id":"14422rMzYoQVyu6uwDJ-h0o3VNU6Ok0MU"},{"name":"808 BONGO M2 - 4A.wav","id":"1UF769F31GGenKjR85P1RPaS66UrM_R5D"},{"name":"808 CLAP.wav","id":"1MVsa0JZFKz2DBqeNmVXGvIMJNb8az0FG"},{"name":"808 COWBELL - 12A.wav","id":"1kFX-0cngTjZS0gxxdGTmQAEztXcDx6nk"},{"name":"808 CYMBAL 1 - 6A.wav","id":"15YO-EGJ96sU2hjPi3jeGbS0AOWRfmzZe"},{"name":"808 CYMBAL 2 - 4A.wav","id":"1C3Agz_YFeH8U-JkIH35PfIOEYMpotou4"},{"name":"808 HIHAT 1 - 4A.wav","id":"1Upp-1vZhHhy5D019EDiEujC3I6TwUxdD"},{"name":"808 HIHAT 2 - 4A.wav","id":"1J-VNMio0dsQXTMnYHSDgd_CocVYgW6L5"},{"name":"808 HIHAT 3 - 4A.wav","id":"1k-uWJ2Xe-Ybw5CLS-MGOSmcd6V1uHcaG"},{"name":"808 HIHAT 4.wav","id":"1l0cd4nW2xcw03ipobezroExjKKFf3e-8"},{"name":"808 MARACAS - 4A.wav","id":"1mWxi9K5O3pFXW04Hhnl_-GkxYGqlc0W7"},{"name":"808 SD 01 - 4A.wav","id":"1aalONyQyS1BPnA4zmn7u0ixwi4rUwpo6"},{"name":"808 SD 02 - 4A.wav","id":"14VK724VQNhT26dAaPDenfwdnzoy8LXMC"},{"name":"808 SD 03 - 4A.wav","id":"1GSMOmAxSGTh9M0LgbnUcx4zxsCSJJBE-"},{"name":"808 SD 04 - 4A.wav","id":"1fwFQedqwsgFnVjAnjlL-mf5YLsSJBYAK"},{"name":"808 SD 05 - 4A.wav","id":"1RKiHT3WKzsX_nWENupFypOH_pWhWmu-w"},{"name":"808 SD 06 - 4A.wav","id":"1inT80lRfnYned2LhDPY-QnvVQyI-CR7o"},{"name":"808 SD 07 - 4A.wav","id":"1pS4OaTkE_Db1knuXDvHNmfnTYUkegJSh"},{"name":"808 SD 08 - 4A.wav","id":"1IY3RndVMVwZxhQu4-5lvTs4y044ywgKz"},{"name":"808 SHAKE - 4A.wav","id":"1TKZLiLsOlyK7e--CllqkQ4IdUcMD3LuB"},{"name":"808 BD 01 - 4A.wav","id":"1VbFpnYwiWZ5AoFsthTN1rPkQmKtAZlnD"},{"name":"808 BD 02.wav","id":"1MvzAf4rhm5HhFsPxodFJ1oGCwPCjPvem"},{"name":"808 BD 03.wav","id":"1_inSQj59wiHyjW_b0wzudfFjtaRHU4xq"},{"name":"808 BD 04.wav","id":"1rl4zsgDFtItrFlvDqdV-UIRXN92feG9P"},{"name":"808 BD 05 - 1A.wav","id":"14F177bC5T9rP_9O4Ei8gpo2fPJOZvqZZ"},{"name":"808 BD 06 - 1A.wav","id":"10sOAJqsmKqnXi6m6J9T0ai_O9akfNwq_"},{"name":"808 BD 07.wav","id":"1eZ8dBvju9LfDt91JLv4PfM_wbcSVbIPa"}],"909":[{"name":"909 BD 04.wav","id":"1g-aK7vohkFYu6fWCHWxREK3sqUo77_Fx"},{"name":"909 BD 05 - .wav","id":"1ZAhcb0BUnMRMtQd_ll2S5y5jnCqvvIzl"},{"name":"909 BD 06.wav","id":"1gJz5TVpLhEFMB51rNP_hsqa8WggGNbWb"},{"name":"909 BD 07.wav","id":"1hcmREvUrAMaxOxvyQQ4iiEftVPXZCBXO"},{"name":"909 BD 08 .wav","id":"1vLLHaGfXkZrPyPGrxQZEcJ52B-7R5Z9R"},{"name":"909 CLAP .wav","id":"19D-5jRiLQ6c4wYgDPlUss-qcti7psAuP"},{"name":"909 CRASH.wav","id":"1AR3mYZ2PYORA8CvA0af9oWzhBQZ1eACM"},{"name":"909 HIHAT .wav","id":"1IM_BWezeVjccIG47NcHveNLtxDb2JeGy"},{"name":"909 OPEN HH1 .wav","id":"1BJihyoR3ohhglDtcV8Jv8uTMpjs22HRD"},{"name":"909 OPEN HH2.wav","id":"1RzNWhJbylEMqvNcag7hXLIcco7lRC7gz"},{"name":"909 SD 01.wav","id":"1f1M9Q2IIWn4UfAaCKTAouao36b9WPLjx"},{"name":"909 SD 02.wav","id":"1Y4AwNCBmS8HS1n9WBthHTy2KsMrGa_7j"},{"name":"909 SD 03.wav","id":"18UbsTYzIOq8cfpaNa47zC7_WYt65eBN0"},{"name":"909 SD 04.wav","id":"1hGbhGZxxRjBv8S8-FBIKfxG1wC_8HdAl"},{"name":"909 SD 05.wav","id":"13jtT-musNWP5H60LthYZQWqunLhCFlk_"},{"name":"909 SD 06 .wav","id":"1AFCnvnyjMSmngkVTKOmj43ySs-rKmnL_"},{"name":"909 SD 07.wav","id":"1ILiyUDpqtOAoK9-5RMHREcrIH00Wzk1w"},{"name":"909 SD 08.wav","id":"17tflqDeH94yrHGEg8ibXnlxYI1y4C8qI"},{"name":"909 SD 09.wav","id":"1bZC4fBy7dIUq0crYms8nqV3fh9Saoc81"},{"name":"909 SD 10 .wav","id":"1BbfGVVRhxMOk3rveyqXvYx-Mjxo0sGng"},{"name":"909 SD 11.wav","id":"1RW2dzLuSe1oBtBzEKJOA_q9zOEq5Q3g2"},{"name":"909 SD 12.wav","id":"1W4hWZK43Tf_5_egTH3qLaa49fh9MN5QH"},{"name":"909 SD 13.wav","id":"1QCJb7uoY2iGhwqOiZqSo-yUs_mvOxY4U"},{"name":"909 SD 14 .wav","id":"1yPvOJ9ZXsf9uQVUXAQabuPIyaaB1Yxhe"},{"name":"909 SD 15.wav","id":"1MfRBvsewrfvdbpISSd9mzTnBzVgVhK8s"},{"name":"909 SD 16.wav","id":"1l3TVNi5ixZnyOrzxbD3huRfBxsSEMi3K"},{"name":"909 TOM HIGH.wav","id":"1OdJJqqg0JtkuO7q3bqKmtvdIp_BiLCr3"},{"name":"909 TOM LOW.wav","id":"1fOb5bZ_gQhYJlKQumoK3lKdcvpJilKxG"},{"name":"909 TOM MID .wav","id":"1OTFs7VWm0fSFP7CgVKgQJuUR7UOou3_8"},{"name":"909 BD 01.wav","id":"1gyhmfUx3hIZt03bSwiw3LNCKew5G1EQw"},{"name":"909 BD 02.wav","id":"1UxNLQ5h-VeHxTVaSGCNwx2XuA1ZCtmS0"},{"name":"909 BD 03.wav","id":"1FeOOUavkAPpjHcIR7qbVwkGn4K-7OnLd"}]},"sel":{"606":["606bass.wav","606snare.wav","606chat.wav","606ltom.wav","606ohat.wav","606htom.wav"],"808":["808 BD 01 - 4A.wav","808 SD 01 - 4A.wav","808 HIHAT 1 - 4A.wav","808 CLAP.wav","808 CYMBAL 1 - 6A.wav","808 COWBELL - 12A.wav"],"909":["909 BD 01.wav","909 SD 01.wav","909 HIHAT .wav","909 CLAP .wav","909 OPEN HH1 .wav","909 TOM LOW.wav"]}}</script>
+<script type="application/json" id="rdDriveCatalog">{"kits":{"606":[{"name":"606bass.wav","asset":"606-00","id":"606-00"},{"name":"606bassacc.wav","asset":"606-01","id":"606-01"},{"name":"606chat.wav","asset":"606-02","id":"606-02"},{"name":"606chatacc.wav","asset":"606-03","id":"606-03"},{"name":"606cymbal.wav","asset":"606-04","id":"606-04"},{"name":"606cymbalacc.wav","asset":"606-05","id":"606-05"},{"name":"606htom.wav","asset":"606-06","id":"606-06"},{"name":"606htomacc.wav","asset":"606-07","id":"606-07"},{"name":"606ltom.wav","asset":"606-08","id":"606-08"},{"name":"606ltomacc.wav","asset":"606-09","id":"606-09"},{"name":"606ohat.wav","asset":"606-10","id":"606-10"},{"name":"606ohatacc.wav","asset":"606-11","id":"606-11"},{"name":"606snare.wav","asset":"606-12","id":"606-12"},{"name":"606snareacc.wav","asset":"606-13","id":"606-13"}],"808":[{"name":"808 BD 08 - 1A.wav","asset":"808-00","id":"808-00"},{"name":"808 BONGO D - 4B.wav","asset":"808-01","id":"808-01"},{"name":"808 BONGO H - 7A.wav","asset":"808-02","id":"808-02"},{"name":"808 BONGO HM - 4A.wav","asset":"808-03","id":"808-03"},{"name":"808 BONGO L.wav","asset":"808-04","id":"808-04"},{"name":"808 BONGO M1 - 4A.wav","asset":"808-05","id":"808-05"},{"name":"808 BONGO M2 - 4A.wav","asset":"808-06","id":"808-06"},{"name":"808 CLAP.wav","asset":"808-07","id":"808-07"},{"name":"808 COWBELL - 12A.wav","asset":"808-08","id":"808-08"},{"name":"808 CYMBAL 1 - 6A.wav","asset":"808-09","id":"808-09"},{"name":"808 CYMBAL 2 - 4A.wav","asset":"808-10","id":"808-10"},{"name":"808 HIHAT 1 - 4A.wav","asset":"808-11","id":"808-11"},{"name":"808 HIHAT 2 - 4A.wav","asset":"808-12","id":"808-12"},{"name":"808 HIHAT 3 - 4A.wav","asset":"808-13","id":"808-13"},{"name":"808 HIHAT 4.wav","asset":"808-14","id":"808-14"},{"name":"808 MARACAS - 4A.wav","asset":"808-15","id":"808-15"},{"name":"808 SD 01 - 4A.wav","asset":"808-16","id":"808-16"},{"name":"808 SD 02 - 4A.wav","asset":"808-17","id":"808-17"},{"name":"808 SD 03 - 4A.wav","asset":"808-18","id":"808-18"},{"name":"808 SD 04 - 4A.wav","asset":"808-19","id":"808-19"},{"name":"808 SD 05 - 4A.wav","asset":"808-20","id":"808-20"},{"name":"808 SD 06 - 4A.wav","asset":"808-21","id":"808-21"},{"name":"808 SD 07 - 4A.wav","asset":"808-22","id":"808-22"},{"name":"808 SD 08 - 4A.wav","asset":"808-23","id":"808-23"},{"name":"808 SHAKE - 4A.wav","asset":"808-24","id":"808-24"},{"name":"808 BD 01 - 4A.wav","asset":"808-25","id":"808-25"},{"name":"808 BD 02.wav","asset":"808-26","id":"808-26"},{"name":"808 BD 03.wav","asset":"808-27","id":"808-27"},{"name":"808 BD 04.wav","asset":"808-28","id":"808-28"},{"name":"808 BD 05 - 1A.wav","asset":"808-29","id":"808-29"},{"name":"808 BD 06 - 1A.wav","asset":"808-30","id":"808-30"},{"name":"808 BD 07.wav","asset":"808-31","id":"808-31"}],"909":[{"name":"909 BD 04.wav","asset":"909-00","id":"909-00"},{"name":"909 BD 05 - .wav","asset":"909-01","id":"909-01"},{"name":"909 BD 06.wav","asset":"909-02","id":"909-02"},{"name":"909 BD 07.wav","asset":"909-03","id":"909-03"},{"name":"909 BD 08 .wav","asset":"909-04","id":"909-04"},{"name":"909 CLAP .wav","asset":"909-05","id":"909-05"},{"name":"909 CRASH.wav","asset":"909-06","id":"909-06"},{"name":"909 HIHAT .wav","asset":"909-07","id":"909-07"},{"name":"909 OPEN HH1 .wav","asset":"909-08","id":"909-08"},{"name":"909 OPEN HH2.wav","asset":"909-09","id":"909-09"},{"name":"909 SD 01.wav","asset":"909-10","id":"909-10"},{"name":"909 SD 02.wav","asset":"909-11","id":"909-11"},{"name":"909 SD 03.wav","asset":"909-12","id":"909-12"},{"name":"909 SD 04.wav","asset":"909-13","id":"909-13"},{"name":"909 SD 05.wav","asset":"909-14","id":"909-14"},{"name":"909 SD 06 .wav","asset":"909-15","id":"909-15"},{"name":"909 SD 07.wav","asset":"909-16","id":"909-16"},{"name":"909 SD 08.wav","asset":"909-17","id":"909-17"},{"name":"909 SD 09.wav","asset":"909-18","id":"909-18"},{"name":"909 SD 10 .wav","asset":"909-19","id":"909-19"},{"name":"909 SD 11.wav","asset":"909-20","id":"909-20"},{"name":"909 SD 12.wav","asset":"909-21","id":"909-21"},{"name":"909 SD 13.wav","asset":"909-22","id":"909-22"},{"name":"909 SD 14 .wav","asset":"909-23","id":"909-23"},{"name":"909 SD 15.wav","asset":"909-24","id":"909-24"},{"name":"909 SD 16.wav","asset":"909-25","id":"909-25"},{"name":"909 TOM HIGH.wav","asset":"909-26","id":"909-26"},{"name":"909 TOM LOW.wav","asset":"909-27","id":"909-27"},{"name":"909 TOM MID .wav","asset":"909-28","id":"909-28"},{"name":"909 BD 01.wav","asset":"909-29","id":"909-29"},{"name":"909 BD 02.wav","asset":"909-30","id":"909-30"},{"name":"909 BD 03.wav","asset":"909-31","id":"909-31"}]},"sel":{"606":["606bass.wav","606snare.wav","606chat.wav","606ltom.wav","606ohat.wav","606htom.wav"],"808":["808 BD 01 - 4A.wav","808 SD 01 - 4A.wav","808 HIHAT 1 - 4A.wav","808 CLAP.wav","808 CYMBAL 1 - 6A.wav","808 COWBELL - 12A.wav"],"909":["909 BD 01.wav","909 SD 01.wav","909 HIHAT .wav","909 CLAP .wav","909 OPEN HH1 .wav","909 TOM LOW.wav"]}}</script>
 <script>
 (()=>{
 'use strict';
 const data=JSON.parse(document.getElementById('rdDriveCatalog').textContent);
-const localKey='ripper.drive.my-kit.v1';
+const localKey='ripper.cloud.my-kit.v1';
 let lastKit='606';
 function getOwnKit(){try{return localStorage.getItem(localKey)||'';}catch{return '';}}
 function setOwnKit(s){try{localStorage.setItem(localKey,s);}catch{}}
 function parseOwnKit(raw){
- if(raw.length>3000)throw Error('Use up to six Drive links, one per line.');
+ if(raw.length>4500)throw Error('Use up to six direct audio links, one per line.');
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- if(lines.length<1||lines.length>6)throw Error('Enter one to six shareable Drive file links.');
+ if(lines.length<1||lines.length>6)throw Error('Enter one to six public audio file URLs.');
  const seen=new Set();
  return lines.map((line,i)=>{
   const pieces=line.split('|'),input=pieces.pop().trim(),label=pieces.join('|').trim().slice(0,70);
   let link;
-  try{link=new URL(input);}catch{throw Error('Line '+(i+1)+' needs a Google Drive file link.');}
-  const name='My Drive '+String.fromCharCode(65+i);
-  if(link.protocol!=='https:'||link.username||link.password||link.port||!['drive.google.com','drive.usercontent.google.com'].includes(link.hostname))
-   throw Error('Line '+(i+1)+' needs a Google Drive file link.');
-  const id=link.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)(?:\/|$)/)?.[1]||
-   (/^\/(?:open|uc|download)\/?$/.test(link.pathname)?link.searchParams.get('id'):null);
-  const resourceKey=link.searchParams.get('resourcekey')||'';
-  if(!id||!/^[A-Za-z0-9_-]{10,100}$/.test(id)||resourceKey&&!/^[A-Za-z0-9_-]{1,120}$/.test(resourceKey))
-   throw Error('Line '+(i+1)+' must link to a file, not a folder.');
-  if(seen.has(id))throw Error('Line '+(i+1)+' repeats a previous sample.');
-  seen.add(id);
-  return {id,name:label||name,resourceKey};
+  try{link=new URL(input);}catch{throw Error('Line '+(i+1)+' needs a direct HTTPS audio link.');}
+  if(link.protocol!=='https:'||link.username||link.password||link.port)
+   throw Error('Line '+(i+1)+' needs a direct HTTPS audio link without credentials.');
+  if(['drive.google.com','drive.usercontent.google.com'].includes(link.hostname))
+   throw Error('Google Drive share links do not allow playback inside this page. Use a direct audio link from your cloud host.');
+  link.hash='';
+  if(seen.has(link.href))throw Error('Line '+(i+1)+' repeats a previous sample.');
+  seen.add(link.href);
+  return {url:link.href,name:label||'My Cloud '+String.fromCharCode(65+i)};
  });
 }
 const urlFor=item=>{
- if(!/^[A-Za-z0-9_-]{10,100}$/.test(item.id))throw Error('Invalid sample ID.');
- return 'https://drive.usercontent.google.com/download?id='+encodeURIComponent(item.id)+'&export=download'+
-  (item.resourceKey?'&resourcekey='+encodeURIComponent(item.resourceKey):'');
+ if(item.url)return item.url;
+ if(!/^(?:606|808|909)-[0-9]{2}$/.test(item.asset))throw Error('Invalid sample ID.');
+ return 'https://ripper-cloud-kits.davidskiba.chatgpt.site/v1/samples/'+item.asset+'.wav';
 };
 function closeMedia(el){
  el.pause();el.removeAttribute('src');el.load();
@@ -3852,22 +3849,22 @@ async function prepare(item){
    finally{reader.releaseLock();}
    const blobURL=URL.createObjectURL(new Blob(chunks,{type}));
    return await openAudio(blobURL,false,5500);
-  }catch{throw Error(item.name+' did not open from Drive. Check that the link allows downloads and points to a playable audio file.');}
+  }catch{throw Error(item.name+' could not be read. Use a public direct audio link that allows playback from Ripper.');}
   finally{clearTimeout(timer);}
  }
 }
 function openDriveKit(){
- dialog('Google Drive · Drum kits',
- '<p class="muted">Streams WAVs from the shared Drive folders. Only the files you preview or load are requested. No WAVs are bundled here.</p>'+
- '<div class="row"><label for="rdKit">Kit</label> <select id="rdKit"><option>606</option><option>808</option><option>909</option><option value="own">My Drive</option></select></div>'+
- '<div id="rdDriveOwn" hidden><label for="rdDriveLinks">My Drive sample links</label>'+
- '<textarea id="rdDriveLinks" rows="6" maxlength="3000" spellcheck="false" placeholder="Kick | https://drive.google.com/file/d/…/view"></textarea>'+
- '<p class="tiny muted">One public audio file link per line, up to six. Optional: Name | link. Lines fill A–F in order. Folder links and private files aren’t supported. Links stay in this browser.</p></div>'+
+ dialog('Cloud sample kits',
+ '<p class="muted">The 606, 808 and 909 kits stream from Ripper’s external sample host. Only files you preview or load are requested.</p>'+
+ '<div class="row"><label for="rdKit">Kit</label> <select id="rdKit"><option>606</option><option>808</option><option>909</option><option value="own">My Cloud</option></select></div>'+
+ '<div id="rdDriveOwn" hidden><label for="rdDriveLinks">My Cloud audio links</label>'+
+ '<textarea id="rdDriveLinks" rows="6" maxlength="4500" spellcheck="false" placeholder="Kick | https://example.com/kick.wav"></textarea>'+
+ '<p class="tiny muted">One public direct audio URL per line, up to six. Optional: Name | link. Lines fill A–F in order. Your host must allow browser playback from Ripper. Links stay in this browser.</p></div>'+
  '<div class="row"><label for="rdClipPick">Sample</label> <select id="rdClipPick"></select></div>'+
  '<div class="row"><label for="rdDriveSlot">Slot</label> <select id="rdDriveSlot"></select></div>'+
  '<div class="row"><button id="rdAudition" type="button">Preview sample</button><button id="rdDriveOne" type="button">Load into slot</button>'+
  '<button id="rdDriveAll" class="primary" type="button">Load suggested A–F kit</button></div>'+
- '<p id="rdDriveStatus" class="muted" role="status"></p><p class="tiny muted">A–F loads keep your pattern and tempo. Reopen this menu to reload Drive samples after a refresh.</p>');
+ '<p id="rdDriveStatus" class="muted" role="status"></p><p class="tiny muted">A–F loads keep your pattern and tempo. Reopen this menu to reload cloud samples after a refresh.</p>');
  const {rdKit:kit,rdClipPick:pick,rdDriveSlot:slot,rdDriveStatus:stateLine,rdAudition:audition,rdDriveOne:one,rdDriveAll:all}=Object.fromEntries(
  ['rdKit','rdClipPick','rdDriveSlot','rdDriveStatus','rdAudition','rdDriveOne','rdDriveAll'].map(id=>[id,$(id)]));
  for(let i=0;i<6;i++)slot.add(new Option(String.fromCharCode(65+i),String(i)));
@@ -3881,22 +3878,22 @@ function openDriveKit(){
   const personal=kit.value==='own';
   own.hidden=!personal;
   pick.parentElement.hidden=personal;slot.parentElement.hidden=personal;audition.hidden=personal;one.hidden=personal;
-  all.textContent=personal?'Load my Drive kit':'Load suggested A–F kit';
+  all.textContent=personal?'Load my cloud kit':'Load suggested A–F kit';
   pick.replaceChildren(...(data.kits[kit.value]||[]).map(item=>new Option(item.name,item.id)));
-  stateLine.textContent=personal?'Add public file links from your own Drive.':data.kits[kit.value].length+' samples available from Drive.';
+  stateLine.textContent=personal?'Add direct audio links from your own cloud host.':data.kits[kit.value].length+' samples ready to load.';
  };
  kit.onchange=refresh;refresh();
  const selected=()=>data.kits[kit.value]?.find(i=>i.id===pick.value);
  audition.onclick=async()=>{
   const item=selected();if(!item)return;
   if(sample){closeMedia(sample);sample=null;}
-  const token={};audition.request=token;stateLine.textContent='Opening '+item.name+' from Drive…';
+  const token={};audition.request=token;stateLine.textContent='Opening '+item.name+'…';
   try{
    const {el}=await prepare(item);
    if(!active()||audition.request!==token){closeMedia(el);return;}
    sample=el;el.volume=.6;
    await el.play();
-   if(active()&&sample===el)stateLine.textContent='Playing '+item.name+' from Drive.';
+   if(active()&&sample===el)stateLine.textContent='Playing '+item.name+'.';
    else if(sample===el){closeMedia(el);sample=null;}
   }catch(e){if(active()&&audition.request===token)stateLine.textContent=e.name==='NotAllowedError'?'Preview was blocked by the browser. Load into a slot and use its audition button.':e.message;}
  };
@@ -3906,7 +3903,7 @@ function openDriveKit(){
   const prior=indices.map(i=>audioBank[i]),grid=state.grid;
   const controls=[audition,one,all,kit,pick,slot,links];
   controls.forEach(b=>b.disabled=true);
-  stateLine.textContent='Connecting to Drive…';
+  stateLine.textContent='Loading cloud audio…';
   try{
    const result=await Promise.allSettled(items.map(prepare));
    const good=result.filter(x=>x.status==='fulfilled').map(x=>x.value);
@@ -3923,7 +3920,7 @@ function openDriveKit(){
    syncAudioBank();renderAll();if(state.view==='mixer')renderMix();
    lastKit=kit.value;
    if(lastKit==='own')setOwnKit(links.value.trim());
-   const kitName=lastKit==='own'?'My Drive':lastKit;
+   const kitName=lastKit==='own'?'My Cloud':lastKit;
    stateLine.textContent=items.length>1?'Loaded '+kitName+' into A–'+String.fromCharCode(64+items.length)+'. Pattern and tempo unchanged.':'Loaded '+items[0].name+' into '+String.fromCharCode(65+indices[0])+'.';
    toast(stateLine.textContent);
   }finally{if(active())controls.forEach(b=>b.disabled=false);}
@@ -3945,7 +3942,7 @@ function bankWithDrive(){
  oldOpen();
  const bankActions=document.querySelector('#dialogBody .rsb-actions');
  if(!bankActions)return;
- const b=document.createElement('button');b.type='button';b.textContent='Google Drive';b.onclick=openDriveKit;bankActions.prepend(b);
+ const b=document.createElement('button');b.type='button';b.textContent='Cloud Kits';b.onclick=openDriveKit;bankActions.prepend(b);
 }
 $('audioSetup').onclick=$('loopOptions').onclick=bankWithDrive;
 })();
