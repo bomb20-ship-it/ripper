@@ -326,6 +326,8 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
   <div class="spec-history-legend"><span id="spectrumHistoryQuiet"></span><i aria-hidden="true"></i><span id="spectrumHistoryLoud"></span>
   <label><input id="spectrumCueOverlay" type="checkbox" checked> Cue markers</label></div>
   <button type="button" class="small" id="spectrumFreeze" disabled title="Hold the visible history without pausing playback">Freeze</button>
+  <button type="button" class="small" id="spectrumSavePng" hidden>Save PNG</button>
+  <span class="muted" id="spectrumSaveStatus" role="status"></span>
   <output class="muted spectrum-probe-read" id="spectrumProbeRead" aria-live="polite" hidden>Tap the plot to inspect it. Arrow keys move the cursor.</output>
   <p class="muted" id="spectrumCueInfo">Markers show cue triggers, not the exact instant audio arrived.</p>
  </div>
@@ -3062,6 +3064,50 @@ const labelHz=f=>f>=1000?Number((f/1000).toPrecision(2))+' kHz':Math.round(f)+' 
 const freezeButton=by('spectrumFreeze'),edgeLabel=by('spectrumHistoryEdge');
 let historyFrozen=false, probe=null, historyRange=[20,20000];
 const probeRead=by('spectrumProbeRead');
+const saveSpectrum=by('spectrumSavePng'),saveStatus=by('spectrumSaveStatus');
+function saveHistoryPng(){
+ if(!historyFrozen||lastSlot<0)return;
+ const shot=document.createElement('canvas'),out=shot.getContext('2d');
+ if(!out){saveStatus.textContent='Image export is not available in this browser.';return;}
+ const x=86,y=78,margin=24,showCues=cueToggle.checked,h=showCues?H:plotH,width=x+W+margin;
+ const axisY=y+h+21,legendY=axisY+24,notesY=legendY+37;
+ const height=notesY+(probe?60:34);
+ shot.width=width*2;shot.height=height*2;out.scale(2,2);
+ out.fillStyle='#10151c';out.fillRect(0,0,width,height);
+ function label(value,px,py,{size=13,color='#c5d0dc',align='left',bold=false}={}){
+  out.fillStyle=color;out.textAlign=align;
+  out.font=(bold?'bold ':'')+size+'px system-ui, sans-serif';
+  out.fillText(value,px,py);
+ }
+ label('RIPPER / LIVE SPECTRUM',margin,31,{size:20,color:'#eff7ff',bold:true});
+ label('Frozen snapshot · Full mix · Last 8 seconds',margin,54);
+ out.imageSmoothingEnabled=false;
+ out.drawImage(historyCanvas,0,0,W,h,x,y,W,h);
+ const [lo,hi]=historyRange;
+ for(const [hz,py] of [[hi,y+11],[Math.sqrt(lo*hi),y+plotH/2],[lo,y+plotH-4]])
+  label(labelHz(hz),x-10,py,{align:'right'});
+ if(showCues)for(let i=0;i<4;i++)label('V'+(i+1),x-10,y+plotH+14+i*19,{align:'right',color:color(i)});
+ ['−8 s','−6 s','−4 s','−2 s','Freeze point'].forEach((v,i)=>label(v,x+i*W/4,axisY,{align:i===0?'left':i===4?'right':'center'}));
+ for(let i=0;i<LUT.length;i++){
+  out.fillStyle='rgb('+LUT[i].join(',')+')';
+  out.fillRect(x+74+i,legendY-9,1,10);
+ }
+ label(limits.floor+' dBFS',x,legendY);label(limits.ceiling+' dBFS',x+341,legendY);
+ if(probe){
+  const [reading,nearby]=probeRead.textContent.split(' · Nearby trigger: ');
+  label('Cursor: '+reading,margin,notesY,{color:'#eff7ff'});
+  if(nearby)label('Nearby trigger: '+nearby,margin,notesY+19);
+ }
+ if(showCues)label('Cue markers show when Ripper triggered a cut, not precisely when the sound arrived.',margin,height-15,{size:11});
+ try{
+  const png=shot.toDataURL('image/png');
+  if(!png.startsWith('data:image/png;'))throw Error('PNG unavailable');
+  const link=document.createElement('a');
+  link.href=png;link.download='ripper-spectrum.png';document.body.append(link);link.click();link.remove();
+  saveStatus.textContent='PNG download requested.';
+ }catch{saveStatus.textContent='Couldn’t save the PNG in this browser.';}
+}
+saveSpectrum.onclick=saveHistoryPng;
 const probeHint='Tap the plot to inspect it. Arrow keys move the cursor.';
 function readProbe(){
  if(!historyFrozen||!probe){probeRead.textContent=probeHint;return;}
@@ -3102,7 +3148,8 @@ function syncFreeze(){
  freezeButton.disabled=lastSlot<0;
  historyCanvas.tabIndex=historyFrozen?0:-1;
  historyCanvas.classList.toggle('spectrum-inspecting',historyFrozen);
- probeRead.hidden=!historyFrozen;
+ probeRead.hidden=!historyFrozen;saveSpectrum.hidden=!historyFrozen;
+ if(!historyFrozen)saveStatus.textContent='';
  if(!historyFrozen){probe=null;readProbe();}
  freezeButton.textContent=historyFrozen?'Resume live':'Freeze';
  edgeLabel.textContent=historyFrozen?'Freeze point':'Now';
