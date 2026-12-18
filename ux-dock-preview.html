@@ -316,6 +316,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <canvas id="spectrumCanvas" width="780" height="250" role="img" aria-label="Live frequency spectrum, bass at left and treble at right"></canvas>
  <div class="spec-axis" id="spectrumAxis" aria-hidden="true"></div>
  <div id="spectrumHistory" hidden>
+  <p class="muted" id="spectrumDemoLabel" hidden><strong>Simulated demo.</strong> No sound is captured or played by the demo.</p>
   <div class="spec-history-graph">
    <div class="spec-history-hz"><span id="spectrumHistoryHigh"></span><span id="spectrumHistoryMid"></span><span id="spectrumHistoryLow"></span><div class="spec-history-lanes" aria-label="Cue lanes"><span>V1</span><span>V2</span><span>V3</span><span>V4</span></div></div>
    <div class="spec-history-main">
@@ -338,7 +339,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
   <div class="spec-range-row"><span>Level (dBFS)</span><input type="number" id="spectrumLowDb" aria-label="Minimum display level in dBFS" value="-85" min="-120" max="-1"><span>to</span><input type="number" id="spectrumHighDb" aria-label="Maximum display level in dBFS" value="-18" min="-119" max="0"><button type="button" class="small" id="spectrumReset">Reset</button></div>
   <p id="spectrumRangeStatus" class="muted" role="status">Display only. These controls don’t EQ or change the mix.</p>
  </details>
- <div class="spec-actions"><button type="button" class="primary" id="spectrumToggle">Start spectrum</button></div>
+ <div class="spec-actions"><button type="button" class="primary" id="spectrumToggle">Start spectrum</button> <button type="button" class="small" id="spectrumDemo">Try demo</button></div>
  <p id="spectrumStatus" class="muted" role="status">Choose this Ripper tab and turn on Share tab audio.</p>
 </section>
 <dialog id="dialog"><div class="dialog-head"><h3 id="dialogTitle"></h3><button id="closeDialog" class="icon">×</button></div><div class="dialog-body" id="dialogBody"></div></dialog><div class="toast hidden" id="toast"></div>
@@ -3062,6 +3063,29 @@ const LUT=Array.from({length:256},(_,i)=>{
 let historyEnabled=false,frames=Array(N),cueEvents=[],lastSlot=-1,historyBins=[],rangeKey='';
 const labelHz=f=>f>=1000?Number((f/1000).toPrecision(2))+' kHz':Math.round(f)+' Hz';
 const freezeButton=by('spectrumFreeze'),edgeLabel=by('spectrumHistoryEdge');
+const demoButton=by('spectrumDemo'),demoLabel=by('spectrumDemoLabel');
+let demoActive=false;
+function renderDemo(){
+ const [lo,hi]=historyRange;
+ frames=Array.from({length:N},(_,slot)=>({slot,vals:Float32Array.from({length:ROWS},(_,i)=>{
+  const t=(slot+.5)*STEP/1000,f=lo*Math.pow(hi/lo,(i+.5)/ROWS);
+  const local=(t%0.5)/0.5, note=[110,130.81,164.81,146.83][Math.floor(t/2)%4];
+  const spot=(hz,w)=>Math.exp(-Math.pow(Math.log2(f/hz)/w,2));
+  const bass=spot(55+55*Math.exp(-local*18),.35)*Math.exp(-local*3.5)*75;
+  const tone=Math.max(...[1,2,3,4,5].map(k=>spot(k*note,.11)*(49-k*4)))*(.6+.4*Math.sin(t*5)**2);
+  const hat=(t<4?.70:1)*spot(7900,1.08)*Math.exp(-((t%.25)/.25)*8)*65;
+  const clap=Math.floor(t*2)%2?spot(1900,2.1)*Math.exp(-local*8)*42:0;
+  return Math.min(-15,-97+Math.max(bass,tone,hat,clap)+3*Math.sin(slot*2.9+i*4.2));
+ })}));
+ cueEvents=Array.from({length:16},(_,i)=>({time:i*500+82,index:[0,1,0,2,0,1,0,3][i%8],cue:1+i%3}));
+ lastSlot=N-1;historyFrozen=true;
+ paintHistory(lastSlot);syncFreeze();
+}
+demoButton.onclick=()=>{
+ if(demoActive){clearHistory();return;}
+ if(current)return;
+ setHistory(true);demoActive=true;renderDemo();
+};
 let historyFrozen=false, probe=null, historyRange=[20,20000];
 const probeRead=by('spectrumProbeRead');
 const saveSpectrum=by('spectrumSavePng'),saveStatus=by('spectrumSaveStatus');
@@ -3080,7 +3104,7 @@ function saveHistoryPng(){
   out.fillText(value,px,py);
  }
  label('RIPPER / LIVE SPECTRUM',margin,31,{size:20,color:'#eff7ff',bold:true});
- label('Frozen snapshot · Full mix · Last 8 seconds',margin,54);
+ label(demoActive?'SIMULATED DEMO · No audio captured':'Frozen snapshot · Full mix · Last 8 seconds',margin,54);
  out.imageSmoothingEnabled=false;
  out.drawImage(historyCanvas,0,0,W,h,x,y,W,h);
  const [lo,hi]=historyRange;
@@ -3094,16 +3118,16 @@ function saveHistoryPng(){
  }
  label(limits.floor+' dBFS',x,legendY);label(limits.ceiling+' dBFS',x+341,legendY);
  if(probe){
-  const [reading,nearby]=probeRead.textContent.split(' · Nearby trigger: ');
+  const [reading,nearby]=probeRead.textContent.split(/ · Nearby (?:trigger|demo cue): /);
   label('Cursor: '+reading,margin,notesY,{color:'#eff7ff'});
-  if(nearby)label('Nearby trigger: '+nearby,margin,notesY+19);
+  if(nearby)label((demoActive?'Nearby demo cue: ':'Nearby trigger: ')+nearby,margin,notesY+19);
  }
- if(showCues)label('Cue markers show when Ripper triggered a cut, not precisely when the sound arrived.',margin,height-15,{size:11});
+ if(showCues)label(demoActive?'Demo cue markers are illustrative, not playback events.':'Cue markers show when Ripper triggered a cut, not precisely when the sound arrived.',margin,height-15,{size:11});
  try{
   const png=shot.toDataURL('image/png');
   if(!png.startsWith('data:image/png;'))throw Error('PNG unavailable');
   const link=document.createElement('a');
-  link.href=png;link.download='ripper-spectrum.png';document.body.append(link);link.click();link.remove();
+  link.href=png;link.download=demoActive?'ripper-spectrum-demo.png':'ripper-spectrum.png';document.body.append(link);link.click();link.remove();
   saveStatus.textContent='PNG download requested.';
  }catch{saveStatus.textContent='Couldn’t save the PNG in this browser.';}
 }
@@ -3124,7 +3148,7 @@ function readProbe(){
  }
  const reading=db===null?'no audio data':Number.isFinite(db)?'≈ '+Math.round(db)+' dBFS':'below analyzer floor';
  probeRead.textContent=seconds.toFixed(2)+' s before freeze · ≈ '+hz+' · '+reading
-  +(nearest?' · Nearby trigger: Video '+(nearest.index+1)+', Cue '+nearest.cue:'');
+  +(nearest?' · Nearby '+(demoActive?'demo cue':'trigger')+': Video '+(nearest.index+1)+', Cue '+nearest.cue:'');
 }
 function placeProbe(x,y){
  probe={x:Math.min(N-1,Math.max(0,x)),y:Math.min(ROWS-1,Math.max(0,y))};
@@ -3145,7 +3169,9 @@ historyCanvas.onkeydown=e=>{
  placeProbe((probe?.x??N-1)+move[0],(probe?.y??Math.floor(ROWS/2))+move[1]);
 };
 function syncFreeze(){
- freezeButton.disabled=lastSlot<0;
+ demoLabel.hidden=!demoActive;
+ demoButton.textContent=demoActive?'Exit demo':'Try demo';
+ freezeButton.hidden=demoActive;freezeButton.disabled=lastSlot<0;
  historyCanvas.tabIndex=historyFrozen?0:-1;
  historyCanvas.classList.toggle('spectrum-inspecting',historyFrozen);
  probeRead.hidden=!historyFrozen;saveSpectrum.hidden=!historyFrozen;
@@ -3155,7 +3181,7 @@ function syncFreeze(){
  edgeLabel.textContent=historyFrozen?'Freeze point':'Now';
 }
 freezeButton.onclick=()=>{
- if(!historyEnabled||lastSlot<0)return;
+ if(!historyEnabled||lastSlot<0||demoActive)return;
  if(historyFrozen)clearHistory();
  else{
   historyFrozen=true;
@@ -3166,21 +3192,22 @@ freezeButton.onclick=()=>{
  }
 };
 function clearHistory(){
- historyFrozen=false;
+ historyFrozen=false;demoActive=false;
  frames=Array(N);cueEvents=[];lastSlot=-1;
  historyCtx?.clearRect(0,0,W,H);
  syncFreeze();
  updateCueInfo();
 }
 function updateCueInfo(){
- const last=cueToggle.checked?cueEvents.at(-1):null,line=(historyFrozen?'Frozen · playback controls are unchanged. ':'')+(last?'Last trigger: Video '+(last.index+1)+' · Cue '+last.cue:'Markers show cue triggers, not the exact instant audio arrived.');
+ const last=cueToggle.checked?cueEvents.at(-1):null,line=(demoActive?'Sample data · ':historyFrozen?'Frozen · playback controls are unchanged. ':'')+(last?'Last trigger: Video '+(last.index+1)+' · Cue '+last.cue:'Markers show cue triggers, not the exact instant audio arrived.');
  if(cueInfo.textContent!==line)cueInfo.textContent=line;
 }
 function configureHistory(low,high){
  historyRange=[low,high];
  const key=low+':'+high+':'+current?.ctx?.sampleRate;
  if(key!==rangeKey){
-  rangeKey=key;clearHistory();
+  rangeKey=key;
+  if(demoActive)renderDemo();else clearHistory();
   if(current?.ctx){
    const ratio=current.ctx.sampleRate/current.analyser.fftSize, n=current.bins.length;
    historyBins=Array.from({length:ROWS},(_,i)=>{
@@ -3320,7 +3347,7 @@ function drawHistory(task){
   if(task.ctx&&task.ctx.state!=='closed')void task.ctx.close().catch(()=>{});
  }
  function stop(message=waiting){
-  const task=current;current=null;release(task);
+  const task=current;current=null;release(task);demoButton.disabled=false;
   button.textContent='Start spectrum';status.textContent=message;clear();clearHistory();
  }
  function draw(task){
@@ -3345,7 +3372,8 @@ function drawHistory(task){
   if(!navigator.mediaDevices?.getDisplayMedia){status.textContent='Tab audio capture is unavailable here. Try desktop Chrome or Edge.';return;}
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC){status.textContent='This browser cannot analyse tab audio.';return;}
-  const task={ctx:null,stream:null,source:null,frame:null};current=task;
+  if(demoActive)clearHistory();
+  const task={ctx:null,stream:null,source:null,frame:null};current=task;demoButton.disabled=true;
   button.textContent='Cancel';status.textContent=waiting;
   try{
    task.ctx=new AC();
