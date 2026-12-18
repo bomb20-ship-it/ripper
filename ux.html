@@ -138,6 +138,10 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #ripperSpectrum p{margin:6px 0;font-size:12px;line-height:1.45}
 #ripperSpectrum canvas{display:block;width:100%;height:125px;background:#101412;border-radius:5px}
 #ripperSpectrum .spec-axis{display:flex;justify-content:space-between;font-size:10px;color:#c1cac1;margin-top:3px}
+#ripperSpectrum .spec-settings{margin-top:7px}
+#ripperSpectrum .spec-settings summary{font-size:12px;cursor:pointer}
+#ripperSpectrum .spec-range-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px}
+#ripperSpectrum .spec-range-row input{width:77px;padding:4px}
 #ripperSpectrum .spec-actions{display:flex;align-items:center;gap:8px;margin-top:9px}
 </style>
 </head>
@@ -203,7 +207,13 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="row"><h3 id="spectrumTitle">Live spectrum · Full mix</h3><span class="spacer"></span><button type="button" class="small" id="spectrumClose" aria-label="Close live spectrum">Close</button></div>
  <p class="muted">Shows sound from this tab, including YouTube, drums and loops. Nothing is saved.</p>
  <canvas id="spectrumCanvas" width="780" height="250" role="img" aria-label="Live frequency spectrum, bass at left and treble at right"></canvas>
- <div class="spec-axis" aria-hidden="true"><span>40 Hz</span><span>100 Hz</span><span>1 kHz</span><span>10 kHz</span><span>16 kHz</span></div>
+ <div class="spec-axis" id="spectrumAxis" aria-hidden="true"></div>
+ <details class="spec-settings"><summary>Settings · Frequency and dB range</summary>
+  <div class="spec-range-row"><label for="spectrumPreset">Frequency view</label><select id="spectrumPreset"><option value="full">Full range</option><option value="bass">Sub and bass</option><option value="voice">Voice and mids</option><option value="high">Highs</option><option value="custom">Custom</option></select></div>
+  <div class="spec-range-row"><span>Frequency (Hz)</span><input type="number" id="spectrumLowHz" aria-label="Minimum frequency in hertz" value="20" min="9" max="19999"><span>to</span><input type="number" id="spectrumHighHz" aria-label="Maximum frequency in hertz" value="20000" min="10" max="20000"></div>
+  <div class="spec-range-row"><span>Level (dBFS)</span><input type="number" id="spectrumLowDb" aria-label="Minimum display level in dBFS" value="-85" min="-120" max="-1"><span>to</span><input type="number" id="spectrumHighDb" aria-label="Maximum display level in dBFS" value="-18" min="-119" max="0"><button type="button" class="small" id="spectrumReset">Reset</button></div>
+  <p id="spectrumRangeStatus" class="muted" role="status">Display only. These controls don’t EQ or change the mix.</p>
+ </details>
  <div class="spec-actions"><button type="button" class="primary" id="spectrumToggle">Start spectrum</button></div>
  <p id="spectrumStatus" class="muted" role="status">Choose this Ripper tab and turn on Share tab audio.</p>
 </section>
@@ -2910,6 +2920,45 @@ document.addEventListener('DOMContentLoaded',()=>{
  const panel=by('ripperSpectrum'),canvas=by('spectrumCanvas'),button=by('spectrumToggle'),status=by('spectrumStatus'),paint=canvas.getContext('2d');
  const waiting='Choose this Ripper tab and turn on Share tab audio.';
  let current=null;
+ const presets={full:[20,20000],bass:[20,200],voice:[150,4500],high:[4000,20000]};
+ const defaults={low:20,high:20000,floor:-85,ceiling:-18};
+ let limits={...defaults};
+ const settings=by('spectrumPreset'),loHz=by('spectrumLowHz'),hiHz=by('spectrumHighHz'),loDb=by('spectrumLowDb'),hiDb=by('spectrumHighDb'),axis=by('spectrumAxis'),hint=by('spectrumRangeStatus');
+ function activeHigh(){return current?.ctx?Math.min(limits.high,Math.floor(current.ctx.sampleRate/2)):limits.high;}
+ function rangeBins(binHz,n,low,high){
+  const edge=i=>low*Math.pow(high/low,i/36)/binHz;
+  return Array.from({length:36},(_,i)=>{
+   const a=Math.max(1,Math.min(n-1,Math.floor(edge(i))));
+   return [a,Math.min(n,Math.max(a+1,Math.ceil(edge(i+1))))];
+  });
+ }
+ function applyRange(){
+  const high=activeHigh();
+  const low=Math.min(limits.low,high-1);
+  if(current?.analyser)current.ranges=rangeBins(current.ctx.sampleRate/current.analyser.fftSize,current.bins.length,low,high);
+  axis.replaceChildren(...Array.from({length:5},(_,i)=>{
+   const e=document.createElement('span'), hz=low*Math.pow(high/low,i/4);
+   e.textContent=hz>=1000?Number((hz/1000).toPrecision(2))+' kHz':Math.round(hz)+' Hz';return e;
+  }));
+ }
+ function readSettings(){
+  const [low,high,floor,ceiling]=[loHz,hiHz,loDb,hiDb].map(x=>x.valueAsNumber);
+  if(!(low>=9&&high<=20000&&high>low&&floor>=-120&&ceiling<=0&&ceiling>floor)){
+   hint.textContent='Min must be below max. Use 9–20,000 Hz and −120 to 0 dBFS.';
+   return;
+  }
+  limits={low,high,floor,ceiling};applyRange();hint.textContent='Display only. These controls don’t EQ or change the mix.';
+ }
+ settings.addEventListener('change',()=>{
+  const vals=presets[settings.value];if(!vals)return;
+  loHz.value=vals[0];hiHz.value=vals[1];readSettings();
+ });
+ for(const el of [loHz,hiHz])el.addEventListener('change',()=>{settings.value='custom';readSettings();});
+ for(const el of [loDb,hiDb])el.addEventListener('change',readSettings);
+ by('spectrumReset').addEventListener('click',()=>{
+  settings.value='full';loHz.value=defaults.low;hiHz.value=defaults.high;loDb.value=defaults.floor;hiDb.value=defaults.ceiling;readSettings();
+ });
+ applyRange();
  let handle=null;
  try{
   if(navigator.mediaDevices?.setCaptureHandleConfig&&globalThis.crypto?.randomUUID){
@@ -2933,15 +2982,15 @@ document.addEventListener('DOMContentLoaded',()=>{
  function draw(task){
   if(current!==task)return;
   if(paint){
-   task.analyser.getByteFrequencyData(task.bins);
+   task.analyser.getFloatFrequencyData(task.bins);
    const ratio=canvas.width/36,h=canvas.height;
    clear();
    paint.fillStyle='#28322c';
    for(const f of [.25,.5,.75])paint.fillRect(0,h*f,canvas.width,1);
    paint.fillStyle='#b8f278';
    task.ranges.forEach(([a,b],i)=>{
-    let peak=0;for(let j=a;j<b;j++)peak=Math.max(peak,task.bins[j]);
-    const height=peak/255*(h-5);if(height>1)paint.fillRect(i*ratio+2,h-height,ratio-4,height);
+    let peak=-Infinity;for(let j=a;j<b;j++)peak=Math.max(peak,task.bins[j]);
+    const height=Math.max(0,Math.min(1,(peak-limits.floor)/(limits.ceiling-limits.floor)))*(h-5);if(height>1)paint.fillRect(i*ratio+2,h-height,ratio-4,height);
    });
   }
   task.frame=requestAnimationFrame(()=>draw(task));
@@ -2979,14 +3028,11 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(current!==task){release(task);return;}
    if(audio.readyState==='ended'||video.readyState==='ended'){stop('Tab sharing ended.');return;}
    task.analyser=task.ctx.createAnalyser();
-   task.analyser.fftSize=4096;task.analyser.smoothingTimeConstant=.7;task.analyser.minDecibels=-85;task.analyser.maxDecibels=-18;
+   task.analyser.fftSize=8192;task.analyser.smoothingTimeConstant=.7;
    task.source=task.ctx.createMediaStreamSource(new MediaStream([audio]));
    task.source.connect(task.analyser); // Never route capture back to the speakers.
-   task.bins=new Uint8Array(task.analyser.frequencyBinCount);
-   const binHz=task.ctx.sampleRate/task.analyser.fftSize;
-   const high=Math.min(16000,task.ctx.sampleRate*.49);
-   const edge=i=>40*Math.pow(high/40,i/36)/binHz;
-   task.ranges=Array.from({length:36},(_,i)=>[Math.floor(edge(i)),Math.min(task.bins.length,Math.max(Math.floor(edge(i))+1,Math.ceil(edge(i+1))))]);
+   task.bins=new Float32Array(task.analyser.frequencyBinCount);
+   applyRange();
    button.textContent='Stop spectrum';status.textContent='Listening to this tab. Start playback to see the mix.';
    draw(task);
   }catch(error){
