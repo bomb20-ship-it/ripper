@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## Cue map: source starts are not saved cues
+
+- Bare YouTube links no longer show an unsaved 0:00 position as a cue in the overview or zoom. An explicitly saved 0:00 cue still works.
+
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
 ## December 18, 2026 · Save, copy and move bar sets and steps

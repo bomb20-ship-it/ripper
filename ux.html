@@ -721,6 +721,11 @@ function renderMonitor(){
  $('solo').classList.toggle('active',state.solo);$('blackout').classList.toggle('active',state.blackout);
 }
 
+// A bare YouTube URL can start at zero without defining a cue.
+function isSourceStartPlaceholder(lane,n,seconds,entry){
+ return entry?.kind==='youtube'&&seconds===0&&
+  !Number.isFinite(state.cueOverrides[lane]?.[n-1])&&!Number.isFinite(state.cueFractions[lane]?.[n-1]);
+}
 function renderCue(){
  const lane=state.lane,index=state.assign[lane],s=sources[index],entry=videoDecks[index];
  const duration=s.duration||0, base=(state.pos[lane]||0)/100*duration;
@@ -728,19 +733,24 @@ function renderCue(){
  $('cueSource').style.color=color(index);$('cueTitle').textContent=s.name+' · pad '+laneKeys[lane];
  $('sourceDuration').textContent=duration?fmt(duration):'—';
  const seconds=cueAt(lane,state.segment,duration,entry?.start||0);
+ const sourceStart=duration&&isSourceStartPlaceholder(lane,state.segment,seconds,entry);
  $('marker').style.left=(duration?100*seconds/duration:0)+'%';
- $('cueTime').textContent=duration?fmt(seconds)+'.'+String(Math.floor(seconds*1000)%1000).padStart(3,'0'):'Load a video to set cues';
+ $('marker').style.visibility=sourceStart?'hidden':'';
+ $('cueTime').textContent=duration?(sourceStart?'Source start · no saved cue':fmt(seconds)+'.'+String(Math.floor(seconds*1000)%1000).padStart(3,'0')):'Load a video to set cues';
  $('cueSeg').textContent=String(state.segment).padStart(2,'0');
  $('cueSeconds').max=String(Math.max(0,duration-.001));$('cueSeconds').disabled=!duration;
  if(document.activeElement!==$('cueSeconds'))$('cueSeconds').value=duration?seconds.toFixed(3):'';
  $('cueAudition').disabled=!entry;$('cueCapture').disabled=!duration;
  $('cues').innerHTML=Array.from({length:10},(_,i)=>{
    const n=i+1,c=cueAt(lane,n,duration,entry?.start||0),custom=state.cueOverrides[lane]?.[i]!=null;
-   return '<button '+(!duration?'disabled ':'')+'class="'+(custom?'marked ':'')+(state.segment===n?'active':'')+'" data-cue="'+n+'" aria-label="Cue '+n+(duration?' at '+c.toFixed(3)+' seconds':'')+'" title="'+(duration?c.toFixed(3)+' seconds':'No video loaded')+'">'+String(n).padStart(2,'0')+'</button>';
+   const sourceStart=duration&&isSourceStartPlaceholder(lane,n,c,entry);
+   return '<button '+(!duration?'disabled ':'')+'class="'+(custom?'marked ':'')+(state.segment===n?'active':'')+'" data-cue="'+n+'" aria-label="'+(sourceStart?'Source start, no saved cue':'Cue '+n+(duration?' at '+c.toFixed(3)+' seconds':''))+'" title="'+(duration?(sourceStart?'Source start. Click the timeline to save a cue.':c.toFixed(3)+' seconds'):'No video loaded')+'">'+String(n).padStart(2,'0')+'</button>';
  }).join('');
  $('cues').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.segment=+b.dataset.cue;setPaint(String(state.segment));renderCue();previewSelectedCue();});
  const ticks=Array.from({length:10},(_,i)=>{
-   const x=duration?600*cueAt(lane,i+1,duration,entry?.start||0)/duration:i*60;
+   const t=cueAt(lane,i+1,duration,entry?.start||0);
+   if(duration&&isSourceStartPlaceholder(lane,i+1,t,entry))return '';
+   const x=duration?600*t/duration:i*60;
    return '<line x1="'+x+'" y1="0" x2="'+x+'" y2="40" stroke="'+color(index)+'" stroke-width="'+(i+1===state.segment?2:1)+'" opacity=".65"/>';
  }).join('');
  $('wave').innerHTML=ticks;
@@ -2356,7 +2366,8 @@ function renderCueDetail(lane,index,duration,seconds,entry){
  detail.dataset.key=key;detail.dataset.start=String(start);detail.dataset.span=String(span);
  detail.style.setProperty('--deck',color(index));
  $('cueDetailName').textContent='Pad '+laneKeys[lane]+' · Cue '+String(state.segment).padStart(2,'0');
- $('cueDetailTime').textContent=valid?preciseCueTime(seconds):'';
+ const sourceStart=valid&&isSourceStartPlaceholder(lane,state.segment,seconds,entry);
+ $('cueDetailTime').textContent=valid?(sourceStart?'Source start · no saved cue':preciseCueTime(seconds)):'';
  $('cueDetailHint').textContent=!valid?'Load a video with a known duration to edit its cues.':
   seconds<start||seconds>start+span?'Cue is outside this view. Click to move it here, or center the view on the cue.':
   'Click to place the cue. Arrow keys nudge it. Audition uses the Preview on click setting above; Preview cue always plays.';
@@ -2372,14 +2383,14 @@ function renderCueDetail(lane,index,duration,seconds,entry){
  const track=$('cueDetailTrack');
  track.tabIndex=valid?0:-1;track.setAttribute('aria-disabled',String(!valid));
  track.setAttribute('aria-valuemax',String(cap));track.setAttribute('aria-valuenow',seconds.toFixed(3));
- track.setAttribute('aria-valuetext',preciseCueTime(seconds));
+ track.setAttribute('aria-valuetext',sourceStart?'Source start, no saved cue':preciseCueTime(seconds));
  for(const [id,fraction] of [['cueDetailFrom',0],['cueDetailMid',.5],['cueDetailTo',1]])$(id).textContent=valid?preciseCueTime(start+span*fraction):'';
  const ticks=$('cueDetailTickLayer');
  if(!valid){ticks.replaceChildren();return}
  const marks=Array.from({length:9},(_,i)=>'<i class="cue-detail-tick" style="left:'+((i+1)*10)+'%"></i>');
  for(let n=1;n<=10;n++){
   const t=cueAt(lane,n,duration,entry?.start||0), x=(t-start)/span*100;
-  if(x<-.00001||x>100.00001)continue;
+  if(x<-.00001||x>100.00001||isSourceStartPlaceholder(lane,n,t,entry))continue;
   const current=n===state.segment;
   marks.push('<i class="cue-detail-mark'+(current?' current':'')+(x>93?' end':'')+
     '" style="left:'+Math.max(0,Math.min(99.7,x))+'%"><span>'+String(n).padStart(2,'0')+'</span></i>');
@@ -2400,7 +2411,7 @@ function applyDetailCue(value,pin=false){
  const current=cueAt(state.lane,state.segment,duration,videoDecks[index]?.start||0);
  const start=+detail.dataset.start, end=start+(+detail.dataset.span);
  if(pin||target>=start&&target<=end)detail.dataset.pinned='1';else delete detail.dataset.pinned;
- const changed=Math.abs(current-target)>1e-8;
+ const changed=Math.abs(current-target)>1e-8||isSourceStartPlaceholder(state.lane,state.segment,current,videoDecks[index]);
  if(changed&&setCueAt(target))previewSelectedCue(false,+$('cueZoomPreview').value);
  else renderCue();
  $('cueDetailSeconds').value=target.toFixed(3);
@@ -4228,7 +4239,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    const snap=zoom&&!e.shiftKey?Number(by('cueZoomSnap').value):0;
    d.value=Math.max(d.start,Math.min(limit,snap?Math.round(d.raw/snap)*snap:d.raw));
    const marker=zoom?track.querySelector('.cue-detail-mark.current'):by('marker');
-   if(marker)marker.style.left=(100*(d.value-d.start)/d.span)+'%';
+   if(marker){marker.style.visibility='';marker.style.left=(100*(d.value-d.start)/d.span)+'%';}
    by(zoom?'cueDetailTime':'cueTime').textContent=preciseCueTime(d.value);
   });
   const end=(e,cancel)=>{
