@@ -19,8 +19,9 @@
 #app.rl-ready[data-rl-tools=off] #rpoControls{display:none!important}
 #app.rl-ready[data-rl-cue=off] #rlStudioStage .cue-card{display:none!important}
 #app.rl-ready[data-rl-grid=off] #rlSequencer{display:none!important}
-#app.rl-ready[data-rl-output=off] #rlStudioStage .monitor{position:absolute!important;width:min(20rem,100%);height:12rem!important;visibility:hidden!important;pointer-events:none}
-#app.rl-ready[data-rl-output=off] #rlStudioStage .monitor *{visibility:hidden!important}
+#app.rl-ready[data-rl-output=off] #rlStudioStage .monitor,
+#app.rl-ready[data-rl-output=off] #performStage{position:absolute!important;width:min(20rem,100%);height:12rem!important;opacity:0!important;pointer-events:none!important}
+#app.rl-ready[data-rl-output=off] #performStage + .rl-resize{display:none!important}
 #app.rl-ready[data-rl-output=off] #rlStudioStage + .rl-resize{display:none!important}
 #app.rl-ready[data-rl-output=off] #rlStudioStage{flex-basis:auto!important;height:auto!important;min-height:0!important}
 #app.rl-ready[data-rl-output=off][data-rl-cue=off] #rlStudioStage{position:absolute;height:0!important;margin:0;padding:0;pointer-events:none}
@@ -71,3 +72,14 @@
 }
 
 #toast{pointer-events:none}
+
+#rlPanelStrip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+#rlPanelStrip [hidden]{display:none!important}
+#rlPanelStrip .rl-collapsed{display:flex;flex-wrap:wrap;gap:4px}
+#rlPanelStrip .rl-collapsed button{border-style:dashed}
+.rl-panel-min{flex:none;min-width:24px;min-height:23px;margin-left:4px;color:var(--muted)}
+#performStage > .rl-panel-min{position:absolute;z-index:4;left:9px;top:8px;min-width:28px;background:var(--panel)}
+#app.rl-ready[data-rl-arrange=off] #arrangeView,#app.rl-ready[data-rl-mixer=off] #mixerView{display:none!important}
+@media(max-width:620px){#rlPanelStrip button,.rl-panel-min{min-height:32px}}
+
+#app.ripper-quick.rl-ready[data-rl-output=off] #performView > #performStage + .rl-resize{display:none!important}

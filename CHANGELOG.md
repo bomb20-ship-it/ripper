@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## Minimize and restore Studio panels
+
+- Use the minus in panel headers and restore panels from the Panels bar. Collapse all can restore the previous layout or expand every panel. The Editor and Live Output windows have Minimize/Restore without stopping playback. Open the editor pop-out from the Sequence or Arrange header.
+
 ## Optional editor pop-out
 
 - Move Sequence and Arrange into one editing window without a second transport or audio engine. Docking restores both panels to the main page.

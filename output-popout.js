@@ -74,7 +74,15 @@
   if(closeWindow&&!child.closed)child.close();
   closing=false;
  }
- const outlet=new URL('output.html?v=1',location.href);
+ function isMinimized(){return Boolean(active()&&out.document.body.dataset.rpopMinimized==='true');}
+ function setMinimized(hide){
+  const node=active();if(!node)return;
+  const d=out.document,min=d.getElementById('rpopMinimize');if(!min)return;
+  hide=Boolean(hide);if(hide&&d.fullscreenElement)d.exitFullscreen()?.catch(()=>{});d.body.dataset.rpopMinimized=String(hide);node.inert=hide;
+  d.getElementById('rpopFull').disabled=hide;d.getElementById('rpopLayout').disabled=hide;
+  min.textContent=hide?'Restore output':'Minimize';min.setAttribute('aria-expanded',String(!hide));
+ }
+ const outlet=new URL('output.html?v=panel-minimize',location.href);
  function open(){
   if(out&&!out.closed){if(active())restore({closeWindow:true});else out.focus();return;}
   if(out)restore();
@@ -100,6 +108,7 @@
       child.addEventListener('pagehide',()=>{if(child===out)restore();},{once:true});
       const back=d.getElementById('rpopReturn'),full=d.getElementById('rpopFull'),layout=d.getElementById('rpopLayout');
       [back,full,layout].forEach(b=>b.disabled=false);
+      const min=d.getElementById('rpopMinimize');if(min){min.disabled=false;min.onclick=()=>setMinimized(!isMinimized());}
       back.onclick=()=>restore({closeWindow:true});
       full.onclick=()=>{if(d.fullscreenElement){d.exitFullscreen()?.catch(()=>{});return;}monitor?.requestFullscreen?.()?.catch(()=>panelStatus('Fullscreen is unavailable in this window.'));};
       layout.onclick=()=>{state.layout=!state.layout;state.solo=false;renderMonitor();};
@@ -123,7 +132,7 @@
   const button=out&&!out.closed?out.document.getElementById('rpopLayout'):null;
   if(button)button.textContent=state.layout?'Single view':'4-up';
  }
- window.ripperPopout={active,targetWindow,requestAPI,resumeYT,cancelResume,labelLayout,embedError};
+ window.ripperPopout={active,targetWindow,requestAPI,resumeYT,cancelResume,labelLayout,embedError,setMinimized,isMinimized};
  if($('outWindow'))$('outWindow').onclick=open;
  const outbar=$('rpoControls')?.querySelector('.rpo-top');
  if(outbar){

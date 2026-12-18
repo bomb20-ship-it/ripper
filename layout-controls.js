@@ -15,21 +15,98 @@
   '<label class="rl-size" for="rlGridHeight" data-rl-studio><span>Sequencer height</span><output id="rlGridHeightText" for="rlGridHeight"></output><input id="rlGridHeight" type="range" min="240" max="1600" step="10"></label>'+
   '<label class="rl-size" for="rlGrid" data-rl-studio><span>Step size</span><output id="rlGridText" for="rlGrid"></output><input id="rlGrid" type="range" min="80" max="200" step="5"></label>'+
   '<div class="rl-checks" role="group" aria-label="Visible panels">'+
-  '<label data-rl-studio><input type="checkbox" data-rl-show="output"> Output</label><label data-rl-studio><input type="checkbox" data-rl-show="cue"> Cue map</label><label data-rl-studio><input type="checkbox" data-rl-show="grid"> Sequencer</label><label data-rl-studio><input type="checkbox" data-rl-show="sources"> Source sidebar</label><label data-rl-studio><input type="checkbox" data-rl-show="inspector"> Inspector</label><label><input type="checkbox" data-rl-show="tools"> Output controls</label></div>'+
+  '<label data-rl-studio><input type="checkbox" data-rl-show="output"> Output</label><label data-rl-studio><input type="checkbox" data-rl-show="cue"> Cue map</label><label data-rl-studio><input type="checkbox" data-rl-show="grid"> Sequencer</label><label data-rl-studio><input type="checkbox" data-rl-show="sources"> Source sidebar</label><label data-rl-studio><input type="checkbox" data-rl-show="inspector"> Inspector</label><label><input type="checkbox" data-rl-show="tools"> Output controls</label><label data-rl-studio><input type="checkbox" data-rl-show="arrange"> Arranger</label><label data-rl-studio><input type="checkbox" data-rl-show="mixer"> Mixer</label></div>'+
   '<p id="rlStatus" aria-live="polite">Layout is saved on this browser, separately from your remix.</p>';
  document.body.append(pop);
  const range=pop.querySelector('#rlHeight'),gridHeight=pop.querySelector('#rlGridHeight'),step=pop.querySelector('#rlGrid'),status=pop.querySelector('#rlStatus');
- const key='ripper.workspace.layout.v1', defaults={v:2,height:0,gridHeight:0,quickFocus:false,zoom:100,output:true,cue:true,grid:true,sources:true,inspector:true,tools:true};
+ const key='ripper.workspace.layout.v1', defaults={v:2,height:0,gridHeight:0,quickFocus:false,zoom:100,output:true,cue:true,grid:true,sources:true,inspector:true,tools:true,arrange:true,mixer:true};
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
- const studioKeys=['output','cue','grid','sources','inspector'];
+ const studioKeys=['output','cue','grid','sources','inspector','arrange','mixer'];
+ const allKeys=[...studioKeys,'tools'];
+ const names={output:'Output',cue:'Cue map',grid:'Sequencer',sources:'Sources',inspector:'Inspector',tools:'Output controls',arrange:'Arranger',mixer:'Mixer'};
+ const activeKeys=()=>isQuick()?['output','tools']:allKeys;
+ const detachedEditor=()=>typeof editorPop==='undefined'?null:editorPop;
+ const minimizeEditor=hide=>{if(typeof setEditorMinimized==='function')setEditorMinimized(hide);};
+ const strip=document.createElement('section');strip.id='rlPanelStrip';strip.setAttribute('aria-label','Panel visibility');
+ const createButton=(caption,action)=>{
+  const b=document.createElement('button');b.type='button';b.className='small';b.textContent=caption;b.onclick=action;return b;
+ };
+ const namesLabel=document.createElement('span');namesLabel.className='label';namesLabel.textContent='Panels';
+ const collapse=createButton('Collapse all',()=>bulk(false)),expand=createButton('Expand all',()=>bulk(true));
+ const previous=createButton('Restore previous layout',restorePrevious);
+ const collapsed=document.createElement('span');collapsed.className='rl-collapsed';collapsed.setAttribute('aria-label','Restore individual panels');
+ strip.append(namesLabel,collapse,expand,previous,collapsed);
+ const nav=app.querySelector('.nav');if(nav)nav.after(strip);else header.after(strip);
+ const restoreButtons=new Map(allKeys.map(k=>{
+  const b=createButton('+ '+names[k],()=>setPanel(k,true,true));
+  b.setAttribute('aria-label','Restore '+names[k]);collapsed.append(b);return [k,b];
+ }));
+ let snapshot=null;
+ function keepVideoMounted(k){
+  if(k!=='output')return;
+  for(const node of [stage.querySelector('.monitor'),performStage])if(node)node.inert=!prefs.output;
+ }
+ function setPanel(k,visible,go=false){
+  if(!allKeys.includes(k))return;
+  prefs[k]=visible;
+  if(visible&&go&&!isQuick()){
+   const view=k==='cue'||k==='grid'?'sequence':k==='arrange'||k==='mixer'?k:null;
+   if(view){
+    if(view==='arrange'&&detachedEditor()){setPoppedEditorView('arrange',true);minimizeEditor(false);}
+    else if(view==='sequence'&&k==='grid'&&detachedEditor()){setPoppedEditorView('sequence',true);minimizeEditor(false);}
+    else if(state.view!==view)switchView(view,true);
+   }else if(k==='output'&&state.view!=='sequence'&&state.view!=='perform'){switchView('sequence',true);}
+  }
+  status.textContent=visible?names[k]+' restored.':names[k]+' minimized. Playback stays unchanged.';
+  apply();
+  if(!visible)restoreButtons.get(k)?.focus({preventScroll:true});
+  if(visible&&go&&!isQuick())panelToggles.get(k)?.[0]?.focus({preventScroll:true});
+ }
+ function bulk(visible){
+  const keys=activeKeys();
+  if(!visible&&!snapshot)snapshot={values:Object.fromEntries(keys.map(k=>[k,prefs[k]])),editor:detachedEditor()?.minimized,output:window.ripperPopout?.isMinimized?.()};
+  if(visible)snapshot=null;
+  keys.forEach(k=>{prefs[k]=visible;});
+  minimizeEditor(!visible);window.ripperPopout?.setMinimized?.(!visible);
+  status.textContent=visible?'Panels expanded.':'Panels minimized. Playback stays unchanged.';
+  apply();
+  (visible?collapse:previous).focus({preventScroll:true});
+ }
+ function restorePrevious(){
+  if(!snapshot)return;
+  const before=snapshot;snapshot=null;
+  Object.assign(prefs,before.values);
+  minimizeEditor(before.editor===true);window.ripperPopout?.setMinimized?.(before.output===true);
+  status.textContent='Previous layout restored.';
+  apply();collapse.focus({preventScroll:true});
+ }
+ const panelToggles=new Map();
+ function addMinimize(host,k,title=names[k]){
+  if(!host)return;
+  const b=createButton('−',()=>{
+   if(host.ownerDocument!==document&&detachedEditor()){minimizeEditor(true);return}
+   setPanel(k,false);
+  });
+  b.classList.add('rl-panel-min');b.title='Minimize '+title;b.setAttribute('aria-label',b.title);
+  host.append(b);
+  panelToggles.set(k,[...(panelToggles.get(k)||[]),b]);
+ }
+ addMinimize(stage.querySelector('.monitor .card-head'),'output');
+ addMinimize(performStage,'output');
+ addMinimize(stage.querySelector('.cue-card .card-head'),'cue');
+ addMinimize(seq.querySelector('.seq-top'),'grid');
+ addMinimize(app.querySelector('.left .section-head'),'sources');
+ addMinimize(app.querySelector('.right .section-head'),'inspector');
+ addMinimize(document.querySelector('#rpoControls .rpo-top'),'tools');
+ addMinimize(document.querySelector('#arrangeView .view-title'),'arrange');
+ addMinimize(document.querySelector('#mixerView .view-title'),'mixer');
  function sanitize(o){
   const next={...defaults};
-  for(const name of [...studioKeys,'tools'])if(typeof o?.[name]==='boolean')next[name]=o[name];
+  for(const name of allKeys)if(typeof o?.[name]==='boolean')next[name]=o[name];
   if(o?.height>0&&Number.isFinite(o.height)&&!(o.v!==2&&o.height===640&&o.grid===false&&o.cue===false))next.height=clamp(o.height,220,1600);
   if(o?.gridHeight>0&&Number.isFinite(o.gridHeight))next.gridHeight=clamp(o.gridHeight,240,1600);
   next.quickFocus=!!o?.quickFocus;
   if(Number.isFinite(o?.zoom))next.zoom=clamp(o.zoom,80,200);
-  if(!next.output&&!next.cue&&!next.grid)next.grid=true;
   return next;
  }
  let prefs={...defaults};
@@ -83,7 +160,7 @@
   const quick=isQuick();pop.dataset.mode=quick?'quick':'studio';
   app.dataset.rlFocus=quick?(prefs.quickFocus?'output':'normal'):prefs.output&&!prefs.cue&&!prefs.grid?'output':prefs.grid&&!prefs.cue&&!prefs.output?'grid':'normal';
   app.classList.add('rl-ready');app.dataset.rlMode=quick?'quick':'studio';
-  for(const name of [...studioKeys,'tools'])app.dataset['rl'+name[0].toUpperCase()+name.slice(1)]=prefs[name]?'on':'off';
+  for(const name of allKeys)app.dataset['rl'+name[0].toUpperCase()+name.slice(1)]=prefs[name]?'on':'off';
   app.style.setProperty('--rl-step-width',Math.round(16*prefs.zoom/100)+'px');
   app.style.setProperty('--rl-step-height',Math.round(21*prefs.zoom/100)+'px');
   app.classList.toggle('rl-custom-height',prefs.height>0);
@@ -98,6 +175,12 @@
   pop.querySelector('#rlGridHeightText').textContent=prefs.gridHeight?Math.round(prefs.gridHeight)+' px':'Auto';
   pop.querySelectorAll('[data-rl-show]').forEach(x=>{x.checked=prefs[x.dataset.rlShow];});
   bars.forEach(({grip,field,target})=>grip.setAttribute('aria-valuenow',String(Math.round(prefs[field]||target.getBoundingClientRect().height||360))));
+  keepVideoMounted('output');
+  const relevant=activeKeys();
+  for(const [k,b] of restoreButtons)b.hidden=!relevant.includes(k)||prefs[k];
+  expand.hidden=relevant.every(k=>prefs[k])&&!snapshot;
+  collapse.hidden=relevant.every(k=>!prefs[k]);
+  previous.hidden=!snapshot;
   if(!pop.hidden)position();
   if(write)save();
   requestAnimationFrame(quickTop);
@@ -115,14 +198,11 @@
  step.oninput=()=>{prefs.zoom=Number(step.value);apply();};
  gridHeight.oninput=()=>{prefs.gridHeight=Number(gridHeight.value);apply();};
  pop.querySelectorAll('[data-rl-show]').forEach(x=>{x.onchange=()=>{
-  const which=x.dataset.rlShow;prefs[which]=x.checked;
-  if(!prefs.output&&!prefs.cue&&!prefs.grid){prefs[which]=true;status.textContent='Keep at least one of Output, Cue map or Sequencer visible.';}
-  else status.textContent='Layout saved. Your remix stays unchanged.';
-  apply();
+  setPanel(x.dataset.rlShow,x.checked);
  };});
  pop.querySelectorAll('[data-rl-preset]').forEach(b=>{b.onclick=()=>{
   switch(b.dataset.rlPreset){
-   case 'reset': prefs={...defaults};break;
+   case 'reset': prefs={...defaults};snapshot=null;minimizeEditor(false);window.ripperPopout?.setMinimized?.(false);break;
    case 'output': prefs={...prefs,height:0,tools:false,quickFocus:true};if(!isQuick())Object.assign(prefs,{output:true,cue:false,grid:false,sources:false,inspector:false});break;
    case 'grid': Object.assign(prefs,{output:false,cue:false,grid:true,sources:false,inspector:false,zoom:130,gridHeight:0});break;
    case 'fullscreen': openGridFullscreen();return;
@@ -146,5 +226,6 @@
  window.addEventListener('resize',quickTop);
  document.getElementById('rqQuick')?.addEventListener('click',()=>apply(false));
  document.getElementById('rqStudio')?.addEventListener('click',()=>apply(false));
+ new MutationObserver(()=>{if(app.dataset.rlMode!==(isQuick()?'quick':'studio'))apply(false);}).observe(app,{attributes:true,attributeFilter:['class']});
  apply(false);
 })();
