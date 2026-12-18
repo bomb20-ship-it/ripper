@@ -2,6 +2,10 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Cue Map selection
+
+- Selecting a video now opens cues for a lane that plays it in the current range, before falling back to an unused lane. Cue edits still belong to individual lanes.
+
 ## December 18, 2026 · Cloud sample playback
 
 - **[Cloud Kits](https://ripper-cloud-kits.davidskiba.chatgpt.site):** All 78 sounds in the 606, 808 and 909 kits now stream from a separate cloud file host. The audio samples were not added to GitHub.
