@@ -327,7 +327,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="project-title">UNTITLED SESSION <span class="muted">/</span> 01</div>
  <div class="header-actions"><button id="recSeq" class="record optional" title="Preview only: sequence recording is not connected">● Seq rec (preview)</button><button id="recOut" class="record" title="Preview only: output recording is not connected">● Record (preview)</button><button id="outWindow" class="optional" title="Layout preview, not a second live output">↗ Output layout</button><button id="project">☰ Project</button></div>
 </header>
-<nav class="nav"><button class="workspace" data-view="perform">01 &nbsp; Perform</button><button class="workspace selected" data-view="sequence">02 &nbsp; Sequence</button><button class="workspace" data-view="arrange">03 &nbsp; Arrange</button><button class="workspace" data-view="mixer">04 &nbsp; Mixer</button><div class="nav-end"><span class="proto">UX CONCEPT · PLAYBACK SIMULATED</span><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
+<nav class="nav"><button class="workspace" data-view="perform">01 &nbsp; Perform</button><button class="workspace selected" data-view="sequence">02 &nbsp; Sequence</button><button class="workspace" data-view="arrange">03 &nbsp; Arrange</button><button class="workspace" data-view="mixer">04 &nbsp; Mixer</button><div class="nav-end"><button class="small" type="button" id="editorPopOut" title="Move the sequencer and arranger into a separate editing window">Editor pop-out ↗</button><span class="proto">UX CONCEPT · PLAYBACK SIMULATED</span><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left">
  <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button></div><p class="tiny muted drop-help">Drop a video on any source.</p><div id="decks"></div>
@@ -418,7 +418,8 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 </section>
 <dialog id="dialog"><div class="dialog-head"><h3 id="dialogTitle"></h3><button id="closeDialog" class="icon">×</button></div><div class="dialog-body" id="dialogBody"></div></dialog><div class="toast hidden" id="toast"></div>
 <script>
-const $=id=>document.getElementById(id), colors=['#f0cd57','#63cddd','#ec85b7','#85d7a1'];
+let editorPop=null;
+const $=id=>document.getElementById(id)||editorPop?.doc.getElementById(id), colors=['#f0cd57','#63cddd','#ec85b7','#85d7a1'];
 const VIDEO_VOLUME=100;
 const sources=[{name:'Superbooth',detail:'Live electronics',bpm:120,duration:432,thumb:''},{name:'Betty Boop',detail:'Minnie the Moocher',bpm:116,duration:275,thumb:''},{name:'Peak',detail:'Special Forces TV',bpm:130,duration:492,thumb:''},{name:'Upgrade',detail:'Movie trailer',bpm:120,duration:175,thumb:''}];
 const samples=['Amen Break','80s Beat','80s Drums','Frankenstein Break','Hybrid Breaks','Midnight City'];
@@ -774,7 +775,7 @@ function setPaint(v){
  if(/^([1-9]|10)$/.test(v)&&state.segment!==Number(v)){state.segment=Number(v);renderCue()}
 }
 function renderPalette(){$('videoPalette').innerHTML=Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="paint-button '+(state.paint===String(n)?'active':'')+'" data-paint="'+n+'">'+n+'</button>').join('');$('audioPalette').innerHTML=[...audioLetters,...(audioStep(state.paint)&&state.paint.length>1?[state.paint]:[])].map(s=>{const i=loopLetters.indexOf(s[0]),loop=i>=0;
- return '<button class="paint-button audio '+(loop?'rgh-paint-loop ':'')+(state.paint===s?'active':'')+'" data-paint="'+s+'"'+(loop?' data-loop-drop="'+i+'" title="Drop audio here or choose the loop event to paint"':' title="One-shot '+s+'"')+'>'+(loop?'Loop ':'')+s+'</button>'}).join('');document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>setPaint(b.dataset.paint));$('erase').classList.toggle('active',state.paint==='erase');$('erase').setAttribute('aria-pressed',String(state.paint==='erase'))}
+ return '<button class="paint-button audio '+(loop?'rgh-paint-loop ':'')+(state.paint===s?'active':'')+'" data-paint="'+s+'"'+(loop?' data-loop-drop="'+i+'" title="Drop audio here or choose the loop event to paint"':' title="One-shot '+s+'"')+'>'+(loop?'Loop ':'')+s+'</button>'}).join('');[$('videoPalette'),$('audioPalette')].flatMap(el=>[...el.querySelectorAll('[data-paint]')]).forEach(b=>b.onclick=()=>setPaint(b.dataset.paint));$('erase').classList.toggle('active',state.paint==='erase');$('erase').setAttribute('aria-pressed',String(state.paint==='erase'))}
 function loopBracketMarkup(){
  return '<span class="rl-loop-caption" aria-hidden="true">Loop</span><div class="steps-head rl-loop-rail" role="group" aria-label="Sequencer loop range" title="Drag either handle to trim. Drag the middle to move the loop. Each move snaps to a step.">'+
   '<div class="rl-loop-span'+(state.range<4?' tiny-loop':'')+'" id="seqLoopBracket" style="grid-column:'+(state.rangeStart+1)+' / '+(state.rangeStart+state.range+1)+'">'+
@@ -813,8 +814,8 @@ function stepRulerMarkup(){
   (i%4===0?String(Math.floor(i%16/4)+1):'·')+'</button>').join('')+'</div>';
 }
 function sequenceBarHeadings(){return '<div class="matrix-heading rseq-map-label">Beat grid</div><div class="steps-head rseq-bars" aria-hidden="true"><div>Bar 1</div><div>Bar 2</div></div>'}
-function renderMatrix(){let h=sequenceBarHeadings()+loopBracketMarkup()+'<div class="matrix-heading label" style="padding-top:5px">Lane / video</div>'+stepRulerMarkup();for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;document.querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;focusPaintLane(r);state.source=state.assign[r];state.ins='lane';renderAll()});document.querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});document.querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});document.querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
-function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;focusPaintLane(r);state.source=state.assign[r];state.step=c;state.ins='step';renderPalette();b.textContent=state.grid[r][c];b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));document.querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
+function renderMatrix(){let h=sequenceBarHeadings()+loopBracketMarkup()+'<div class="matrix-heading label" style="padding-top:5px">Lane / video</div>'+stepRulerMarkup();for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;$('matrix').querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;focusPaintLane(r);state.source=state.assign[r];state.ins='lane';renderAll()});$('matrix').querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});$('matrix').querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});$('matrix').querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
+function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;focusPaintLane(r);state.source=state.assign[r];state.step=c;state.ins='step';renderPalette();b.textContent=state.grid[r][c];b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));$('matrix').querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
 
 function field(label,html){return '<div class="field"><span class="label">'+label+'</span>'+html+'</div>'}
 function renderInspector(){document.querySelectorAll('[data-ins]').forEach(b=>b.classList.toggle('active',b.dataset.ins===state.ins));let s=sources[state.source],r=state.lane,c=state.step;let badge=state.ins==='source'?'SOURCE 0'+(state.source+1):state.ins==='step'?'STEP '+String(c+1).padStart(2,'0'):'LANE '+laneKeys[r];$('insBadge').textContent=badge;
@@ -858,7 +859,7 @@ function renderMix(){
  renderTempoRates();
 }
 function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();$('patternName').textContent='PATTERN 01 · '+state.pattern;updateUndo()}
-function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;for(let w of ['sequence','perform','arrange','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
+function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;for(let w of ['sequence','perform','arrange','mixer'])if(w!=='arrange'||!editorPop)$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
 const VIDEO_STARTER='Video Chops';
@@ -1005,7 +1006,7 @@ function runClock(){
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&state.mutes[item.owner])stopLoop(i);});
  clickBeat();
  pulseLiveVfx(state.playhead);
- document.querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));document.querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));document.querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));document.querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
+ $('matrix').querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));$('matrix').querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));$('matrix').querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));$('matrix').querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');for(let i=0;i<state.grid.length;i++){const event=state.grid[i][state.playhead];if(event)triggerLane(i,event)}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true){setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();}wakeSynth();}
@@ -1023,7 +1024,12 @@ function stop(){seqJumpTarget=null;if(state.playing)togglePlay();pauseMedia();st
 function mutate(){checkpoint();for(let i=0;i<14;i++){let r=Math.floor(Math.random()*8),c=Math.floor(Math.random()*32);state.grid[r][c]=state.grid[r][c]?'':String(1+Math.floor(Math.random()*4))}renderAll();toast('Pattern mutated · undo available')}
 function randomCue(){const duration=sources[state.assign[state.lane]].duration;if(!duration){toast('Load a video before setting its cues');return}setCueAt(Math.random()*Math.max(0,duration-.08));toast('Randomized cue '+state.segment+' on lane '+laneKeys[state.lane])}
 function randomAll(){checkpoint();state.cueFractions=emptyCueFractions();state.pos=state.pos.map(()=>Math.random()*100);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));renderAll();toast('All lane cue positions randomized')}
-function dialog(title,html){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('dialog').showModal()}
+function dialog(title,html){
+ const panel=$('dialog');
+ if(editorPop&&!panel.open)moveEditorDialog(panel,editorPop.doc.hasFocus()?editorPop.doc:null);
+ $('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;
+ if(!panel.open)panel.showModal();
+}
 function close(){$('dialog').close()}
 
 function preset(p){
@@ -1041,7 +1047,12 @@ function preset(p){
 }
 function loadDialog(){chooseMedia("video")}
 const actions={mutate,randomCue,randomAll,range:setRange,undo:undoAction,close,load:loadDialog,audition:()=>triggerLane(state.lane,state.ins==='step'?state.grid[state.lane][state.step]:String(state.segment),true),capture:captureMediaCue,resetCue:()=>{checkpoint();state.cueOverrides[state.lane][state.segment-1]=null;renderAll();toast('Reset cue '+state.segment+' to its default')},remap:()=>toast('Remap mode: choose a key (concept)'),muteLane:()=>{state.mutes[state.lane]=!state.mutes[state.lane];renderAll()},preset};
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));document.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{state.ins=b.dataset.ins;renderInspector();renderMatrix()});$('play').onclick=togglePlay;$('stop').onclick=stop;$('undo').onclick=undoAction;$('redo').onclick=redoAction;$('load').onclick=loadDialog;$('audioLoad').onclick=()=>chooseMedia('audio',0);$('audioSetup').onclick=$('loopOptions').onclick=()=>showSampleBank();$('videoLoopOptions').onclick=()=>openVideoLoopFit();
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+ const view=b.dataset.view;
+ if(editorPop&&view==='arrange'){setPoppedEditorView('arrange',true);return}
+ switchView(view);
+ if(editorPop&&view==='sequence')setPoppedEditorView('sequence');
+});document.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{state.ins=b.dataset.ins;renderInspector();renderMatrix()});$('play').onclick=togglePlay;$('stop').onclick=stop;$('undo').onclick=undoAction;$('redo').onclick=redoAction;$('load').onclick=loadDialog;$('audioLoad').onclick=()=>chooseMedia('audio',0);$('audioSetup').onclick=$('loopOptions').onclick=()=>showSampleBank();$('videoLoopOptions').onclick=()=>openVideoLoopFit();
 $('browse').onclick=()=>{const names=[VIDEO_STARTER,...Object.keys(musicRecipes)];dialog('Playback presets','<p class="muted">Video Chops plays your video slots in order 1, 2, 1, 2, 3, 4. The grooves below use the audio bank. Loading a preset replaces the grid; Undo restores it.</p><div class="preset-list">'+names.map((p,i)=>'<button data-preset="'+i+'">▶ '+p+'</button>').join('')+'</div>');document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>preset(names[+b.dataset.preset]))};$('savePattern').onclick=()=>{dialog('Save current pattern','<label class="label">Pattern name</label><input type="text" id="patSave" maxlength="100"><button class="primary" id="patSaveBtn" style="margin-top:12px">Save pattern</button>');$('patSave').value=state.pattern;$('patSaveBtn').onclick=()=>{state.pattern=$('patSave').value||'Untitled';renderAll();close();toast('Pattern named for this demo session')}};
 $('timeline').onclick=e=>{const rect=$('timeline').getBoundingClientRect();if(rect.width>0){delete $('cueDetail').dataset.pinned;if(setCueAt((e.clientX-rect.left)/rect.width*sources[state.assign[state.lane]].duration))previewSelectedCue()}};$('randomCue').onclick=randomCue;$('erase').onclick=()=>setPaint(state.paint==='erase'?savedLaneBrush(state.lane):'erase');$('mutate').onclick=mutate;$('clear').onclick=()=>{checkpoint();state.grid=state.grid.map(()=>Array(32).fill(''));renderAll();toast('Pattern cleared · undo available')};$('generate').onclick=()=>{dialog('Generate pattern','<div class="field"><span class="label">Lane</span><select id="genLane">'+laneKeys.map((k,i)=>'<option value="'+i+'">'+k+'</option>').join('')+'</select></div><div class="field"><span class="label">Instrument</span><select><option>Kick</option><option>Snare</option><option>Hi-hat</option></select></div><div class="field"><span class="label">Rhythm</span><select id="genPat"><option>Four on the Floor</option><option>Breakbeat / DnB</option><option>Trap Half-Time</option><option>Jungle Chop</option></select></div><div class="field"><span class="label">Fill / density</span><input id="genFill" type="range" value="65"></div><button class="primary" id="genApply">Generate into lane</button>');$('genApply').onclick=()=>{checkpoint();let r=+$('genLane').value,dens=+$('genFill').value/100,style=$('genPat').selectedIndex;state.grid[r]=state.grid[r].map((_,i)=>(style===0?i%4===0:style===1?i%8===0||i%8===5:style===2?i%16===8:i%3===0)&&Math.random()<dens?state.paint==='erase'?'1':state.paint:'');renderAll();close();toast('Generated in lane '+laneKeys[r])}};
 $('mapAll').onclick=()=>{checkpoint();state.pos=state.pos.map((_,i)=>i*100/16);renderAll();toast('16 lane cues evenly mapped')};$('fillAll').onclick=()=>{checkpoint();state.grid=state.grid.map((row,r)=>row.map((v,i)=>i===r?v||'1':v));renderAll();toast('Filled first 16 steps across lanes')};$('prevRange').onclick=()=>{state.rangeStart=Math.max(0,state.rangeStart-state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('nextRange').onclick=()=>{state.rangeStart=Math.min(32-state.range,state.rangeStart+state.range);state.playhead=state.rangeStart;renderRange();renderMatrix()};$('solo').onclick=()=>{state.solo=!state.solo;renderMonitor()};$('blackout').onclick=()=>{state.blackout=!state.blackout;renderMonitor()};$('gridMode').onclick=()=>{state.layout=!state.layout;state.solo=false;renderMonitor()};$('outWindow').onclick=()=>{dialog('Output window preview','<div style="height:300px;display:grid;grid-template-columns:1fr 1fr;gap:4px">'+sources.map(s=>'<div style="background-image:url('+s.thumb+');background-size:cover;background-position:center;border-radius:4px"></div>').join('')+'</div><p class="muted">The real application can keep a clean external output window separate from the control surface.</p>')};$('recSeq').onclick=()=>{$('recSeq').classList.toggle('rec-active');toast('Sequence recording indicator (mock)')};$('recOut').onclick=()=>{$('recOut').classList.toggle('rec-active');toast('Output recording indicator (mock)')};
@@ -1415,7 +1426,7 @@ function startPublicStarter(){
 
 const signalRelayDemo={"version":1,"type":"session","bpm":118,"pattern":"Signal Relay","grid":[["A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","",""],["","","","","B","","","","","","","","B","","","","","","","","B","","","","","","","","B","","",""],["","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C",""],["","","","","","","","D","","","","","","","","D","","","","","","","","D","","","","","","","","D"],["","","","E","","","","","","","","","","","","","","","","E","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","2","","","","1","","","","","","","","3","","","","2","","","","","","","","1","","",""],["","","1","","","","","","","","","","2","","","","","","1","","","","","","","","3","","","","",""],["","","","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","","2",""],["","","","","","","","","","","1","","","","","","","","","","","","","","2","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"range":32,"rangeStart":0,"assign":[0,1,2,3,1,1,2,1,0,1,2,3,2,1,0,2],"pos":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"cueOverrides":[[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null]],"cueFractions":[[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[0.11,0.36,0.63,null,null,null,null,null,null,null],[0.15,0.42,0.67,null,null,null,null,null,null,null],[0.13,0.34,0.61,null,null,null,null,null,null,null],[0.14,0.43,0.7,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null]],"mutes":[false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false],"sampleMute":[false,false,false,false,false,false],"tempoSource":-1,"sampleVolume":[84,72,48,41,46,48],"sampleSolo":[false,false,false,false,false,false],"video":[{"kind":"agent","id":"pocket-agent-1","title":"Pocket Relay"},{"kind":"agent","id":"flood-agent-2","title":"Flood Line"},{"kind":"agent","id":"fault-agent-3","title":"Fault Line"},{"kind":"agent","id":"video-chop-demo-4","title":"Starter Cut Four"}],"audio":["signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01"],"mix":[{"vol":100,"bpm":118,"mute":false,"solo":false},{"vol":100,"bpm":118,"mute":false,"solo":false},{"vol":100,"bpm":118,"mute":false,"solo":false},{"vol":100,"bpm":118,"mute":false,"solo":false}],"chains":[[7,19,30,0,0,0,0,0,0,0,0,0,0,0,0,0],[11,5,4,10,0,0,0,0,0,0,0,0,0,0,0,0]],"arrangement":{"version":1,"repeats":2,"loop":true,"slots":[1,2,3,4,null,null,null,null,null,null,null,null,null,null,null,null],"sets":[{"id":1,"name":"Intro · Signal Check","color":7,"length":32,"grid":[["A","","","","","","","","A","","","","","","","","A","","","","","","","","A","","","","","","",""],["","","","","","","","","","","","","B","","","","","","","","","","","","","","","","B","","",""],["","","","","C","","","","","","C","","","","","","","","","","C","","","","","","C","","","","",""],["","","","","","","","","","","","","","","","F","","","","","","","","","","","","","","","","F"],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","","","","","","","2","","","","","","","","","","","","1","","","","","","","","",""],["","","","","","","1","","","","","","","","","","2","","","","","","","","","","3","","","","",""],["","","","","","","","","","","","","","","1","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","1",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]},{"id":2,"name":"Groove · Cut Relay","color":4,"length":32,"grid":[["A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","",""],["","","","","B","","","","","","","","B","","","","","","","","B","","","","","","","","B","","",""],["","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C",""],["","","","","","","","D","","","","","","","","D","","","","","","","","D","","","","","","","","D"],["","","","E","","","","","","","","","","","","","","","","E","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","2","","","","1","","","","","","","","3","","","","2","","","","","","","","1","","",""],["","","1","","","","","","","","","","2","","","","","","1","","","","","","","","3","","","","",""],["","","","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","","2",""],["","","","","","","","","","","1","","","","","","","","","","","","","","2","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]},{"id":3,"name":"Break · Lights Out","color":9,"length":32,"grid":[["A","","","","","","","","","","A","","","","","","A","","","","","","A","","","","","","","","",""],["","","","","","","","","B","","","","","","","","","","","","","","","","B","","","","","","",""],["","","","","","","C","","","","","","","","C","","","","C","","","C","","","","","C","C","","C","C",""],["","","","","","","","","","","","","F","","","","","","","","","","","","","","","","F","","F","F"],["","","","E","","","","","","","","","","","","","","","","E","","","","E","","","","E","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","3","","","","","","","","","",""],["","","","","","","","2","","","","","3","","","","","","","","","","","","","","","1","","","",""],["","","","","","","","","1","","","","","","","","","","","","","","","","2","","","","","3","","1"],["2","","","","","","","","","","","","","","","","3","","","","","","","","","","","","","","1",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]},{"id":4,"name":"Drop · Full Signal","color":0,"length":32,"grid":[["A","","","","A","","","","A","","","A","A","","","","A","","","","A","","","","A","","","A","A","","",""],["","","","","B","","","","","","","","B","","","","","","","","B","","","","","","","","B","","","B"],["","","C","C","","","C","","","","C","C","","","C","","","","C","C","","","C","","","","C","C","","","C",""],["","","","","","","","D","","","","","","","","D","","","","","","","","D","","","","","","","","D"],["","","","E","","","","","","","","","","E","","","","","","E","","","","","","","","","","E","",""],["","","","","","","","","","","","","","","","F","","","","","","","","","","","","","","","F","F"],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","","","","","2","","","","","","","","1","","","","","","","","3","","","","","","","1"],["","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","","3","","",""],["","","2","","","","","","","","1","3","","","","","","","2","","","","","","","","3","","","","1",""],["","","","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","3","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]}]}};
 $('loadSignalRelay').onclick=()=>{
- if(!confirm('Load Signal Relay into this tab? This replaces the open session. Export first if you want to keep it.'))return;
+ if(!confirmInEditor('Load Signal Relay into this tab? This replaces the open session. Export first if you want to keep it.'))return;
  try{
   apply(check(JSON.parse(JSON.stringify(signalRelayDemo)),'session'),'Signal Relay loaded · 4 slots × 2 repeats');
   switchView('arrange',true);
@@ -1516,8 +1527,8 @@ function playRipperPad(lane){
  if(oldSource!==state.source){renderMonitor();renderDecks();}
  triggerLane(lane,String(state.segment),true);
  if(oldLane!==lane){
-  document.querySelectorAll('#matrix [data-lane]').forEach(n=>n.classList.toggle('selected',+n.dataset.lane===lane));
-  if(state.ins==='step'){state.ins='lane';document.querySelector('#matrix .step.selected')?.classList.remove('selected');}
+  $('matrix').querySelectorAll('[data-lane]').forEach(n=>n.classList.toggle('selected',+n.dataset.lane===lane));
+  if(state.ins==='step'){state.ins='lane';$('matrix').querySelector('.step.selected')?.classList.remove('selected');}
   renderPalette();renderInspector();renderCue();
  }
 }
@@ -2840,7 +2851,7 @@ function renderBarSets(){
   const rename=document.createElement('button');rename.type='button';rename.className='small';rename.textContent='Rename';rename.setAttribute('aria-label','Rename '+set.name);rename.disabled=!!barRun;
   rename.onclick=()=>saveBarDialog(set);
   const remove=document.createElement('button');remove.type='button';remove.className='small ghost';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+set.name);remove.disabled=!!barRun;
-  remove.onclick=()=>{if(!confirm('Remove “'+set.name+'” from saved bar sets and all chain slots?'))return;
+  remove.onclick=()=>{if(!confirmInEditor('Remove “'+set.name+'” from saved bar sets and all chain slots?'))return;
    persistBarSets({...arrangement,sets:arrangement.sets.filter(s=>s.id!==set.id),slots:arrangement.slots.map(id=>id===set.id?null:id)});
   };
   row.append(label,rename,remove);box.append(row);
@@ -2985,7 +2996,7 @@ function saveBarDialog(existing=null){
   const grid=$('barSlotGrid');
   let drag=null,suppressClick=false;
   const tileAt=e=>{
-   const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bar-save-tile');
+   const tile=grid.ownerDocument.elementFromPoint(e.clientX,e.clientY)?.closest('.bar-save-tile');
    return tile&&grid.contains(tile)?tile:null;
   };
   function clearSlotDrag(){
@@ -3048,7 +3059,7 @@ function saveBarDialog(existing=null){
   if(!name||arrangement.sets.some(s=>s.id!==prior?.id&&s.name.toLowerCase()===name.toLowerCase())){
    $('barSetFormStatus').textContent=name?'That name is already in use.':'Enter a name for this set.';return;
   }
-  if(!existing&&prior&&!confirm('Replace “'+prior.name+'” in slot '+slotLabel(selected)+'? Any Arrange positions using this set will play the new pattern.'))return;
+  if(!existing&&prior&&!confirmInEditor('Replace “'+prior.name+'” in slot '+slotLabel(selected)+'? Any Arrange positions using this set will play the new pattern.'))return;
   const sets=prior?arrangement.sets.map(s=>s.id===prior.id?{...s,...snapshot,name}:s):
    [...arrangement.sets,{id:selected,name,color:selected-1,...snapshot}];
   if(!persistBarSets({...arrangement,sets})){$('barSetFormStatus').textContent='The arrangement is too large. Remove an existing set first.';return;}
@@ -3165,7 +3176,7 @@ function playBarChain(){
  startBarPlayback(entries,arrangement.loop);
 }
 $('saveBarSet').onclick=()=>saveBarDialog();
-$('showBarArrange').onclick=()=>switchView('arrange');
+$('showBarArrange').onclick=()=>editorPop?setPoppedEditorView('arrange',true):switchView('arrange');
 $('playBarChain').onclick=playBarChain;
 $('barAuditionChoice').onchange=e=>{barAuditionKey=e.target.value;updateBarAuditionButton();loopSelectedBar()};
 $('playBarAudition').onclick=loopSelectedBar;
@@ -4169,7 +4180,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  },true);
  matrix.addEventListener('pointermove',e=>{
   if(transfer?.id!==e.pointerId)return;transfer.copy ||= e.altKey;
-  const p=cell(document.elementFromPoint(e.clientX,e.clientY)), b=p?.b||null;
+  const p=cell(matrix.ownerDocument.elementFromPoint(e.clientX,e.clientY)), b=p?.b||null;
   if(transfer.mark===b)return;transfer.mark?.classList.remove('rstep-dest','rstep-blocked');transfer.mark=b;
   if(b&&(p.r!==transfer.r||p.c!==transfer.c))b.classList.add(state.grid[p.r][p.c]?'rstep-blocked':'rstep-dest');
  });
@@ -4178,7 +4189,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const d=transfer;transfer=null;d.mark?.classList.remove('rstep-dest','rstep-blocked');
   if(matrix.hasPointerCapture(d.id))matrix.releasePointerCapture(d.id);
   if(e?.type!=='pointerup'||d.grid!==state.grid)return;
-  const p=cell(document.elementFromPoint(e.clientX,e.clientY));if(!p)return;
+  const p=cell(matrix.ownerDocument.elementFromPoint(e.clientX,e.clientY));if(!p)return;
   if(d.r===p.r&&d.c===p.c){if(moving())setStepTarget(p,state.grid[p.r][p.c]);return;}
   putStep(p,d.value,{...d,copy:d.copy||e.altKey});
  }
@@ -4241,7 +4252,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap=null;
   if(stroke?.id!==e.pointerId)return;
   if(stroke.grid!==state.grid){finish();return}
-  const p=cell(document.elementFromPoint(e.clientX,e.clientY));
+  const p=cell(matrix.ownerDocument.elementFromPoint(e.clientX,e.clientY));
   if(p)applyAlong(stroke,p);
  });
  matrix.addEventListener('pointerup',e=>{if(stroke?.id===e.pointerId)finish()});
@@ -4508,11 +4519,100 @@ document.getElementById('rdDriveOpen').onclick=openDriveKit;
 const oldOpen=$('audioSetup').onclick;
 function bankWithDrive(){
  oldOpen();
- const bankActions=document.querySelector('#dialogBody .rsb-actions');
+ const bankActions=$('dialogBody').querySelector('.rsb-actions');
  if(!bankActions)return;
  const b=document.createElement('button');b.type='button';b.textContent='Cloud Kits';b.onclick=openDriveKit;bankActions.prepend(b);
 }
 $('audioSetup').onclick=$('loopOptions').onclick=bankWithDrive;
 })();
+</script>
+<style>.ripper-editor-placeholder{padding:10px 12px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}.ripper-editor-popup{height:100dvh;display:flex;flex-direction:column;min-width:0;gap:0;overflow:hidden}.ripper-editor-toolbar{position:relative;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}.ripper-editor-toolbar strong{margin-right:8px}.ripper-editor-body{padding:10px;display:flex;flex:1;min-height:0;min-width:0;overflow:auto}.ripper-editor-body>.seq,.ripper-editor-body>.other-view{flex:1;min-width:0;min-height:0!important}.ripper-editor-body .seq-top,.ripper-editor-body .tools,.ripper-editor-body .grid-bottom{flex-wrap:wrap;min-height:max-content}.ripper-editor-body .grid-wrap{height:auto!important;flex:1!important;max-height:none!important}.ripper-editor-body [hidden]{display:none!important}.ripper-editor-toolbar .editor-run-state{margin-left:auto;color:var(--muted);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}dialog #dialogTitle{margin-right:8px}</style><script>
+function moveEditorDialog(panel,target){
+ if(!panel)return;
+ const ed=editorPop;if(!ed)return;
+ if(target===ed.doc&&panel.ownerDocument!==target)ed.modalHost.append(panel);
+ else if(target!==ed.doc&&panel.ownerDocument===ed.doc)ed.dialogAnchor.after(panel);
+}
+function confirmInEditor(message){
+ return editorPop?.doc.hasFocus()?editorPop.win.confirm(message):window.confirm(message);
+}
+function setPoppedEditorView(view,focus=false){
+ const ed=editorPop;if(!ed)return;
+ ed.view=view==='arrange'?'arrange':'sequence';
+ ed.seq.hidden=ed.view!=='sequence';ed.arr.hidden=ed.view!=='arrange';
+ ed.seqButton.classList.toggle('active',ed.view==='sequence');ed.arrButton.classList.toggle('active',ed.view==='arrange');
+ ed.seqButton.setAttribute('aria-pressed',String(ed.view==='sequence'));ed.arrButton.setAttribute('aria-pressed',String(ed.view==='arrange'));
+ if(focus)ed.win.focus();
+}
+function redockEditor(closeWindow=true){
+ const ed=editorPop;if(!ed||ed.docking)return;
+ ed.docking=true;clearInterval(ed.watch);
+ ed.themeObserver.disconnect();
+ if(ed.panel.ownerDocument===ed.doc){if(ed.panel.open)ed.panel.close();ed.dialogAnchor.after(ed.panel)}
+ ed.seq.hidden=false;ed.arr.hidden=false;ed.seqAnchor.after(ed.seq);ed.arrAnchor.after(ed.arr);
+ ed.seqAnchor.remove();ed.arrAnchor.remove();ed.dialogAnchor.remove();ed.notice.remove();
+ editorPop=null;
+ ed.arr.classList.toggle('hidden',state.view!=='arrange');
+ $('editorPopOut').textContent='Editor pop-out ↗';
+ $('editorPopOut').setAttribute('aria-expanded','false');
+ if(closeWindow&&!ed.win.closed)ed.win.close();
+}
+function openEditorPopout(){
+ if(editorPop&&!editorPop.win.closed){editorPop.win.focus();return;}
+ if(editorPop)redockEditor(false);
+ const seq=$('matrix').closest('.seq'),arr=$('arrangeView'),panel=$('dialog');
+ if(panel.open)return;
+ const start=state.view==='arrange'?'arrange':'sequence';
+ const win=window.open('','ripper-editor-'+Date.now(),'popup,width=1120,height=740,resizable=yes,scrollbars=yes');
+ if(!win){toast('Popup blocked. Allow pop-ups for Ripper and try again.');return;}
+ const doc=win.document;doc.title='Ripper · Sequence & Arrange';doc.documentElement.lang='en';
+ const meta=doc.createElement('meta');meta.name='viewport';meta.content='width=device-width, initial-scale=1';doc.head.append(meta);
+ document.querySelectorAll('style').forEach(style=>doc.head.append(style.cloneNode(true)));
+ const toolbar=doc.createElement('header');toolbar.className='ripper-editor-toolbar';
+ const app=doc.createElement('div');app.id='app';app.className='ripper-editor-popup';
+ const host=doc.createElement('main');host.className='ripper-editor-body';
+ const modalHost=doc.createElement('div');
+ const title=doc.createElement('strong');title.textContent='Ripper Editor';toolbar.append(title);
+ const btn=(name,action,cls='')=>{const el=doc.createElement('button');el.type='button';el.textContent=name;el.className=cls;el.onclick=action;toolbar.append(el);return el};
+ const seqButton=btn('Sequence',()=>setPoppedEditorView('sequence')),arrButton=btn('Arrange',()=>setPoppedEditorView('arrange'));
+ const playButton=btn('Play Sequence',toggleEditorSequence,'primary');
+ btn('Stop',()=>stop(),'danger');btn('Dock editor',()=>redockEditor());
+ const run=doc.createElement('span');run.className='editor-run-state';toolbar.append(run);
+ app.append(toolbar,host,modalHost);doc.body.replaceChildren(app);
+ const pin=(el)=>{const a=document.createComment('Ripper editor dock');el.before(a);return a};
+ const seqAnchor=pin(seq),arrAnchor=pin(arr),dialogAnchor=pin(panel);
+ const notice=document.createElement('div');notice.className='ripper-editor-placeholder';
+ const note=document.createElement('span');note.textContent='Sequence and Arrange are open in the editor window.';
+ const refocus=document.createElement('button');refocus.type='button';refocus.textContent='Show editor';refocus.onclick=()=>win.focus();
+ const dock=document.createElement('button');dock.type='button';dock.textContent='Dock editor';dock.onclick=()=>redockEditor();
+ notice.append(note,refocus,dock);seqAnchor.after(notice);
+ const syncTheme=()=>{for(const root of [document.documentElement,document.body])for(const a of root.attributes)if(a.name==='style'||a.name.includes('theme'))(root===document.body?doc.body:doc.documentElement).setAttribute(a.name,a.value)};
+ syncTheme();const themeObserver=new MutationObserver(syncTheme);themeObserver.observe(document.documentElement,{attributes:true});themeObserver.observe(document.body,{attributes:true});
+ const ed={win,doc,seq,arr,panel,modalHost,seqAnchor,arrAnchor,dialogAnchor,notice,seqButton,arrButton,themeObserver};
+ editorPop=ed;
+ win.actions=actions;
+ if(start==='arrange')switchView('sequence',true);
+ arr.classList.remove('hidden');host.append(seq,arr);
+ setPoppedEditorView(start);
+ win.addEventListener('keydown',handleRipperKeys);
+ win.addEventListener('pagehide',()=>{if(editorPop===ed)redockEditor(false)},{once:true});
+ const tickEditor=()=>{
+  if(win.closed){if(editorPop===ed)redockEditor(false);return}
+  playButton.textContent=state.playing&&!barRun?'Pause Sequence':'Play Sequence';
+  run.textContent=(barRun?'Arrangement':state.playing?'Sequence playing':'Stopped')+' · '+getMasterBpm()+' BPM';
+ };
+ ed.watch=setInterval(tickEditor,200);tickEditor();
+ $('editorPopOut').textContent='Show editor ↗';$('editorPopOut').setAttribute('aria-expanded','true');
+ win.focus();
+}
+function toggleEditorSequence(){
+ if(barRun)stop();togglePlay();
+}
+$('editorPopOut').setAttribute('aria-expanded','false');
+$('editorPopOut').onclick=openEditorPopout;
+$('dialog').addEventListener('close',e=>{
+ if(!e.target.open&&editorPop?.doc===e.target.ownerDocument)moveEditorDialog(e.target,null);
+});
+window.addEventListener('pagehide',()=>redockEditor());
 </script>
 </body></html>

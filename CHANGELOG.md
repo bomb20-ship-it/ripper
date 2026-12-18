@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## Optional editor pop-out
+
+- Move Sequence and Arrange into one editing window without a second transport or audio engine. Docking restores both panels to the main page.
+
 ## Manual Source BPM and vertical fader
 
 - New YouTube sources start in Manual source BPM at the current tempo; saved sessions keep their own choice. Clip faders use 1 BPM steps; Alt changes the increment to 0.1 BPM.
