@@ -214,6 +214,23 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  #rdPadTempo{display:inline}
 }
 </style>
+<style>
+#rdGridPaint{min-height:32px;white-space:nowrap}
+#rdGridPaint[aria-pressed=true]{border-color:var(--focus);color:var(--focus)}
+#rdGridTip{font-size:11px;color:var(--muted)}
+.grid-wrap.rd-paint-mode #matrix,.grid-wrap.rd-paint-mode .step{touch-action:none}
+#matrix,#timeline,#cueDetailTrack{user-select:none}
+#timeline,#cueDetailTrack{touch-action:pan-y}
+#timeline #marker,#cueDetailTickLayer .cue-detail-mark.current{pointer-events:auto;cursor:grab;touch-action:none}
+#timeline #marker:before,#cueDetailTickLayer .cue-detail-mark.current:before{content:"";position:absolute;inset:0 -10px;touch-action:none}
+#timeline.rd-cue-dragging,#cueDetailTrack.rd-cue-dragging{cursor:grabbing}
+@media (pointer:coarse){
+ #matrix{min-width:1000px}
+ #matrix .step{min-height:28px}
+ #rdGridPaint{min-height:42px}
+ #rdGridTip{font-size:12px}
+}
+</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -237,7 +254,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div id="sequenceView" style="display:flex;flex-direction:column;flex:1;min-height:0">
  <div class="stage">
  <div class="monitor"><div class="card-head"><span class="label">Output preview</span><div class="spacer"></div><button class="small ghost" id="solo">Solo</button><button class="small ghost" id="blackout">◼</button><button class="small ghost" id="gridMode" title="Toggle all four sources">4-up</button><button class="small" id="monitorFull" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="monitor-view" id="monitor"></div></div>
- <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button type="button" class="small" id="cueDetailToggle" aria-expanded="false" aria-controls="cueDetail" title="Open the precision cue editor">Zoom</button><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div id="cueZoomWindow" hidden></div><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click timeline or type seconds</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div></div>
+ <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button type="button" class="small" id="cueDetailToggle" aria-expanded="false" aria-controls="cueDetail" title="Open the precision cue editor">Zoom</button><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div id="cueZoomWindow" hidden></div><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click or drag marker</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div></div>
  </div>
  <section id="cueDetail" aria-labelledby="cueDetailHeading" hidden>
  <div class="cue-detail-row"><strong id="cueDetailHeading">Cue detail</strong><span id="cueDetailName" class="muted tiny"></span><span id="cueDetailTime" class="mono"></span><div class="spacer"></div><button type="button" id="closeCueDetail" class="small ghost">Close detail</button></div>
@@ -595,9 +612,9 @@ function renderCue(){
 }
 function setPaint(v){state.paint=v;renderPalette()}
 function renderPalette(){$('videoPalette').innerHTML=Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="paint-button '+(state.paint===String(n)?'active':'')+'" data-paint="'+n+'">'+n+'</button>').join('');$('audioPalette').innerHTML=[...audioLetters,...(audioStep(state.paint)&&state.paint.length>1?[state.paint]:[])].map(s=>{return '<button class="paint-button audio '+(state.paint===s?'active':'')+'" data-paint="'+s+'">'+s+'</button>'}).join('');document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>setPaint(b.dataset.paint));$('erase').classList.toggle('active',state.paint==='erase')}
-function renderMatrix(){let h='<div class="matrix-heading label" style="padding-top:5px">Lane / src</div><div class="steps-head">'+Array.from({length:32},(_,i)=>'<div class="step-label '+(i%4===0?'beat ':'')+(state.playing&&state.playhead===i?'playing':'')+'" data-label="'+i+'">'+(i%4===0?String(Math.floor(i/16)+1)+'.'+String(Math.floor(i%16/4)+1):'·')+'</div>').join('')+'</div>';for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;document.querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;state.lane=r;state.source=state.assign[r];state.ins='lane';renderAll()});document.querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});document.querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});document.querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();checkpoint();paintDrag=true;editStep(b,state.paint,true)};b.onpointerenter=()=>{if(paintDrag)editStep(b,state.paint,false)};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,state.paint,true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
+function renderMatrix(){let h='<div class="matrix-heading label" style="padding-top:5px">Lane / src</div><div class="steps-head">'+Array.from({length:32},(_,i)=>'<div class="step-label '+(i%4===0?'beat ':'')+(state.playing&&state.playhead===i?'playing':'')+'" data-label="'+i+'">'+(i%4===0?String(Math.floor(i/16)+1)+'.'+String(Math.floor(i%16/4)+1):'·')+'</div>').join('')+'</div>';for(let r=0;r<16;r++){let c=color(state.assign[r]);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneKeys[r]+'">▷</button><b class="lane-key">'+laneKeys[r]+'</b><span class="lane-source">0'+(state.assign[r]+1)+'</span><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+state.grid[r].map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===state.playhead?'current ':'')+(i<state.rangeStart||i>=state.rangeStart+state.range?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;document.querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;state.lane=r;state.source=state.assign[r];state.ins='lane';renderAll()});document.querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();triggerLane(+el.dataset.laud,String(state.segment),true)});document.querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});document.querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,state.paint,true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
 function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;state.lane=r;state.source=state.assign[r];state.step=c;state.ins='step';b.textContent=state.grid[r][c];b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));document.querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
-window.addEventListener('pointerup',()=>{if(paintDrag){paintDrag=false;renderMatrix()}})
+
 function field(label,html){return '<div class="field"><span class="label">'+label+'</span>'+html+'</div>'}
 function renderInspector(){document.querySelectorAll('[data-ins]').forEach(b=>b.classList.toggle('active',b.dataset.ins===state.ins));let s=sources[state.source],r=state.lane,c=state.step;let badge=state.ins==='source'?'SOURCE 0'+(state.source+1):state.ins==='step'?'STEP '+String(c+1).padStart(2,'0'):'LANE '+laneKeys[r];$('insBadge').textContent=badge;
 if(state.ins==='source'){$('inspector').innerHTML='<div class="detail-title" style="color:'+color(state.source)+'">'+catalogEscape(s.name)+'</div><div class="detail-sub">'+catalogEscape(s.detail)+' · Video source 0'+(state.source+1)+'</div>'+field('Source BPM',ytTempoOption(state.source)+'<input type="number" id="srcBpm" data-source-bpm="'+state.source+'" value="'+sourceBpmDisplay(state.source)+'" min="30" max="300" aria-label="Video '+(state.source+1)+' source BPM">'+bpmScaleMarkup(state.source))+rateReadout(state.source)+(videoDecks[state.source]?.kind==='file'?'<button type="button" class="small" id="srcLoopFit">Video Loop Fit</button>':'')+field('Role','<select><option>Music</option><option>Speech</option><option>Visual</option></select>')+field('Source volume','<span class="muted" title="Video level is fixed; use Mute to silence it">'+VIDEO_VOLUME+'% (fixed)</span>')+field('Tempo master','<select id="syncMaster"><option>Sequencer</option><option>Video 1</option><option>Video 2</option><option>Video 3</option><option>Video 4</option></select><p class="tiny muted">Speed = Master BPM ÷ Source BPM. Halving Source BPM requests a faster clip; doubling it requests a slower clip. Edit Master BPM to return to the sequencer clock.</p>')+'<div class="field-actions"><button onclick="actions.randomCue()">Random cues</button><button onclick="actions.load()">Replace media</button></div>';$('srcBpm').onchange=e=>editTempo(state.source,e.target);if($('srcLoopFit'))$('srcLoopFit').onclick=()=>openVideoLoopFit(state.source);$('syncMaster').selectedIndex=state.tempoSource+1;$('syncMaster').onchange=e=>setMasterBpm(getMasterBpm(),e.target.selectedIndex-1);renderTempoRates(state.source);return}
@@ -3296,6 +3313,162 @@ document.addEventListener('DOMContentLoaded',()=>{
  };
  // Keep labels in sync with preset loads and inspector cue changes.
  setInterval(refresh,350);refresh();
+},{once:true});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const by=id=>document.getElementById(id);
+ const matrix=by('matrix'),wrap=matrix?.closest('.grid-wrap');
+ if(!wrap)return;
+ const paint=document.createElement('button');paint.type='button';paint.id='rdGridPaint';
+ paint.textContent='Touch Paint';paint.setAttribute('aria-pressed','false');
+ const tip=document.createElement('span');tip.id='rdGridTip';tip.textContent='Swipe to scroll · tap to edit';
+ matrix.closest('.seq').querySelector('.tools').append(paint,tip);
+ paint.setAttribute('aria-describedby',tip.id);
+ const updatePaint=on=>{
+  wrap.classList.toggle('rd-paint-mode',on);
+  paint.setAttribute('aria-pressed',String(on));
+  tip.textContent=on?'Swipe to paint or erase':'Swipe to scroll · tap to edit';
+ };
+ paint.onclick=()=>updatePaint(!wrap.classList.contains('rd-paint-mode'));
+ const cell=node=>{
+  const b=node?.closest?.('.step[data-r][data-c]');
+  return b&&matrix.contains(b)?{r:Number(b.dataset.r),c:Number(b.dataset.c),b}:null;
+ };
+ const find=(r,c)=>matrix.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');
+ let stroke=null,tap=null;
+ function point(s,p){
+  if(s.grid!==state.grid||s.seen.has(p.r*32+p.c))return;
+  s.seen.add(p.r*32+p.c);s.selected=p;
+  const old=state.grid[p.r][p.c];
+  if(s.value===old || s.only&&old!==s.only)return;
+  if(!s.changed){checkpoint();s.changed=true;}
+  state.grid[p.r][p.c]=s.value;
+  const b=p.b?.isConnected?p.b:find(p.r,p.c);
+  if(!b)return;
+  b.textContent=s.value;b.classList.toggle('filled',!!s.value);b.classList.toggle('audio-event',audioStep(s.value));
+ }
+ function applyAlong(s,p){
+  if(s.last){
+   let r=s.last.r,c=s.last.c;
+   const dr=Math.abs(p.r-r),dc=Math.abs(p.c-c), sr=r<p.r?1:-1,sc=c<p.c?1:-1;
+   let err=dc-dr;
+   while(r!==p.r||c!==p.c){
+    const twice=2*err;
+    if(twice>-dr){err-=dr;c+=sc;}
+    if(twice<dc){err+=dc;r+=sr;}
+    point(s,{r,c});
+   }
+  }else point(s,p);
+  s.last=p;
+ }
+ function finish(){
+  const s=stroke;stroke=null;
+  if(!s||s.grid!==state.grid||!s.selected)return;
+  const {r,c}=s.selected;
+  if(matrix.hasPointerCapture(s.id))try{matrix.releasePointerCapture(s.id)}catch{}
+  const b=find(r,c);
+  if(b){editStep(b,state.grid[r][c]||'erase');renderMatrix();}
+ }
+ matrix.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary||stroke)return;
+  const p=cell(e.target);if(!p)return;
+  if(e.pointerType==='touch'&&!wrap.classList.contains('rd-paint-mode')){
+   tap={r:p.r,c:p.c,id:e.pointerId,x:e.clientX,y:e.clientY};return;
+  }
+  tap=null;
+  e.preventDefault();
+  const chosen=state.paint,old=state.grid[p.r][p.c];
+  const erase=chosen==='erase'||old===chosen;
+  stroke={id:e.pointerId,grid:state.grid,seen:new Set(),changed:false,selected:null,last:null,
+   value:erase?'':chosen,only:erase&&chosen!=='erase'?chosen:null};
+  try{matrix.setPointerCapture(e.pointerId)}catch{}
+  applyAlong(stroke,p);
+ });
+ matrix.addEventListener('pointermove',e=>{
+  if(tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap=null;
+  if(stroke?.id!==e.pointerId)return;
+  if(stroke.grid!==state.grid){finish();return}
+  const p=cell(document.elementFromPoint(e.clientX,e.clientY));
+  if(p)applyAlong(stroke,p);
+ });
+ matrix.addEventListener('pointerup',e=>{if(stroke?.id===e.pointerId)finish()});
+ for(const type of ['pointercancel','lostpointercapture'])matrix.addEventListener(type,e=>{
+  if(type==='pointercancel'&&tap?.id===e.pointerId)tap=null;
+  if(stroke?.id===e.pointerId)finish();
+ });
+ window.addEventListener('blur',()=>{tap=null;finish()});
+ matrix.addEventListener('click',e=>{
+  const p=cell(e.target);if(!p)return;
+  const expectedTap=tap&&tap.r===p.r&&tap.c===p.c;
+  tap=null;
+  if(e.detail!==0&&!expectedTap)return;
+  checkpoint();editStep(p.b,state.paint,true);renderMatrix();
+ });
+ const startDrag=(track,zoom)=>{
+  const detail=by('cueDetail');
+  let drag=null,ignoreClick=false;
+  track.addEventListener('pointerdown',e=>{
+   ignoreClick=false;
+   if(e.button!==0||!e.isPrimary||drag)return;
+   const lane=state.lane,index=state.assign[lane],duration=sources[index].duration,segment=state.segment;
+   const rect=track.getBoundingClientRect();
+   const span=zoom?Number(detail.dataset.span):duration;
+   const start=zoom?Number(detail.dataset.start):0;
+   if(!span||!rect.width)return;
+   const origin=cueAt(lane,segment,duration,videoDecks[index]?.start||0);
+   if(origin<start||origin>start+span)return;
+   const dx=Math.abs(e.clientX-(rect.left+(origin-start)*rect.width/span));
+   if(dx>(e.pointerType==='touch'?21:12))return;
+   drag={id:e.pointerId,lane,index,segment,duration,origin,value:origin,raw:origin,
+    start,span,x:e.clientX,from:e.clientX,width:rect.width,cues:state.cueOverrides,active:false};
+   // Keyboard controls on the zoomed slider still work after touching it.
+   if(zoom)track.focus({preventScroll:true});
+   try{track.setPointerCapture(e.pointerId)}catch{}
+  });
+  const still=d=>state.lane===d.lane&&state.assign[d.lane]===d.index&&state.segment===d.segment&&state.cueOverrides===d.cues;
+  track.addEventListener('pointermove',e=>{
+   if(drag?.id!==e.pointerId||!still(drag))return;
+   const d=drag;
+   if(!d.active&&Math.abs(e.clientX-d.from)<4)return;
+   d.active=true;track.classList.add('rd-cue-dragging');
+   const limit=Math.min(Math.max(0,d.duration-.08),d.start+d.span);
+   d.raw=Math.max(d.start,Math.min(limit,d.raw+(e.clientX-d.x)*d.span/d.width*(e.shiftKey?.1:1)));
+   d.x=e.clientX;
+   const snap=zoom&&!e.shiftKey?Number(by('cueZoomSnap').value):0;
+   d.value=Math.max(d.start,Math.min(limit,snap?Math.round(d.raw/snap)*snap:d.raw));
+   const marker=zoom?track.querySelector('.cue-detail-mark.current'):by('marker');
+   if(marker)marker.style.left=(100*(d.value-d.start)/d.span)+'%';
+   by(zoom?'cueDetailTime':'cueTime').textContent=preciseCueTime(d.value);
+  });
+  const end=(e,cancel)=>{
+   if(drag?.id!==e.pointerId)return;
+   const d=drag;drag=null;track.classList.remove('rd-cue-dragging');
+   if(!d.active)return;
+   ignoreClick=true;
+   if(cancel||!still(d)||Math.abs(d.origin-d.value)<.0005){renderCue();return}
+   if(zoom)applyDetailCue(d.value,true);
+   else {
+    delete detail.dataset.pinned;
+    if(setCueAt(Math.round(d.value*1000)/1000))previewSelectedCue();
+   }
+  };
+  track.addEventListener('pointerup',e=>end(e,false));
+  for(const type of ['pointercancel','lostpointercapture'])track.addEventListener(type,e=>end(e,true));
+  track.addEventListener('click',e=>{
+   if(ignoreClick){ignoreClick=false;e.stopImmediatePropagation();e.preventDefault();}
+  },true);
+  track.title=zoom?'Drag the current marker. Hold Shift to fine-tune.':'Click to preview or drag the current marker. Shift slows the drag.';
+ };
+ startDrag(by('timeline'),false);
+ startDrag(by('cueDetailTrack'),true);
+ window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.defaultPrevented||by('dialog').open)return;
+  const pads=by('rdPads');
+  if(pads&&!pads.hidden&&(pads.contains(document.activeElement)||document.activeElement===by('rdPadToggle'))){
+   by('rdPadToggle').click();by('rdPadToggle').focus();
+  }
+ });
 },{once:true});
 </script>
 </body></html>
