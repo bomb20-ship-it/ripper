@@ -1,0 +1,246 @@
+(() => {
+'use strict';
+const beats=[
+['Boom Bap',91,58,'Dust Kit',['Corner Store|06a|4c|02468ace','Crate Dust|038b|4c|026ace','Back Alley|078e|4c|02469ace','Late Pickup|069f|4c|0268abce','Head Nod|028a|4c|02468e','Stutter Step|0168b|4c|0246acef','Half Smile|08b|4c|028ace','Pocket Turn|036a|4cf|02468ace','Dust Double|067ae|4c|02679ace','Sidewalk Fill|03a|4cde|02468bef']],
+['Deep House',122,54,'Warm House',['Basement|048c|4c|26ae','Underpass|048c|4c|1269ae','Blue Light|048c|4c|246ace','Late Bar|048cf|4c|26aef','Open Room|048c|4c|0268ae','Warm Push|048bc|4c|26ae','Dub Room|048c|c|236aef','Swing Door|048c|4bc|267ae','Side Step|048c|4c|2569ade','Close Out|048ce|4cf|26aef']],
+['UK Garage',133,63,'Chrome Kit',['Two-Step|07a|4c|269be','Side Door|06bf|4c|2369ae','Garage Skip|09e|4c|1267ade','Short Fuse|036a|4c|268bde','Basement Step|078f|4c|2359bef','Double Clutch|05be|4c|12679ae','Ghost Lane|08b|34c|269ade','Night Bus|027a|4c|2679ef','Shuffle Express|06ad|4bc|25aef','Last Train|03af|4cd|1269abef']],
+['Jungle',170,55,'Rinse Kit',['Amen Turn|08a|4bc|0268ae','Loose Break|036a|47c|0269be','Rinse Out|068e|4bcf|0268aef','Tape Bite|017a|4ac|02368be','Backspin|089f|4bc|02679ae','Shadow Break|06be|45c|02389ae','Snare Rush|037a|4bcef|0268ae','Crossfire|068b|24c|0269ade','Hi-Hat Rain|08ae|47bc|01236789aef','Double Cut|027a|4bdef|0268af']],
+['Detroit Techno',132,50,'Motor Kit',['Motor|048c|4c|26ae','Steel Grid|048c|c|02468ace','Assembly|048c|4c|12367abe','Tunnel|048ce|4c|26aef','Acid Gate|048c|6e|2468ace','Redline|048bc|4c|2367abef','Machine Ratchet|048c|4cf|26abe','Pressure Plate|048c|8|0268ae','Cut Circuit|048cf|4c|2569ade','Exit Ramp|048ce|4cd|126ae']],
+['Dembow',96,53,'Barrio Kit',['Barrio|048c|37bf|26ae','Corner Bounce|048c|37b|0269ae','Street Cut|038c|37bf|268ae','Rim Call|048ce|37b|26ade','Late Reply|048c|37be|1269ae','Glass Bottle|048c|3bf|26aef','Side Street|048b|37bf|246ae','Block Party|048c|37abf|269be','Siren Turn|048cf|37b|267ade','Last Round|048ce|37bef|1269aef']]
+];
+const roles=['Kick hit','Snare answer','Offbeat texture','Phrase end'];
+const colors=['#ddf875','#f4ac74','#73d6de','#e3a9ed'];
+const originals=[
+ [['pocket-agent-1','Rubber Room',.25],['flood-agent-1','Pressure Gate',.30],['fault-agent-1','Ceramic Hits',.50]],
+ [['pocket-agent-2','Bent Axle',.50],['flood-agent-2','Signal Glass',.48],['fault-agent-2','Bent Rail',.25]],
+ [['pocket-agent-3','Chrome Teeth',.25],['flood-agent-3','Undertow Map',.61],['fault-agent-3','Prism Error',.75]],
+ [['pocket-agent-4','Glass Reply',.75],['flood-agent-4','Last Beacon',.61],['fault-agent-4','Vacuum Gate',.50]]
+];
+const published=[
+ [['GxZuq57_bYM','Amen Brother · Drum break',86],['QXw6YZltKJk','Funky Drummer · Open drums',334]],
+ [['vCByeJsq65M','Think · Drums and shouts',81],['diq8Og_ewaI','Maze · Vocals',25]],
+ [['r_kVIF_bHf0','Tavares · Comparison cuts',9,13,20,26,31,38,49],['diq8Og_ewaI','Maze · Break and combined',44,71]],
+ [['28Z8MVZUlWY','Stardust · The flip',23],['r_kVIF_bHf0','Daft Punk · High Life flip',57],['diq8Og_ewaI','Daft Punk · Too Long flip',80]]
+];
+const instruments=['Kick','Snare','Closed hat','Rim','Open hat','Fill tom'];
+const parameters=[[51,15,151,23,68,1.3],[49,8,194,16,48,1],[57,17,238,27,84,1.45],[61,22,171,31,106,1.7],[45,9,147,23,87,2.4],[59,13,255,36,75,1.65]];
+const rate=32000, pcmCache=new Map(), waveCache=new Map(), bufferCache=new Map();
+const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function sample(k,p){
+ const key=k*6+p;if(pcmCache.has(key))return pcmCache.get(key);
+ const [hz,kd,sh,sd,hd,grit]=parameters[k],dur=[.42,.24,.10,.10,.30,.24][p];
+ const x=new Float32Array(Math.round(rate*dur));let seed=12347+5919*k+357*p,old=0;
+ for(let i=0;i<x.length;i++){
+  const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const noise=seed/2147483648-1,hp=noise-old*.79;old=noise;
+  const sin=(f)=>Math.sin(2*Math.PI*f*t);
+  let y=0;
+  if(p===0)y=Math.tanh(grit*Math.sin(2*Math.PI*(hz*t+1.6*(1-Math.exp(-47*t)))))*Math.exp(-kd*t)*.89+hp*.09*Math.exp(-190*t);
+  if(p===1)y=(hp*.47*Math.exp(-sd*t)+.46*sin(sh)*Math.exp(-(sd+34)*t))*(k===1?((Math.exp(-Math.abs(t-.011)*120)+.5)*.8):1);
+  if(p===2||p===4)y=.33*(hp*.75+.15*sin(5467+k*313)+.10*sin(7899-k*125))*Math.exp(-(p===2?hd:hd*.27)*t);
+  if(p===3)y=(.4*sin(530+sh)+.3*sin(720+sh)+hp*.15)*Math.exp(-110*t);
+  if(p===5)y=.67*Math.sin(2*Math.PI*((hz*1.7)*t+1.8*(1-Math.exp(-30*t))))*Math.exp(-16*t);
+  x[i]=Math.max(-1,Math.min(1,y))*Math.max(0,Math.min(1,t/.002,(dur-t)/.019));
+ }
+ pcmCache.set(key,x);return x;
+}
+function wave(k,p){
+ const key=k*6+p;if(waveCache.has(key))return waveCache.get(key);
+ const x=sample(k,p),b=new Uint8Array(44+x.length*2),d=new DataView(b.buffer),str=(i,s)=>{for(const c of s)b[i++]=c.charCodeAt(0)};
+ str(0,'RIFF');d.setUint32(4,b.length-8,true);str(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);d.setUint32(28,rate*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);str(36,'data');d.setUint32(40,x.length*2,true);
+ for(let i=0;i<x.length;i++)d.setInt16(44+2*i,Math.round(x[i]*32767),true);
+ let plain='';for(let i=0;i<b.length;i+=8192)plain+=String.fromCharCode(...b.subarray(i,i+8192));
+ const url='data:audio/wav;base64,'+btoa(plain);waveCache.set(key,url);return url;
+}
+let style=0,variation=0,kit=0,swing=58,cut=0,length=1,motion=0,bank='originals',shuffle=0;
+let pending={},fillQueued=false,fillBar=-1,displayed=0,sourceSeq=0;
+let deckSpec=[],note='60 grooves · six kits · four clip roles';
+const lengths=['Short','Medium','Long'],cutNames=['Anchor','Pocket','Sparse'],motions=['Off','Punch','Drift'];
+function installPad(i,k){
+ const prior=audioBank[i];if(prior?.labKit===k)return;
+ disposeMedia(prior);
+ const el=document.createElement('audio');el.preload='auto';el.src=wave(k,i);
+ samples[i]=beats[k][3]+' · '+instruments[i];el.setAttribute('aria-label',samples[i]);
+ audioBank[i]={kind:'beat-lab-kit',labKit:k,el};missingLocalAudio.delete(i);
+}
+function playPad(i,item,cue){
+ if(!wakeSynth())return;
+ const k=item.labKit,key=k*6+i;
+ let b=bufferCache.get(key);
+ if(!b){const x=sample(k,i);b=synthContext.createBuffer(1,x.length,rate);b.copyToChannel(x,0);bufferCache.set(key,b);}
+ const src=synthContext.createBufferSource();src.buffer=b;src.connect(synthChannels[i]);synthActive.add(src);
+ src.onended=()=>{synthActive.delete(src);src.disconnect()};
+ src.start(0,Math.min(getAudioOffset(i,cue,b.duration),Math.max(0,b.duration-.008)));if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);
+}
+function decode(str){const [name,...patterns]=str.split('|');return {name,patterns:patterns.map(x=>[...x].map(n=>parseInt(n,16)))}}
+function writeDrums(grid,beat,variant){
+ const {patterns}=decode(beats[beat][4][variant]);
+ for(let i=4;i<8;i++)grid[i]=Array(32).fill('');
+ patterns.forEach((hits,pad)=>{for(let bar=0;bar<2;bar++)for(const n of hits)grid[pad+4][bar*16+n]='ABC'[pad]});
+ if(variant%3===2)grid[7][30]='D';if(variant%4===3)grid[7][15]='E';
+}
+function writeCuts(grid,pattern){
+ for(let lane=0;lane<4;lane++)grid[lane]=Array(32).fill('');
+ const used=new Set();
+ const pick=(lane,bar,order)=>{
+  const t=[...order,...Array.from({length:16},(_,i)=>i)].find(n=>!used.has(bar*16+n));
+  if(t==null)return;const at=bar*16+t;used.add(at);grid[lane][at]='1';
+ };
+ for(let bar=0;bar<2;bar++){
+  const kicks=grid[4].flatMap((v,i)=>v&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
+  const snares=grid[5].flatMap((v,i)=>v&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
+  if(pattern!==2||bar===0)pick(0,bar,kicks);
+  pick(1,bar,pattern===1?snares.slice().reverse():snares);
+  if(pattern===0||bar===0)pick(2,bar,pattern===1?[3,7,11,13]:[6,10,14,2]);
+  if(bar===1)pick(3,bar,[15,14,13,12]);
+  if(pattern===1&&kicks.length>1)pick(0,bar,kicks.slice(1));
+ }
+}
+function selectSources(which,seed){
+ const used=new Set();
+ return roles.map((_,i)=>{
+  let group=which==='published'?published[i]:originals[i],kind=which==='published'?'youtube':'agent';
+  let candidates=group.filter(x=>!used.has(x[0]));
+  if(!candidates.length){candidates=originals[i].filter(x=>!used.has(x[0]));kind='agent'}
+  let row=candidates[(seed+i)%candidates.length],cue=row[2+Math.floor(seed/candidates.length)%(row.length-2)];
+  used.add(row[0]);return {id:row[0],title:row[1],cue,kind};
+ });
+}
+async function loadClips(which,seed){
+ const n=++sourceSeq,next=selectSources(which,seed);
+ if(which==='published'){
+  note='Opening published YouTube cues…';render();
+  try{await ensureYouTube()}catch{if(n===sourceSeq){note='YouTube did not load. The current clips stayed put.';render()}return}
+ }
+ if(n!==sourceSeq)return;
+ let media;
+ try{media=next.map(x=>x.kind==='agent'?makeAgentVideo(x):{kind:'youtube',id:x.id,start:0,players:new Map(),manualTempo:true});}
+ catch(e){note=e.message;render();return}
+ media.forEach((item,i)=>{
+  disposeMedia(videoDecks[i]);videoDecks[i]=item;
+  const x=next[i];Object.assign(sources[i],{name:x.title,detail:x.kind==='youtube'?'Published cue · whole-second mark':'Original clip · authored cue',duration:0,thumb:'',mute:false,solo:false,bpm:getMasterBpm()});
+  state.cueOverrides[i]=Array(10).fill(null);state.cueFractions[i]=Array(10).fill(null);state.pos[i]=0;state.assign[i]=i;
+  if(x.kind==='youtube')state.cueOverrides[i][0]=x.cue;else state.cueFractions[i][0]=x.cue;
+  if(item.ready)item.ready.then(()=>{if(videoDecks[i]===item){sources[i].duration=item.el.duration;applyVideoTempo(i);renderCue();renderDecks()}}).catch(()=>{if(videoDecks[i]===item)toast(x.title+' could not load.')});
+ });
+ deckSpec=next;state.source=0;state.solo=true;state.layout=false;state.blackout=false;renderAll();
+ note=which==='published'?'Published marks, not precision cuts. YouTube may need a play click.':'Original clips with authored cue points.';render();
+}
+function commit(p,first=false){
+ if(!first&&(p.beat||p.cuts))checkpoint();
+ if(p.beat){writeDrums(state.grid,style,variation);state.pattern=beats[style][0]+' · '+decode(beats[style][4][variation]).name}
+ if(p.cuts||p.beat)writeCuts(state.grid,cut);
+ if(p.kit){for(let i=0;i<6;i++)installPad(i,kit);syncAudioBank()}
+ if(p.tempo){
+  setMasterBpm(beats[style][1]);
+  // The originals are cue shots, not time-stretched music beds.
+  for(let i=0;i<4;i++)if(videoDecks[i]?.agentRef){sources[i].bpm=getMasterBpm();applyVideoTempo(i)}
+ }
+ if(p.swing)window.ripperBeatLab.swing=swing;
+ if(first){state.range=32;state.rangeStart=0;state.playhead=0;state.mutes=Array(16).fill(false);state.sampleMute=Array(6).fill(false);state.sampleSolo=Array(6).fill(false);state.sampleVolume=[87,72,48,55,50,73]}
+ renderAll();render();
+}
+function change(p){
+ if(barRun){note='Stop the arrangement before changing its sequencer groove.';render();return}
+ Object.assign(pending,p);
+ if(state.playing){note='Queued for the next bar';render()}
+ else {const todo=pending;pending={};commit(todo);note='Ready';render()}
+}
+function boundary(step){
+ displayed=step;
+ if(step%16!==0&&step!==state.rangeStart)return;
+ if(Object.keys(pending).length){const todo=pending;pending={};note='Groove switched on the bar';commit(todo)}
+ if(fillQueued){fillQueued=false;fillBar=step-step%16;render()}
+ else if(fillBar>=0){fillBar=-1;render()}
+}
+function fillStep(step){if(fillBar>=0&&step-step%16===fillBar&&[13,14,15].includes(step%16))triggerAudio(step%16===14?3:5,false)}
+function animateCut(){
+ if(!motion||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const node=activeMonitor()?.querySelector('.monitor-tile.active video,.monitor-tile.active iframe');
+ if(!node?.animate)return;
+ for(const a of node.getAnimations())if(a.id==='beat-lab-motion')a.cancel();
+ const a=node.animate(motion===1?[{transform:'scale(1.09)'},{transform:'scale(1)'}]:[{transform:'scale(1.08) translateX(-1.5%)'},{transform:'scale(1.02) translateX(1%)'}],{duration:motion===1?170:550,easing:'ease-out'});a.id='beat-lab-motion';
+}
+window.ripperBeatLab={swing,kitCount:6,installPad,playPad,boundary,fillStep,animateCut,cutSeconds:()=>[.24,.42,.76][length],
+ snapshot(){return {swing:this.swing,pads:audioBank.map(a=>a?.labKit??null)}},
+ restore(d){
+  pending={};fillQueued=false;fillBar=-1;
+  this.swing=d?.swing??50;swing=this.swing;
+  const guess=d?.pads?.find(x=>x!=null);if(guess!=null)kit=guess;
+  const st=beats.findIndex(b=>String(state.pattern).startsWith(b[0]+' · '));
+  if(st>=0){style=st;const n=beats[st][4].findIndex(x=>String(state.pattern).endsWith(' · '+decode(x).name));if(n>=0)variation=n}
+  render();
+ }};
+const app=$('app'),monitor=$('monitor').closest('.monitor'),anchor=document.createComment('Beat Lab monitor dock');
+monitor.before(anchor);
+const panel=document.createElement('main');panel.id='beatLabPanel';
+panel.innerHTML='<header class="bl-top"><div><div class="bl-kicker">RIPPER / PERFORMANCE LAB</div><h1>Beat Lab</h1></div><div class="bl-transport"><button type="button" class="primary" id="blPlay">▶ Play</button><button type="button" id="blStop">Stop</button><button type="button" id="blShare">Share Remix</button><button type="button" id="blStudio">Full Studio ↗</button></div></header>'+
+ '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
+ '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Cue bank <select id="blBank"><option value="originals">Original clips</option><option value="published">Published sample cues</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
+app.querySelector('.shell').before(panel);
+const back=document.createElement('button');back.id='blReturn';back.type='button';back.textContent='← Beat Lab';app.querySelector('.header').append(back);
+function mode(lab){
+ if(lab){
+  if(typeof editorPop!=='undefined'&&editorPop)redockEditor();
+  if(app.classList.contains('ripper-quick'))$('rqStudio')?.click();
+  switchView('sequence',true);monitor.inert=false;$('blMonitorHost').append(monitor);app.classList.add('bl-mode');panel.hidden=false;
+ }else{
+  app.classList.remove('bl-mode');anchor.after(monitor);monitor.inert=app.dataset.rlOutput==='off';panel.hidden=true;
+  $('rqStudio')?.click();switchView('sequence',true);
+ }
+ back.hidden=lab;renderMonitor();render();
+}
+const actionsBox=$('blStyles');
+function render(){
+ if(!$('blNow'))return;
+ const title=decode(beats[style][4][variation]).name;
+ $('blNow').textContent=beats[style][0]+' · '+title;
+ $('blClock').textContent=getMasterBpm()+' BPM · '+(Math.floor(displayed/16)+1)+'.'+(Math.floor(displayed%16/4)+1);
+ $('blPlay').textContent=state.playing?'❚❚ Pause':'▶ Play';
+ $('blVariation').innerHTML='Variation <small>'+(variation+1)+' / 10</small>';
+ $('blKit').innerHTML='Kit <small>'+escape(beats[kit][3])+'</small>';
+ $('blSwing').innerHTML='Swing <small>'+swing+'%</small>';
+ $('blCuts').innerHTML='Cut pattern <small>'+cutNames[cut]+'</small>';
+ $('blLength').innerHTML='Cut length <small>'+lengths[length]+'</small>';
+ $('blMotion').innerHTML='Motion <small>'+motions[motion]+'</small>';
+ $('blFill').setAttribute('aria-pressed',String(fillQueued||fillBar>=0));
+ $('blFill').innerHTML='Fill <small>'+(fillQueued?'queued':fillBar>=0?'playing':'one bar')+'</small>';
+ $('blNote').textContent=note;
+ for(const b of actionsBox.children)b.setAttribute('aria-pressed',String(+b.dataset.style===style));
+ $('blDecks').innerHTML=roles.map((name,i)=>{
+  const x=deckSpec[i],playing=state.playing&&state.source===i,src=sources[i];
+  return '<button type="button" class="bl-deck" data-bl-deck="'+i+'" style="--bl-accent:'+colors[i]+'" aria-current="'+playing+'"><span>'+String(i+1).padStart(2,'0')+' / '+name+'</span><strong>'+escape(src.duration||x?src.name:'No clip loaded')+'</strong><small>'+(x?x.kind==='agent'?'Authored cue':x.cue+' s · Published cue':'Current deck')+'</small></button>';
+ }).join('');
+}
+beats.forEach((b,i)=>{
+ const el=document.createElement('button');el.type='button';el.dataset.style=i;
+ el.innerHTML=escape(b[0])+'<small>'+b[1]+' BPM</small>';
+ el.onclick=()=>{if(barRun)return change({});style=kit=i;variation=0;swing=b[2];change({beat:true,kit:true,tempo:true,swing:true,cuts:true})};actionsBox.append(el);
+});
+$('blPlay').onclick=()=>{if(!state.playing&&Object.keys(pending).length){const p=pending;pending={};commit(p)}togglePlay();render()};
+$('blStop').onclick=()=>{stop();fillBar=-1;fillQueued=false;const p=pending;pending={};if(Object.keys(p).length)commit(p);render()};
+$('blShare').onclick=shareRemix;
+$('blStudio').onclick=()=>mode(false);back.onclick=()=>mode(true);
+$('blVariation').onclick=()=>{if(barRun)return change({});variation=(variation+1)%10;change({beat:true,cuts:true})};
+$('blKit').onclick=()=>{if(barRun)return change({});kit=(kit+1)%6;change({kit:true})};
+$('blSwing').onclick=()=>{if(barRun)return change({});swing=[50,54,58,63,66].find(x=>x>swing)??50;change({swing:true})};
+$('blFill').onclick=()=>{if(barRun)return change({});fillQueued=!fillQueued;note=fillQueued?'One-bar fill armed':'Fill cancelled';render()};
+$('blBank').onchange=e=>{bank=e.target.value;note='Press Shuffle clips to load this cue bank.';render()};
+$('blShuffle').onclick=()=>{shuffle++;void loadClips(bank,shuffle)};
+$('blCuts').onclick=()=>{if(barRun)return change({});cut=(cut+1)%3;change({cuts:true})};
+$('blLength').onclick=()=>{length=(length+1)%3;render()};
+$('blMotion').onclick=()=>{motion=(motion+1)%3;render()};
+$('blDecks').onclick=e=>{const b=e.target.closest('[data-bl-deck]');if(!b)return;triggerLane(+b.dataset.blDeck,'1',true);render()};
+const fresh=()=>!hasRemixHash(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
+window.addEventListener('DOMContentLoaded',()=>{
+ let initialize=false;try{initialize=fresh()}catch{initialize=true}
+ if(initialize){commit({beat:true,kit:true,cuts:true,tempo:true,swing:true},true);void loadClips('originals',0)}
+ mode(!new URLSearchParams(location.search).has('song'));
+});
+setInterval(()=>{
+ if(panel.hidden)return;
+ $('blPlay').textContent=state.playing?'❚❚ Pause':'▶ Play';
+ $('blClock').textContent=getMasterBpm()+' BPM · '+(Math.floor(displayed/16)+1)+'.'+(Math.floor(displayed%16/4)+1);
+ $('blDecks').querySelectorAll('[data-bl-deck]').forEach(x=>x.setAttribute('aria-current',String(state.playing&&+x.dataset.blDeck===state.source)));
+},180);
+})();
