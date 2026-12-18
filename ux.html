@@ -297,6 +297,20 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .bar-workflow #showBarArrange:hover{background:#333b40;background:color-mix(in srgb,var(--focus) 14%,var(--panel2))}
 .bar-workflow button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:600px){.bar-workflow button{min-height:40px}.bar-workflow-label{display:none}.seq-top .bar-workflow{padding-left:5px}}
+.chain-slot .bar-slot-trigger{width:100%;margin-bottom:5px;min-height:28px;padding:4px 5px;text-align:left;color:var(--focus);font-weight:750}
+.chain-slot .bar-slot-trigger:disabled{color:var(--muted);background:transparent}
+.chain-slot .bar-slot-trigger[aria-pressed=true]{color:#1b2410;background:var(--focus);border-color:var(--focus)}
+.bar-chain-grid .chain-slot:not(.bar-slot-empty){cursor:pointer}
+.bar-save-tile.bar-set-colored,.bar-saved-row.bar-set-colored,.chain-slot.bar-set-colored{box-shadow:inset 3px 0 var(--bar-set-color)}
+.bar-save-tile.bar-set-colored strong,.bar-saved-row.bar-set-colored>span,.chain-slot.bar-set-colored .bar-slot-trigger:not([aria-pressed=true]){color:var(--bar-set-color)}
+.bar-save-tile.bar-set-colored[aria-pressed=true]{box-shadow:inset 3px 0 var(--bar-set-color),inset 0 0 0 1px var(--focus)}
+.chain-slot.active{background:#242d28;background:color-mix(in srgb,var(--bar-set-color,var(--focus)) 17%,var(--panel));outline:2px solid var(--focus);outline-offset:-1px}
+.bar-playing-label,.bar-now-playing{font:700 10px var(--mono);letter-spacing:.02em;border-radius:4px;padding:4px 5px}
+.bar-playing-label{display:block;color:var(--focus);text-transform:uppercase;margin-top:5px}
+.bar-now-playing{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bar-set-color,var(--focus));border-left:2px solid var(--bar-set-color,var(--focus))}
+.bar-playing-label[hidden],.bar-now-playing[hidden]{display:none}
+#barChainStatus.is-playing{color:var(--focus);font-weight:750}
+@media(max-width:600px){.bar-now-playing{max-width:100px}}
 </style>
 </head>
 <body><div class="wrap" id="app">
@@ -341,14 +355,14 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="cue-detail-row" id="cuePanRow"><label for="cuePan">Pan view</label><input id="cuePan" type="range" min="0" max="0" step="any" value="0"><button type="button" id="cueZoomCenter" class="small">Center on cue</button></div>
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Video trigger pads</h3><span class="muted tiny">Q–J · select source and cue in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
- <div class="card"><div class="spread"><h3>Bar-set chain</h3><button type="button" id="playBarChain" class="primary">Play arrangement</button></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
+ <div class="card"><div class="spread"><h3>Bar-set chain</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><h3>Master audio effects</h3><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
@@ -1382,6 +1396,15 @@ function startPublicStarter(){
   if(document.visibilityState==='hidden')showPlayPrompt();else void attempt();
 }
 
+const signalRelayDemo={"version":1,"type":"session","bpm":118,"pattern":"Signal Relay","grid":[["A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","",""],["","","","","B","","","","","","","","B","","","","","","","","B","","","","","","","","B","","",""],["","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C",""],["","","","","","","","D","","","","","","","","D","","","","","","","","D","","","","","","","","D"],["","","","E","","","","","","","","","","","","","","","","E","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","2","","","","1","","","","","","","","3","","","","2","","","","","","","","1","","",""],["","","1","","","","","","","","","","2","","","","","","1","","","","","","","","3","","","","",""],["","","","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","","2",""],["","","","","","","","","","","1","","","","","","","","","","","","","","2","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"range":32,"rangeStart":0,"assign":[0,1,2,3,1,1,2,1,0,1,2,3,2,1,0,2],"pos":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"cueOverrides":[[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null]],"cueFractions":[[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[0.11,0.36,0.63,null,null,null,null,null,null,null],[0.15,0.42,0.67,null,null,null,null,null,null,null],[0.13,0.34,0.61,null,null,null,null,null,null,null],[0.14,0.43,0.7,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null],[null,null,null,null,null,null,null,null,null,null]],"mutes":[false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false],"sampleMute":[false,false,false,false,false,false],"tempoSource":-1,"sampleVolume":[84,72,48,41,46,48],"sampleSolo":[false,false,false,false,false,false],"video":[{"kind":"agent","id":"pocket-agent-1","title":"Pocket Relay"},{"kind":"agent","id":"flood-agent-2","title":"Flood Line"},{"kind":"agent","id":"fault-agent-3","title":"Fault Line"},{"kind":"agent","id":"video-chop-demo-4","title":"Starter Cut Four"}],"audio":["signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01","signal-forge-01"],"mix":[{"vol":100,"bpm":118,"mute":false,"solo":false},{"vol":100,"bpm":118,"mute":false,"solo":false},{"vol":100,"bpm":118,"mute":false,"solo":false},{"vol":100,"bpm":118,"mute":false,"solo":false}],"chains":[[7,19,30,0,0,0,0,0,0,0,0,0,0,0,0,0],[11,5,4,10,0,0,0,0,0,0,0,0,0,0,0,0]],"arrangement":{"version":1,"repeats":2,"loop":true,"slots":[1,2,3,4,null,null,null,null,null,null,null,null,null,null,null,null],"sets":[{"id":1,"name":"Intro · Signal Check","color":7,"length":32,"grid":[["A","","","","","","","","A","","","","","","","","A","","","","","","","","A","","","","","","",""],["","","","","","","","","","","","","B","","","","","","","","","","","","","","","","B","","",""],["","","","","C","","","","","","C","","","","","","","","","","C","","","","","","C","","","","",""],["","","","","","","","","","","","","","","","F","","","","","","","","","","","","","","","","F"],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","","","","","","","2","","","","","","","","","","","","1","","","","","","","","",""],["","","","","","","1","","","","","","","","","","2","","","","","","","","","","3","","","","",""],["","","","","","","","","","","","","","","1","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","1",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]},{"id":2,"name":"Groove · Cut Relay","color":4,"length":32,"grid":[["A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","","","A","","",""],["","","","","B","","","","","","","","B","","","","","","","","B","","","","","","","","B","","",""],["","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C","","","","C",""],["","","","","","","","D","","","","","","","","D","","","","","","","","D","","","","","","","","D"],["","","","E","","","","","","","","","","","","","","","","E","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","2","","","","1","","","","","","","","3","","","","2","","","","","","","","1","","",""],["","","1","","","","","","","","","","2","","","","","","1","","","","","","","","3","","","","",""],["","","","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","","2",""],["","","","","","","","","","","1","","","","","","","","","","","","","","2","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]},{"id":3,"name":"Break · Lights Out","color":9,"length":32,"grid":[["A","","","","","","","","","","A","","","","","","A","","","","","","A","","","","","","","","",""],["","","","","","","","","B","","","","","","","","","","","","","","","","B","","","","","","",""],["","","","","","","C","","","","","","","","C","","","","C","","","C","","","","","C","C","","C","C",""],["","","","","","","","","","","","","F","","","","","","","","","","","","","","","","F","","F","F"],["","","","E","","","","","","","","","","","","","","","","E","","","","E","","","","E","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","3","","","","","","","","","",""],["","","","","","","","2","","","","","3","","","","","","","","","","","","","","","1","","","",""],["","","","","","","","","1","","","","","","","","","","","","","","","","2","","","","","3","","1"],["2","","","","","","","","","","","","","","","","3","","","","","","","","","","","","","","1",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]},{"id":4,"name":"Drop · Full Signal","color":0,"length":32,"grid":[["A","","","","A","","","","A","","","A","A","","","","A","","","","A","","","","A","","","A","A","","",""],["","","","","B","","","","","","","","B","","","","","","","","B","","","","","","","","B","","","B"],["","","C","C","","","C","","","","C","C","","","C","","","","C","C","","","C","","","","C","C","","","C",""],["","","","","","","","D","","","","","","","","D","","","","","","","","D","","","","","","","","D"],["","","","E","","","","","","","","","","E","","","","","","E","","","","","","","","","","E","",""],["","","","","","","","","","","","","","","","F","","","","","","","","","","","","","","","F","F"],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["1","","","","","","","","2","","","","","","","","1","","","","","","","","3","","","","","","","1"],["","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","","3","","",""],["","","2","","","","","","","","1","3","","","","","","","2","","","","","","","","3","","","","1",""],["","","","","","","1","","","","","","","","2","","","","","","","","1","","","","","","","3","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""],["","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","",""]],"cues":[null,null,null,null,null,null,null,null,[0,0,null,[0.11,0.36,0.63,null,null,null,null,null,null,null]],[1,0,null,[0.15,0.42,0.67,null,null,null,null,null,null,null]],[2,0,null,[0.13,0.34,0.61,null,null,null,null,null,null,null]],[3,0,null,[0.14,0.43,0.7,null,null,null,null,null,null,null]],null,null,null,null]}]}};
+$('loadSignalRelay').onclick=()=>{
+ if(!confirm('Load Signal Relay into this tab? This replaces the open session. Export first if you want to keep it.'))return;
+ try{
+  apply(check(JSON.parse(JSON.stringify(signalRelayDemo)),'session'),'Signal Relay loaded · 4 slots × 2 repeats');
+  switchView('arrange',true);
+  $('playBarChain').focus();
+ }catch(e){report(e)}
+};
 window.addEventListener('DOMContentLoaded',async ()=>{
  initial=sources.map(s=>({...s}));factory=capture();cleanSession=factory;
  try{
@@ -2712,7 +2735,7 @@ function validArrangement(a){
  const ids=new Set();
  for(const x of a.sets){
   if(!x||!barInt(x.id,1,16)||ids.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>48||
-     !barInt(x.length,1,32)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
+     (x.color!=null&&!barInt(x.color,0,15))||!barInt(x.length,1,32)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
      !barArray(x.cues,16,c=>c===null||(Array.isArray(c)&&c.length===4&&barInt(c[0],0,3)&&barNumber(c[1],0,100)&&
        (c[2]===null||barArray(c[2],10,v=>v===null||barNumber(v,0,1e8)))&&(c[3]===null||barArray(c[3],10,v=>v===null||barNumber(v,0,1))))))return false;
   ids.add(x.id);
@@ -2721,6 +2744,12 @@ function validArrangement(a){
 }
 function loadLocalBarSets(){
  try{const a=JSON.parse(localStorage.getItem(barSetsKey)||'null');return validArrangement(a)?a:null;}catch{return null;}
+}
+const barSetColors=['#ed8c92','#f5b572','#e8d76d','#b6dd79','#79d693','#73daca','#74c9ee','#92aff9','#ad9cf2','#d49dee','#ed99d1','#b9ac8a','#dfaa92','#9ace96','#98b8c2','#c6a9c5'];
+const barColorIndex=set=>set.color??(set.id-1);
+function markBarSetColor(node,set){
+ if(!set)return;
+ node.classList.add('bar-set-colored');node.style.setProperty('--bar-set-color',barSetColors[barColorIndex(set)]);
 }
 function barSetSpan(n){return n===16?'1 bar':n===32?'2 bars':n+' steps';}
 function persistBarSets(a){
@@ -2735,7 +2764,7 @@ function renderBarSets(){
  box.replaceChildren();slots.replaceChildren();
  if(!arrangement.sets.length)box.textContent='Nothing saved yet. In Sequence, pick a play range and click Save bar set.';
  for(const set of arrangement.sets){
-  const row=document.createElement('div');row.className='bar-saved-row';
+  const row=document.createElement('div');row.className='bar-saved-row';markBarSetColor(row,set);
   const label=document.createElement('span');label.textContent=set.name+' · '+barSetSpan(set.length);
   const rename=document.createElement('button');rename.type='button';rename.className='small';rename.textContent='Rename';rename.setAttribute('aria-label','Rename '+set.name);rename.disabled=!!barRun;
   rename.onclick=()=>saveBarDialog(set);
@@ -2746,9 +2775,15 @@ function renderBarSets(){
   row.append(label,rename,remove);box.append(row);
  }
  arrangement.slots.forEach((id,i)=>{
-  const row=document.createElement('label');row.className='chain-slot';row.dataset.barChainSlot=String(i);
+  const row=document.createElement('div');row.className='chain-slot';row.dataset.barChainSlot=String(i);
   if(id==null)row.classList.add('bar-slot-empty');
-  const label=document.createElement('span');label.className='num';label.textContent=String(i+1).padStart(2,'0');
+  markBarSetColor(row,arrangement.sets.find(s=>s.id===id));
+  const caption=String(i+1).padStart(2,'0');
+  const label=document.createElement('button');label.type='button';label.className='num bar-slot-trigger';label.textContent=(id==null?'':'▶ ')+caption;label.disabled=id==null;
+  label.setAttribute('aria-label',(id==null?'Empty slot ':'Play slot ')+caption);
+  label.title=id==null?'Assign a bar set first':'Click to loop this slot; click again to stop';
+  label.onclick=()=>auditionArrangeSlot(i);
+  row.onclick=e=>{if(id!=null&&!e.target.closest('button,select'))auditionArrangeSlot(i);};
   const sel=document.createElement('select');sel.setAttribute('aria-label','Bar set for slot '+(i+1));sel.add(new Option('— Empty —',''));
   for(const set of arrangement.sets)sel.add(new Option(set.name+' · '+barSetSpan(set.length),String(set.id)));
   sel.value=id==null?'':String(id);sel.disabled=!!barRun||!arrangement.sets.length;
@@ -2756,7 +2791,8 @@ function renderBarSets(){
    const next=arrangement.slots.slice();next[i]=sel.value?Number(sel.value):null;
    if(persistBarSets({...arrangement,slots:next}))$('barChain').querySelectorAll('select')[i].focus();
   };
-  row.append(label,sel);slots.append(row);
+  const playing=document.createElement('span');playing.className='bar-playing-label';playing.textContent='Playing';playing.hidden=true;
+  row.append(label,sel,playing);slots.append(row);
  });
  $('barRepeats').value=String(arrangement.repeats);$('barRepeats').disabled=!!barRun;
  $('barLoop').checked=arrangement.loop;$('barLoop').disabled=!!barRun;
@@ -2819,10 +2855,10 @@ function saveBarDialog(existing=null){
    let n=1,name;
    do{const suffix=n===1?' (copy)':' (copy '+n+')';name=source.name.slice(0,48-suffix.length)+suffix;n++;}
    while(arrangement.sets.some(s=>s.name.toLowerCase()===name.toLowerCase()));
-   sets=[...arrangement.sets,{...JSON.parse(JSON.stringify(source)),id:to,name}];
+   sets=[...arrangement.sets,{...JSON.parse(JSON.stringify(source)),id:to,name,color:barColorIndex(source)}];
   }else{
    const swap=id=>id===from?to:id===to?from:id;
-   sets=arrangement.sets.map(s=>({...s,id:swap(s.id)}));slots=slots.map(swap);
+   sets=arrangement.sets.map(s=>swap(s.id)===s.id?s:{...s,id:swap(s.id),color:barColorIndex(s)});slots=slots.map(swap);
   }
   if(!persistBarSets({...arrangement,sets,slots})){status.textContent='The bar-set bank is full. Remove a set before copying.';return;}
   picked=null;selected=to;page=to>8?1:0;
@@ -2835,7 +2871,7 @@ function saveBarDialog(existing=null){
   $('barSlotGrid').replaceChildren();
   for(let id=page*8+1;id<=page*8+8;id++){
    const saved=getSaved(id), n=chainUses(id);
-   const button=document.createElement('button');button.type='button';button.className='bar-save-tile';button.dataset.slot=String(id);button.setAttribute('aria-pressed',String(selected===id));
+   const button=document.createElement('button');button.type='button';button.className='bar-save-tile';button.dataset.slot=String(id);button.setAttribute('aria-pressed',String(selected===id));markBarSetColor(button,saved);
    const num=document.createElement('span');num.textContent='Slot '+slotLabel(id);
    const title=document.createElement('strong');title.textContent=saved?.name||'Empty';
    const label=document.createElement('span');label.textContent=saved?barSetSpan(saved.length)+(n?' · '+n+' in Arrange':''):'Save here';
@@ -2887,7 +2923,7 @@ function saveBarDialog(existing=null){
   }
   if(!existing&&prior&&!confirm('Replace “'+prior.name+'” in slot '+slotLabel(selected)+'? Any Arrange positions using this set will play the new pattern.'))return;
   const sets=prior?arrangement.sets.map(s=>s.id===prior.id?{...s,...snapshot,name}:s):
-   [...arrangement.sets,{id:selected,name,...snapshot}];
+   [...arrangement.sets,{id:selected,name,color:selected-1,...snapshot}];
   if(!persistBarSets({...arrangement,sets})){$('barSetFormStatus').textContent='The arrangement is too large. Remove an existing set first.';return;}
   close();toast(existing?'Renamed to '+name:'Saved '+name+' · slot '+slotLabel(selected));
  };
@@ -2918,6 +2954,17 @@ function updateBarAuditionButton(){
  b.disabled=!barAuditionKey;
  b.textContent=same?'Stop loop':'Loop selection';
 }
+function auditionArrangeSlot(slot){
+ const choice=barAuditionChoices().find(o=>o.slot===slot&&o.bar===null);
+ if(!choice)return;
+ if(barRun?.audition?.id===choice.id)stop();
+ else{
+  barAuditionKey=choice.id;
+  $('barAuditionChoice').value=barAuditionKey;updateBarAuditionButton();
+  startBarPlayback([choice],true,choice);
+ }
+ $('barChain').children[slot]?.querySelector('.bar-slot-trigger')?.focus({preventScroll:true});
+}
 function loopSelectedBar(){
  const choice=barAuditionChoices().find(o=>o.id===barAuditionKey);
  if(!choice)return;
@@ -2925,10 +2972,27 @@ function loopSelectedBar(){
  startBarPlayback([choice],true,choice);
 }
 function updateBarRunDisplay(entry=null,repeat=null){
- const progress=$('barChainStatus');
- for(const node of $('barChain').children)node.classList.toggle('active',!!entry&&+node.dataset.barChainSlot===entry.slot);
+ const progress=$('barChainStatus'), badge=$('barNowPlaying');
+ progress.classList.toggle('is-playing',!!entry);
+ badge.hidden=!entry;
+ if(entry){
+  markBarSetColor(badge,entry.set);
+  badge.textContent=(barRun?.audition?'Looping ':'Playing ')+'slot '+String(entry.slot+1).padStart(2,'0')+' · '+entry.set.name;
+ }else badge.textContent='';
+ for(const node of $('barChain').children){
+  const slot=+node.dataset.barChainSlot, active=!!entry&&slot===entry.slot;
+  node.classList.toggle('active',active);
+  const mark=node.querySelector('.bar-playing-label');
+  if(mark)mark.hidden=!active;
+  const trigger=node.querySelector('.bar-slot-trigger'),solo=active&&barRun?.audition?.slot===slot;
+  if(trigger&&!trigger.disabled){
+   const num=String(slot+1).padStart(2,'0');
+   trigger.textContent=(solo?'■ ':'▶ ')+num;trigger.setAttribute('aria-label',(solo?'Stop loop on slot ':'Play slot ')+num);
+   trigger.setAttribute('aria-pressed',String(!!solo));
+  }
+ }
  if(entry)progress.textContent=barRun?.audition?'Looping '+entry.name+' · slot '+(entry.slot+1):'Playing '+entry.set.name+' · slot '+(entry.slot+1)+(arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
- else progress.textContent=arrangement.slots.some(Boolean)?'Ready to play. Empty slots are skipped.':'Choose saved bar sets in the slots below.';
+ else progress.textContent=arrangement.slots.some(Boolean)?'Click a filled slot to loop it, or Play arrangement to play the chain.':'Choose saved bar sets in the slots below.';
 }
 function endBarRun(){
  if(!barRun)return;
@@ -2976,7 +3040,7 @@ function playBarChain(){
 $('saveBarSet').onclick=()=>saveBarDialog();
 $('showBarArrange').onclick=()=>switchView('arrange');
 $('playBarChain').onclick=playBarChain;
-$('barAuditionChoice').onchange=e=>{barAuditionKey=e.target.value;updateBarAuditionButton()};
+$('barAuditionChoice').onchange=e=>{barAuditionKey=e.target.value;updateBarAuditionButton();loopSelectedBar()};
 $('playBarAudition').onclick=loopSelectedBar;
 $('clearBarChain').onclick=()=>persistBarSets({...arrangement,slots:Array(16).fill(null)});
 $('barRepeats').onchange=e=>persistBarSets({...arrangement,repeats:Math.max(1,Math.min(16,Number(e.target.value)||1))|0});

@@ -2,6 +2,15 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Signal Relay arrangement
+
+- Load Signal Relay from Arrange: four two-bar sections at 118 BPM, repeated twice each, with original video cuts and a different drum groove per section. The 16-bar song loops back to the intro.
+
+## December 18, 2026 · Click Arrange slots to play
+
+- Saved sets use the same color in the slot picker and Arrange. The active slot gets a Playing label and a now-playing readout.
+- Click a filled slot to loop just that set; click again to stop. Selecting a set or bar in the audition menu plays it immediately. Assignment and Play arrangement still work separately.
+
 ## December 18, 2026 · Paint immediately on a new lane
 
 - An untouched lane starts with Cue 1; edited lanes keep their own brush. Erase is a temporary toggle for the selected lane and switches off when you change lanes.
@@ -73,3 +82,4 @@ Dates are release dates, not version numbers. **Main** is the regular build; **P
 ### Not in this release
 
 - Social clip visualizations and recorded-bar stem separation are separate pilots, not features of the public app.
+
