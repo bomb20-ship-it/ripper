@@ -78,10 +78,10 @@ function masterPlan(parts,current,random=Math.random){
  if(has('clips'))patch.clips={bank:current.bank,seed:current.shuffle+1};
  return {next,patch};
 }
-function masterShuffle(){
- if(!masterParts.size)return;
+function masterShuffle(parts=masterParts){
+ if(!parts.size)return;
  if(barRun){note='Stop the arrangement before shuffling its sequencer groove.';render();return}
- const plan=masterPlan(masterParts,{style,variation,kit,swing,cut,length,motion,bank,shuffle});
+ const plan=masterPlan(parts,{style,variation,kit,swing,cut,length,motion,bank,shuffle});
  if(plan.patch.clips)shuffle=plan.patch.clips.seed;
  pending={};change({master:plan});
 }
@@ -163,7 +163,7 @@ function selectSources(which,seed){
 }
 async function loadClips(which,seed,preserve=false){
  const n=++sourceSeq;let next,media;
- try{next=selectSources(which,seed);media=next.map(x=>x.kind==='agent'?makeAgentVideo(x):{kind:'youtube',id:x.id,start:0,players:new Map(),manualTempo:true});}
+ try{next=selectSources(which,seed);media=next.map(x=>x.kind==='agent'?makeAgentVideo(x):{kind:'youtube',id:x.id,start:0,players:new Map(),manualTempo:false});}
  catch(e){note=e.message;render();return}
  media.forEach((item,i)=>{
   disposeMedia(videoDecks[i]);videoDecks[i]=item;
@@ -199,8 +199,7 @@ function commit(p,first=false){
  if(p.kit){for(let i=0;i<6;i++)installPad(i,kit);syncAudioBank()}
  if(p.tempo){
   setMasterBpm(beats[style][1]);
-  // The originals are cue shots, not time-stretched music beds.
-  for(let i=0;i<4;i++)if(videoDecks[i]?.agentRef){sources[i].bpm=getMasterBpm();applyVideoTempo(i)}
+  // Cue timing follows the beat. Clip speed changes only when opted in in Studio.
  }
  if(p.swing)window.ripperBeatLab.swing=swing;
  if(first){state.range=32;state.rangeStart=0;state.playhead=0;state.mutes=Array(16).fill(false);state.sampleMute=Array(6).fill(false);state.sampleSolo=Array(6).fill(false);state.sampleVolume=[87,72,48,55,50,73]}
@@ -243,9 +242,9 @@ const app=$('app'),monitor=$('monitor').closest('.monitor'),anchor=document.crea
 monitor.before(anchor);
 const panel=document.createElement('main');panel.id='beatLabPanel';
 panel.innerHTML='<header class="bl-top"><div><div class="bl-kicker">RIPPER / PERFORMANCE LAB</div><h1>Beat Lab</h1></div><div class="bl-transport"><button type="button" class="primary" id="blPlay">▶ Play</button><button type="button" id="blStop">Stop</button><button type="button" id="blShare">Share Remix</button><button type="button" id="blStudio">Full Studio ↗</button></div></header>'+
- '<section class="bl-master-bar" aria-label="Master Shuffle"><button type="button" class="primary" id="blMaster">↻ Master Shuffle</button><span id="blMasterScope"></span><details id="blMasterDetails"><summary>Shuffle options</summary><div id="blMasterOptions"><div class="bl-master-presets"><button type="button" data-bl-master-preset="all">All</button><button type="button" data-bl-master-preset="video">Keep the beat</button><button type="button" data-bl-master-preset="beat">Beat only</button><button type="button" data-bl-master-preset="none">Clear selection</button></div><div class="bl-master-checks">'+shuffleParts.map(([id,label])=>'<label><input type="checkbox" data-bl-part="'+id+'"> '+label+'</label>').join('')+'</div><small>Unchecked settings stay as they are. While playing, changes land on the next bar.</small></div></details></section>'+
+ '<section class="bl-master-bar" aria-label="Master Shuffle"><button type="button" class="primary" id="blMaster">↻ Master Shuffle</button><span id="blMasterScope"></span><details id="blMasterDetails"><summary>Shuffle options</summary><div id="blMasterOptions"><div class="bl-master-presets"><button type="button" data-bl-master-preset="all">All</button><button type="button" data-bl-master-preset="video">Keep the beat</button><button type="button" data-bl-master-preset="beat">Beat only</button><button type="button" data-bl-master-preset="none">Clear selection</button></div><div class="bl-master-checks">'+shuffleParts.map(([id,label])=>'<span class="bl-solo-row"><label><input type="checkbox" data-bl-part="'+id+'"> '+label+'</label><button type="button" data-bl-solo="'+id+'" aria-label="Shuffle only '+label+'" title="Shuffle only '+label+'">↻ Only</button></span>').join('')+'</div><small>Unchecked settings stay as they are. While playing, changes land on the next bar.</small></div></details></section>'+
  '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
- '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Cue bank <select id="blBank"><option value="published" selected>Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
+ '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong><span id="blVideoSpeed">Original speed · 1×</span></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Cue bank <select id="blBank"><option value="published" selected>Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
 app.querySelector('.shell').before(panel);
 const back=document.createElement('button');back.id='blReturn';back.type='button';back.textContent='← Beat Lab';app.querySelector('.header').append(back);
 function mode(lab){
@@ -275,6 +274,7 @@ function render(){
  $('blFill').setAttribute('aria-pressed',String(fillQueued||fillBar>=0));
  $('blFill').innerHTML='Fill <small>'+(fillQueued?'queued':fillBar>=0?'playing':'one bar')+'</small>';
  $('blNote').textContent=note;
+ $('blVideoSpeed').textContent=videoDecks.some((v,i)=>v&&(v.manualTempo===true||videoLoopFit(i)))?'Custom video speed':'Original speed · 1×';
  for(const b of actionsBox.children)b.setAttribute('aria-pressed',String(+b.dataset.style===style));
  $('blDecks').innerHTML=roles.map((name,i)=>{
   const x=deckSpec[i],playing=state.playing&&state.source===i,src=sources[i];
@@ -289,8 +289,9 @@ beats.forEach((b,i)=>{
 $('blPlay').onclick=()=>{if(!state.playing&&Object.keys(pending).length){const p=pending;pending={};commit(p)}togglePlay();render()};
 $('blStop').onclick=()=>{stop();fillBar=-1;fillQueued=false;const p=pending;pending={};if(Object.keys(p).length)commit(p);render()};
 $('blShare').onclick=shareRemix;
-$('blMaster').onclick=masterShuffle;
+$('blMaster').onclick=()=>masterShuffle();
 $('blMasterOptions').onclick=e=>{
+ const solo=e.target.closest('[data-bl-solo]');if(solo){masterShuffle(new Set([solo.dataset.blSolo]));return}
  const b=e.target.closest('[data-bl-master-preset]');if(!b)return;
  const preset=b.dataset.blMasterPreset;setMasterParts(preset==='all'?shuffleParts.map(([id])=>id):preset==='video'?videoParts:preset==='beat'?beatParts:[]);
 };

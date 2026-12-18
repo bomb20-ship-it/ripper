@@ -919,7 +919,7 @@ function checkedTempo(v,prev){
 }
 function setMasterBpm(bpm,source=-1){
  const index=Number.isInteger(source)&&sources[source]?source:-1;
- if(index>=0&&youtubeFollowsSequencer(index)){sources[index].bpm=clockBpm;videoDecks[index].manualTempo=true;}
+ if(index>=0&&videoUsesOriginalSpeed(index)){sources[index].bpm=clockBpm;videoDecks[index].manualTempo=true;}
  const next=index<0?checkedTempo(bpm,clockBpm):checkedSourceTempo(sources[index].bpm,clockBpm);
  const previous=clockBpm;
  state.tempoSource=index;
@@ -940,7 +940,7 @@ function checkedSourceTempo(v,prev){
 }
 function editTempo(i,input){
  const s=sources[i];
- if(!s||youtubeFollowsSequencer(i))return;
+ if(!s||videoUsesOriginalSpeed(i))return;
  s.bpm=checkedSourceTempo(input.value,checkedSourceTempo(s.bpm,110));
  input.value=s.bpm;
  if(state.source===i&&$('srcBpm'))$('srcBpm').value=s.bpm;
@@ -1089,7 +1089,7 @@ function check(d,kind){
  (d.loopFiles!=null&&!list(d.loopFiles,2,v=>bool(v)||validClassic(v)))||
  (d.videoLoopBars!=null&&!list(d.videoLoopBars,4,v=>videoFitLengths.includes(v)))||
  (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool))||
- (d.beatLab!=null&&(!num(d.beatLab.swing,50,66)||!list(d.beatLab.pads,6,v=>v===null||int(v,0,5))||['cut','length','motion'].some(k=>d.beatLab[k]!=null&&!int(d.beatLab[k],0,2)))))throw Error('Invalid Ripper '+kind+' data.');
+ (d.beatLab!=null&&(!num(d.beatLab.swing,50,66)||!list(d.beatLab.pads,6,v=>v===null||int(v,0,5))||['cut','length','motion'].some(k=>d.beatLab[k]!=null&&!int(d.beatLab[k],0,2))||(d.beatLab.manualVideo!=null&&!list(d.beatLab.manualVideo,4,bool)))))throw Error('Invalid Ripper '+kind+' data.');
  if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))||
@@ -1121,7 +1121,8 @@ function capture(type='session'){
   if(amenBuiltIn.some(Boolean))d.amenBuiltIn=amenBuiltIn;
   const breakcorePads=audioBank.slice(0,2).map(a=>a?.breakcoreSound||null);
   if(breakcorePads.some(Boolean))d.breakcorePads=breakcorePads;
-  if(videoDecks.some(v=>v?.kind==='youtube'))d.ytTempoManual=videoDecks.map(v=>v?.kind==='youtube'&&v.manualTempo!==false);
+  if(videoDecks.some(v=>v?.kind==='youtube'))d.ytTempoManual=videoDecks.map(v=>v?.kind==='youtube'&&v.manualTempo===true);
+  if(d.beatLab)d.beatLab.manualVideo=videoDecks.map((v,i)=>v?v.manualTempo===true:sources[i].labManualPending===true);
   d.mix=sources.map(s=>({vol:VIDEO_VOLUME,bpm:s.bpm,mute:!!s.mute,solo:!!s.solo}));
   d.chains=legacyChains;
   d.fx={audio:{...masterEffectAmounts},visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,timing:vfxTiming.value,rate:vfxRate.value}};
@@ -1159,10 +1160,13 @@ function apply(d,label){
      item.ready.then(()=>{if(videoDecks[i]===item){s.duration=item.el.duration;applyVideoTempo(i);syncMediaMix();renderAll()}}).catch(()=>toast('One saved agent clip could not load.'));
     }
     else if(v){
-     videoDecks[i]={kind:'youtube',id:v.id,start:v.start,players:new Map(),manualTempo:d.ytTempoManual?.[i]??true};
+     videoDecks[i]={kind:'youtube',id:v.id,start:v.start,players:new Map(),manualTempo:d.beatLab?.manualVideo?.[i]??d.ytTempoManual?.[i]??false};
      Object.assign(s,{name:v.title?safeName(v.title):'YouTube · '+v.id,detail:v.detail?safeName(v.detail):'YouTube URL',duration:0,thumb:''});
     }
    }
+   const manual=d.beatLab?.manualVideo?.[i]??(v?.kind==='youtube'?d.ytTempoManual?.[i]:false)??false;
+   if(videoDecks[i])videoDecks[i].manualTempo=manual;
+   s.labManualPending=v==='file'&&!videoDecks[i]&&manual;
    // Accept legacy volume data for file/link compatibility, but never restore it.
    Object.assign(s,{bpm:m.bpm,mute:m.mute,solo:m.solo});
   });
@@ -1675,7 +1679,7 @@ function sourceBpmFader(i){
 }
 const dragSourceBpm=new WeakMap();
 function nudgeSourceBpm(i,amount){
- if(!sources[i]||youtubeFollowsSequencer(i))return;
+ if(!sources[i]||videoUsesOriginalSpeed(i))return;
  const value=checkedSourceTempo(sources[i].bpm+amount,sources[i].bpm);
  if(value!==sources[i].bpm)editTempo(i,{value});
 }
@@ -1683,7 +1687,7 @@ document.addEventListener('keydown',e=>{
  const el=e.target.closest?.('[data-source-bpm-fader],input[data-source-bpm]');
  if(!el||!['ArrowUp','ArrowDown'].includes(e.key))return;
  const i=+(el.dataset.sourceBpmFader??el.dataset.sourceBpm);
- if(youtubeFollowsSequencer(i))return;
+ if(videoUsesOriginalSpeed(i))return;
  e.preventDefault();e.stopPropagation();
  nudgeSourceBpm(i,(e.key==='ArrowUp'?1:-1)*(e.altKey?.1:1));
 });
@@ -1693,7 +1697,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('pointerdown',e=>{
  const el=e.target.closest?.('[data-source-bpm-fader]');
- if(!el||e.button!==0||youtubeFollowsSequencer(+el.dataset.sourceBpmFader))return;
+ if(!el||e.button!==0||videoUsesOriginalSpeed(+el.dataset.sourceBpmFader))return;
  e.preventDefault();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);
  dragSourceBpm.set(el,{id:e.pointerId,y:e.clientY,carry:0,fine:e.altKey});
 });
@@ -1715,7 +1719,7 @@ function tempoRateText(i){
   const media=videoDecks[i];
   const clock=state.tempoSource===i?'Tempo master.':'Master stays at '+getMasterBpm()+' BPM when editing this source.';
   if(!media)return 'No video loaded. '+clock;
-  if(youtubeFollowsSequencer(i))return 'Following sequencer · '+getMasterBpm()+' BPM shown · 1× playback. Enable Manual source BPM if you know the track’s tempo.';
+  if(videoUsesOriginalSpeed(i)&&!videoLoopFit(i))return 'Original video speed · 1×. Enable Manual source BPM to tempo-match this clip.';
   const requested=getMasterBpm()/sources[i].bpm, goal=videoTempoRatio(i);
   const speed=n=>Number(n.toFixed(2))+'×';
   if(media.kind!=='youtube'){
@@ -1766,15 +1770,15 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&(e.target.id==='srcBpm'||e.target.dataset?.tempo!=null)){e.preventDefault();e.target.blur()}
 });
 
-function youtubeFollowsSequencer(i){
- const item=videoDecks[i];return item?.kind==='youtube'&&item.manualTempo===false;
+function videoUsesOriginalSpeed(i){
+ const item=videoDecks[i];return Boolean(item&&item.manualTempo!==true);
 }
-function sourceBpmDisplay(i){return youtubeFollowsSequencer(i)?getMasterBpm():sources[i].bpm;}
+function sourceBpmDisplay(i){return sources[i].bpm;}
 function ytTempoOption(i){
- return videoDecks[i]?.kind==='youtube'?'<label class="tiny muted" style="display:block;margin:4px 0"><input type="checkbox" data-yt-manual="'+i+'" '+(youtubeFollowsSequencer(i)?'':'checked')+'> Manual source BPM</label>':'';
+ return videoDecks[i]?'<label class="tiny muted" style="display:block;margin:4px 0"><input type="checkbox" data-yt-manual="'+i+'" '+(videoUsesOriginalSpeed(i)?'':'checked')+'> Manual source BPM · tempo-match video</label>':'';
 }
 function refreshYoutubeTempoUI(i){
- const follow=youtubeFollowsSequencer(i);
+ const follow=videoUsesOriginalSpeed(i);
  document.querySelectorAll('[data-source-bpm="'+i+'"]').forEach(el=>{
   const bpm=sourceBpmDisplay(i);
   if(el.tagName==='INPUT'){
@@ -1792,16 +1796,16 @@ function refreshYoutubeTempoUI(i){
 }
 document.addEventListener('change',e=>{
  const field=e.target.closest?.('[data-yt-manual]');if(!field)return;
- const i=+field.dataset.ytManual,item=videoDecks[i];if(item?.kind!=='youtube')return;
- if(field.checked&&item.manualTempo===false&&!item.lastManualBpm)sources[i].bpm=getMasterBpm();
- if(!field.checked&&item.manualTempo!==false)item.lastManualBpm=sources[i].bpm;
+ const i=+field.dataset.ytManual,item=videoDecks[i];if(!item)return;
+ if(field.checked&&item.manualTempo!==true&&!item.lastManualBpm)sources[i].bpm=getMasterBpm();
+ if(!field.checked&&item.manualTempo===true)item.lastManualBpm=sources[i].bpm;
  if(field.checked&&item.lastManualBpm)sources[i].bpm=item.lastManualBpm;
  item.manualTempo=field.checked;
  if(!field.checked&&state.tempoSource===i)setMasterBpm(getMasterBpm(),-1);
  else{applyVideoTempo(i);renderTempoRates(i);}
 });
 function videoTempoRatio(index){
-  if(youtubeFollowsSequencer(index))return 1;
+  if(videoUsesOriginalSpeed(index))return 1;
   const sourceBpm=Number(sources[index]?.bpm);
   if(!Number.isFinite(sourceBpm)||sourceBpm<=0)return 1;
   return Math.max(.25,Math.min(4,getMasterBpm()/sourceBpm));
@@ -2025,6 +2029,7 @@ function loadMedia(kind,index,file,direct=false){
     if(!tx.active()){el.removeAttribute('src');el.load();URL.revokeObjectURL(url);tx.finish();return}
     const prior=bank[index];disposeMedia(prior);
     bank[index]={kind:'file',el,url};
+    if(kind==='video'){bank[index].manualTempo=relinking&&sources[index].labManualPending===true;sources[index].labManualPending=false;}
     if(kind==='video'){if(!relinking)state.videoLoopBars[index]=0;sources[index].name=safeName(file.name);sources[index].detail='Local video';sources[index].duration=el.duration;sources[index].thumb='';focusSourceCues(index);if(!relinking){state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v)}applyVideoTempo(index);syncMediaMix()}
     else {missingLocalAudio.delete(index);samples[index]=safeName(file.name);if(!relinking)state.audioCues[index].fill(0);syncAudioBank()}
     renderAll();if(state.view==='mixer')renderMix();
@@ -2135,7 +2140,7 @@ function loadYouTube(index,parsed,direct=false){
   return ensureYouTube().then(()=>{
     if(!tx.active())return;
     disposeMedia(videoDecks[index]);
-    videoDecks[index]={kind:'youtube',...parsed,players:new Map(),manualTempo:true};
+    videoDecks[index]={kind:'youtube',...parsed,players:new Map(),manualTempo:false};
     sources[index].bpm=getMasterBpm();
     sources[index].name='YouTube · '+parsed.id;sources[index].detail='YouTube URL';sources[index].duration=0;sources[index].thumb='';
     focusSourceCues(index);
@@ -2818,7 +2823,7 @@ async function applyLegacyDecks(which,withPattern=false){
    // Presets only replace video decks. A loaded local video can be restored by reloading its file.
    for(const [index,id] of ids.entries()){
      disposeMedia(videoDecks[index]);
-     videoDecks[index]={kind:'youtube',id,start:0,players:new Map(),manualTempo:true};
+     videoDecks[index]={kind:'youtube',id,start:0,players:new Map(),manualTempo:false};
      sources[index].bpm=withPattern?100:getMasterBpm();
      sources[index].name=which==='original'?originalDeckNames[index]:'YouTube · '+id;
      sources[index].detail=presetLabels[which];sources[index].duration=0;sources[index].thumb='';
@@ -4768,4 +4773,9 @@ $('dialog').addEventListener('close',e=>{
 });
 window.addEventListener('pagehide',()=>redockEditor());
 </script>
-<link rel="stylesheet" href="beat-lab.css?v=master-shuffle"><script src="beat-lab.js?v=master-shuffle"></script></body></html>
+<link rel="stylesheet" href="beat-lab.css?v=master-shuffle"><style>
+.bl-master-checks .bl-solo-row{display:inline-flex;align-items:stretch;gap:0;min-height:32px}
+.bl-master-checks .bl-solo-row label{border-top-right-radius:0;border-bottom-right-radius:0}
+.bl-solo-row button{border-left:0;border-radius:0 4px 4px 0;padding-inline:8px;color:var(--bl-green);font-size:11px;white-space:nowrap}
+#blVideoSpeed{font:10px var(--mono);color:var(--bl-quiet);white-space:nowrap}
+</style><script src="beat-lab.js?v=original-speed-solo"></script></body></html>
