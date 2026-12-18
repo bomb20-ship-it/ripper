@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## Manual Source BPM and vertical fader
+
+- New YouTube sources start in Manual source BPM at the current tempo; saved sessions keep their own choice. Clip faders use 1 BPM steps; Alt changes the increment to 0.1 BPM.
+
 ## Cue map: source starts are not saved cues
 
 - Bare YouTube links no longer show an unsaved 0:00 position as a cue in the overview or zoom. An explicitly saved 0:00 cue still works.

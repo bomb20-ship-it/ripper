@@ -176,7 +176,7 @@ function replaceTracks(tracks,autoStart,followTransport=false){
  tracks.forEach((t,index)=>{
    disposeMedia(videoDecks[index]);
    videoDecks[index]={kind:'youtube',id:t.id,start:0,players:new Map(),catalogAutoStart:!isVideoStarter()&&autoStart&&index===0,catalogFollowTransport:followTransport};
-   Object.assign(sources[index],{name:t.title,detail:t.artist+' · '+t.genre+' · YouTube',duration:0,thumb:''});
+   Object.assign(sources[index],{name:t.title,detail:t.artist+' · '+t.genre+' · YouTube',duration:0,thumb:'',bpm:getMasterBpm()});
  });
  Object.assign(state,{source:0,lane:Math.max(0,state.assign.indexOf(0)),segment:1,solo:false,layout:isVideoStarter(),blackout:false});
  if(!isVideoStarter())state.pos=state.pos.map(()=>0);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));
@@ -279,7 +279,7 @@ async function shuffleOneSlot(index){
   const pick=options[Math.floor(Math.random()*options.length)];
   disposeMedia(before);slots[index].track=pick;
   videoDecks[index]={kind:'youtube',id:pick.id,start:0,players:new Map()};
-  Object.assign(sources[index],{name:pick.title,detail:pick.artist+' · YouTube · '+pick.genre,duration:0,thumb:''});
+  Object.assign(sources[index],{name:pick.title,detail:pick.artist+' · YouTube · '+pick.genre,duration:0,thumb:'',bpm:getMasterBpm()});
   // Keep the grid and normalized cue positions. Absolute timestamps belonged to the old clip.
   for(let lane=0;lane<state.assign.length;lane++)if(state.assign[lane]===index)state.cueOverrides[lane]=Array(10).fill(null);
   renderAll();
