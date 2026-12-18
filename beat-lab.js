@@ -96,6 +96,7 @@ function updateMasterUI(){
  $('blMasterScope').textContent=masterParts.size===shuffleParts.length?'Everything':same(videoParts)?'Keep the beat · 3 changes':same(beatParts)?'Beat only · 3 changes':masterParts.size?masterParts.size+' selected':'Select what to change';
  for(const c of $('blMasterOptions').querySelectorAll('[data-bl-part]'))c.checked=masterParts.has(c.dataset.blPart);
 }
+const groupMutes={video:false,backing:false};
 let cueRoll=null,cueFocus=-1,cueMode='auto',cueRun=0;
 function makeCueRoll(mode,rng=Math.random){
  const count=mode==='auto'?1+Math.floor(rng()*4):Number(mode);
@@ -287,6 +288,7 @@ function animateCut(){
 }
 window.ripperBeatLab={swing,kitCount:6,installPad,playPad,boundary,fillStep,animateCut,cutSeconds:()=>[.24,.42,.76][length],
  cueFocusIndex:()=>cueFocus,
+ isGroupMuted:group=>groupMutes[group]===true,
  nextCueFraction:index=>takeRolledCue(cueRoll?.[index]),
  snapshot(){return {swing:this.swing,pads:audioBank.map(a=>a?.labKit??null),cut,length,motion}},
  restore(d){
@@ -303,7 +305,7 @@ const panel=document.createElement('main');panel.id='beatLabPanel';
 panel.innerHTML='<header class="bl-top"><div><div class="bl-kicker">RIPPER / PERFORMANCE LAB</div><h1>Beat Lab</h1></div><div class="bl-transport"><button type="button" class="primary" id="blPlay">▶ Play</button><button type="button" id="blStop">Stop</button><button type="button" id="blShare">Share Remix</button><button type="button" id="blStudio">Full Studio ↗</button></div></header>'+
  '<section class="bl-master-bar" aria-label="Master Shuffle"><button type="button" class="primary" id="blMaster">↻ Master Shuffle</button><span id="blMasterScope"></span><details id="blMasterDetails"><summary>Shuffle options</summary><div id="blMasterOptions"><div class="bl-master-presets"><button type="button" data-bl-master-preset="all">All</button><button type="button" data-bl-master-preset="video">Keep the beat</button><button type="button" data-bl-master-preset="beat">Beat only</button><button type="button" data-bl-master-preset="none">Clear selection</button></div><div class="bl-master-checks">'+shuffleParts.map(([id,label])=>'<span class="bl-solo-row"><label><input type="checkbox" data-bl-part="'+id+'"> '+label+'</label><button type="button" data-bl-solo="'+id+'" aria-label="Shuffle only '+label+'" title="Shuffle only '+label+'">↻ Only</button></span>').join('')+'</div><small>Unchecked settings stay as they are. While playing, changes land on the next bar.</small></div></details></section>'+
  '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
- '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong><span id="blVideoSpeed">Original speed · 1×</span></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Clip pool <select id="blBank"><option value="catalog" selected>Full chart catalog</option><option value="published">Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><div class="bl-actions" aria-label="Cue performance"><button type="button" class="primary" id="blCueRoll">↻ Roll cues</button><label class="bl-bank">Cue count <select id="blCueMode"><option value="auto">Random 1–4</option><option value="1">1 cue</option><option value="2">2 cues</option><option value="3">3 cues</option><option value="4">4 cues</option></select></label><button type="button" id="blCueReset" disabled>Reset cues</button><small id="blCueLock" role="status">35–65% of each clip</small></div><div class="bl-actions" id="blCueFocus" role="group" aria-label="Video focus"><strong>Video focus</strong>'+[-1,0,1,2,3].map(i=>'<button type="button" data-bl-video-focus="'+i+'" aria-pressed="'+(i===-1)+'">'+(i===-1?'All':'V'+(i+1))+'</button>').join('')+'</div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
+ '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong><span id="blVideoSpeed">Original speed · 1×</span></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Clip pool <select id="blBank"><option value="catalog" selected>Full chart catalog</option><option value="published">Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><div class="bl-actions" aria-label="Cue performance"><button type="button" class="primary" id="blCueRoll">↻ Roll cues</button><label class="bl-bank">Cue count <select id="blCueMode"><option value="auto">Random 1–4</option><option value="1">1 cue</option><option value="2">2 cues</option><option value="3">3 cues</option><option value="4">4 cues</option></select></label><button type="button" id="blCueReset" disabled>Reset cues</button><small id="blCueLock" role="status">35–65% of each clip</small></div><div class="bl-actions" id="blAudioGroups" role="group" aria-label="Audio mute groups"><strong>Mute</strong><button type="button" data-bl-audio-group="video" aria-pressed="false">Video audio</button><button type="button" data-bl-audio-group="backing" aria-pressed="false">Drums + loops</button></div><div class="bl-actions" id="blCueFocus" role="group" aria-label="Video focus"><strong>Video focus</strong>'+[-1,0,1,2,3].map(i=>'<button type="button" data-bl-video-focus="'+i+'" aria-pressed="'+(i===-1)+'">'+(i===-1?'All':'V'+(i+1))+'</button>').join('')+'</div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
 app.querySelector('.shell').before(panel);
 const back=document.createElement('button');back.id='blReturn';back.type='button';back.textContent='← Beat Lab';app.querySelector('.header').append(back);
 function mode(lab){
@@ -335,6 +337,11 @@ function render(){
  $('blNote').textContent=note;
  $('blCueLock').textContent=cueRoll?'Run '+cueRun+' · '+cueRoll[0].points.length+' locked per clip':'35–65% of each clip';
  $('blCueReset').disabled=!cueRoll;
+ for(const b of $('blAudioGroups').querySelectorAll('[data-bl-audio-group]')){
+  const video=b.dataset.blAudioGroup==='video',muted=groupMutes[b.dataset.blAudioGroup];
+  b.setAttribute('aria-pressed',String(muted));b.classList.toggle('primary',muted);
+  b.textContent=(video?'Video audio':'Drums + loops')+(muted?' · Muted':'');
+ }
  for(const b of $('blCueFocus').querySelectorAll('[data-bl-video-focus]'))b.setAttribute('aria-pressed',String(+b.dataset.blVideoFocus===cueFocus));
  $('blVideoSpeed').textContent=videoDecks.some((v,i)=>v&&(v.manualTempo===true||videoLoopFit(i)))?'Custom video speed':'Original speed · 1×';
  for(const b of actionsBox.children)b.setAttribute('aria-pressed',String(+b.dataset.style===style));
@@ -372,6 +379,14 @@ $('blShuffle').onclick=()=>{shuffle++;void loadClips(bank,shuffle)};
 $('blCueRoll').onclick=startCueRoll;
 $('blCueMode').onchange=e=>{cueMode=e.target.value;if(cueRoll){note='Cue count applies on the next roll. Current points are still locked.';render()}};
 $('blCueReset').onclick=()=>{cueRoll=null;note='Back to the clips’ saved cues or midpoints.';render()};
+$('blAudioGroups').onclick=e=>{
+ const b=e.target.closest('[data-bl-audio-group]');if(!b)return;
+ const key=b.dataset.blAudioGroup;if(!Object.hasOwn(groupMutes,key))return;
+ groupMutes[key]=!groupMutes[key];
+ syncMediaMix();syncAudioBank();syncLoopMix();syncAudioPeekMute();
+ note=(key==='video'?'Video audio':'Drums and loops')+(groupMutes[key]?' muted.':' unmuted.');
+ render();
+};
 $('blCueFocus').onclick=e=>{
  const b=e.target.closest('[data-bl-video-focus]');if(!b)return;
  const i=+b.dataset.blVideoFocus;

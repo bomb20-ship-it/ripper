@@ -507,7 +507,7 @@ function syncLoopMix(){
   if(masterFx)routeMasterMedia(item.el);
   const cfg=state.loopMix[i], ratio=Math.max(.25,Math.min(4,getMasterBpm()/cfg.bpm));
   if(item.el.playbackRate!==ratio)item.el.playbackRate=ratio;
-  item.el.volume=cfg.volume/100;
+  item.el.volume=window.ripperBeatLab?.isGroupMuted?.('backing')?0:cfg.volume/100;
   item.el.preservesPitch=true;
   if(cfg.mute||(item.owner!=null&&state.mutes[item.owner]))stopLoop(i);
  }
@@ -522,13 +522,14 @@ function triggerLoop(i,cue,lane,manual){
  item.owner=lane;
  playFrom(item.el,getAudioOffset(i+6,Number(cue)||0,item.el.duration),false);
 }
+function syncAudioPeekMute(){if(audioPeek)audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing'));}
 function previewAudio(slot,cue){
  stopAudioPeek();
  const item=slot<6?audioBank[slot]:loopDecks[slot-6];
  if(!item){if(slot<6&&!needsAudioRelink(slot))playSynth(slot,getAudioOffset(slot,cue,synthDurations[slot]));return;}
  if(!Number.isFinite(item.el.duration))return;
  const el=new Audio(item.el.currentSrc||item.el.src);
- audioPeek=el; el.volume=slot<6?state.sampleVolume[slot]/100:state.loopMix[slot-6].volume/100;
+ audioPeek=el;syncAudioPeekMute();el.volume=slot<6?state.sampleVolume[slot]/100:state.loopMix[slot-6].volume/100;
  if(slot>=6)el.playbackRate=Math.max(.25,Math.min(4,getMasterBpm()/state.loopMix[slot-6].bpm));
  el.onloadedmetadata=()=>{
   if(audioPeek!==el)return;
@@ -1842,7 +1843,7 @@ function syncMediaMix(){
   const solo=sources.some(s=>s.solo);
   for(const [i,item] of videoDecks.entries())if(item){
     if(masterFx&&item.el)routeMasterMedia(item.el);
-    const muted=Boolean(startupMuted||sources[i].mute||(solo&&!sources[i].solo));
+    const muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('video')||startupMuted||sources[i].mute||(solo&&!sources[i].solo));
     if(item.kind==='youtube'){
       for(const p of item.players.values())if(p.ready){p.player.setVolume(VIDEO_VOLUME);muted?p.player.mute():p.player.unMute()}
     }else{item.el.volume=VIDEO_VOLUME/100;item.el.muted=muted}
@@ -2341,7 +2342,7 @@ const synthActive=new Set(),synthChannels=[];
 function audioBankMuted(i){return state.sampleMute[i]||(state.sampleSolo.some(Boolean)&&!state.sampleSolo[i])}
 function syncAudioBank(){
   for(let i=0;i<6;i++){
-    const gain=audioBankMuted(i)?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100));
+    const gain=(window.ripperBeatLab?.isGroupMuted?.('backing')||audioBankMuted(i))?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100));
     if(audioBank[i]?.el){if(masterFx)routeMasterMedia(audioBank[i].el);audioBank[i].el.volume=gain;}
     if(synthChannels[i])synthChannels[i].gain.value=gain;
   }
@@ -4784,4 +4785,4 @@ window.addEventListener('pagehide',()=>redockEditor());
 .bl-master-checks .bl-solo-row label{border-top-right-radius:0;border-bottom-right-radius:0}
 .bl-solo-row button{border-left:0;border-radius:0 4px 4px 0;padding-inline:8px;color:var(--bl-green);font-size:11px;white-space:nowrap}
 #blVideoSpeed{font:10px var(--mono);color:var(--bl-quiet);white-space:nowrap}
-</style><script src="beat-lab.js?v=cue-roll-focus"></script></body></html>
+</style><script src="beat-lab.js?v=audio-mute-groups"></script></body></html>
