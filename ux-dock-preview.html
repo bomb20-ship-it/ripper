@@ -185,6 +185,34 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  #app.rd-ready>.header>#rqMode{flex-basis:auto;order:1}
 }
 </style>
+<style>
+#rdDockStack{position:sticky;bottom:0;flex:0 0 auto;z-index:16;background:var(--panel)}
+#rdDockStack #rdDock{position:static}
+#rdPads[hidden]{display:none}
+#rdPads{padding:7px 12px 8px;max-width:680px;margin:auto}
+#rdPads .rd-pad-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+#rdPads .rd-pad-tools label{display:flex;align-items:center;gap:5px}
+#rdPads .rd-pad-tools button,#rdPads .rd-pad-tools select{min-height:34px}
+#rdPadRecord[aria-pressed=true]{color:var(--danger);border-color:var(--danger)}
+#rdPadStatus{color:var(--muted);font-size:12px}
+#rdPadGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#rdPadGrid button{min-height:53px;display:grid;align-content:center;gap:3px;text-align:left;border-left:3px solid var(--pad-color);touch-action:manipulation;user-select:none;overflow:hidden}
+#rdPadGrid button.hot{color:var(--bg);background:var(--pad-color)}
+#rdPadGrid .rd-pad-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+#rdPadGrid kbd{font-weight:bold;font-family:var(--mono)}
+#rdPadToggle[aria-expanded=true]{border-color:var(--focus)}
+#rdPadTempo{display:none}
+@media(max-width:620px){
+ #rdDock #rdMobile{display:none}
+ #rdDock #rdShuffle{font-size:0}
+ #rdDock #rdShuffle:after{font-size:13px;content:"Shuffle"}
+ #rdPads{padding-inline:7px}
+ #rdPadGrid{gap:4px}
+ #rdPadGrid button{padding-inline:5px}
+ #rdPads .rd-pad-tools button,#rdPads .rd-pad-tools select{min-height:42px}
+ #rdPadTempo{display:inline}
+}
+</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -750,6 +778,7 @@ function runClock(){
  if(barRun){arrangementTick(missed);return;}
  window.ripperRecorder?.tick(state.playhead,missed);
  window.ripperBeatNav?.tick(state.playhead,missed);
+ window.ripperDockPads?.tick(state.playhead);
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&state.mutes[item.owner])stopLoop(i);});
  clickBeat();
  pulseLiveVfx(state.playhead);
@@ -759,6 +788,7 @@ function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true){setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();}wakeSynth();}
  state.playing=!state.playing;
  window.ripperRecorder?.transport(state.playing);
+ window.ripperDockPads?.transport(state.playing);
  window.ripperBeatNav?.reset();
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
@@ -1233,6 +1263,7 @@ reduceVfxMotion.addEventListener?.('change',refreshLiveVfx);
 
 function playRipperPad(lane){
  if(!Number.isInteger(lane)||lane<0||lane>=laneKeys.length)return;
+ if(lane<4&&window.ripperDockPads){window.ripperDockPads.hit(lane);return;}
  if(state.mutes[lane]){toast('Pad '+laneKeys[lane]+' is muted.');return;}
  const oldSource=state.source,oldLane=state.lane;
  state.lane=lane;state.source=state.assign[lane];
@@ -3173,6 +3204,97 @@ document.addEventListener('DOMContentLoaded',()=>{
  // Some preset changes update the underlying tempo input without emitting a change event.
  setInterval(update,500);
  app.classList.add('rd-ready');update();
+},{once:true});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const by=id=>document.getElementById(id),dock=by('rdDock');
+ if(!dock)return;
+ const stack=document.createElement('div');stack.id='rdDockStack';
+ dock.before(stack);stack.append(dock);
+ const tray=document.createElement('section');
+ tray.hidden=true;tray.id='rdPads';tray.setAttribute('aria-label','Video performance pads');
+ tray.innerHTML='<div class="rd-pad-tools"><label>Cue <select id="rdPadCue" aria-label="Cue to play"></select></label><button id="rdPadRecord" type="button" aria-pressed="false">Record Hits</button><button id="rdPadTempo" type="button">Tempo / Stop</button><span id="rdPadStatus" role="status">Jam without editing the sequence.</span></div><div id="rdPadGrid"></div>';
+ stack.prepend(tray);
+ const toggle=document.createElement('button');toggle.type='button';toggle.id='rdPadToggle';toggle.textContent='Pads';
+ toggle.setAttribute('aria-controls','rdPads');toggle.setAttribute('aria-expanded','false');
+ by('rdClip').before(toggle);
+ const rec=by('rdPadRecord'),cue=by('rdPadCue'),status=by('rdPadStatus');
+ const intro='Jam without editing the sequence.';
+ for(let i=1;i<=10;i++)cue.add(new Option(String(i),String(i)));
+ let armed=false,lastTick=null;
+ const pads=[],flash=[];
+ const setStatus=text=>{if(status.textContent!==text)status.textContent=text};
+ function arm(on){
+  armed=on;rec.setAttribute('aria-pressed',String(on));
+  setStatus(on?'Recording hits into the active loop.':intro);
+ }
+ rec.onclick=()=>{
+  if(armed){arm(false);return}
+  if(!state.playing||barRun){setStatus('Play a sequence first. Arrange isn’t recorded here.');return}
+  arm(true);
+ };
+ toggle.onclick=()=>{
+  tray.hidden=!tray.hidden;toggle.setAttribute('aria-expanded',String(!tray.hidden));
+  if(tray.hidden)arm(false);else refresh();
+ };
+ by('rdPadTempo').onclick=()=>by('rdMobile').click();
+ cue.onchange=()=>{state.segment=Number(cue.value);renderCue();renderInspector();refresh()};
+ function padLane(slot){
+  if(state.assign[slot]===slot&&!state.mutes[slot])return slot;
+  const lane=state.assign.findIndex((value,i)=>value===slot&&!state.mutes[i]);
+  return lane>=0?lane:state.assign.indexOf(slot);
+ }
+ function refresh(){
+  if(armed&&(!state.playing||barRun))arm(false);
+  if(cue.value!==String(state.segment))cue.value=String(state.segment);
+  pads.forEach((pad,i)=>{
+   const item=videoDecks[i],name=item?sources[i].name:'Empty video slot';
+   const label='Video '+(i+1)+' · '+name;
+   if(pad.title!==label){
+    pad.title=label;pad.querySelector('.rd-pad-name').textContent=name;
+    pad.setAttribute('aria-label','Play video '+(i+1)+': '+name);
+   }
+  });
+ }
+ function hit(slot){
+  const button=pads[slot],lane=padLane(slot);
+  const event=String(state.segment);
+  if(!videoDecks[slot]){setStatus('Video '+(slot+1)+' is empty. Load a source first.');return}
+  if(lane>=0&&state.mutes[lane]){setStatus('Video '+(slot+1)+' has no unmuted pad lane.');return}
+  if(startupMuted)setStartupMuted(false);
+  if(lane>=0)triggerLane(lane,event,true);
+  else {
+   // Audition an unmapped slot without remapping a sequencer lane.
+   const surrogate=state.mutes.findIndex(m=>!m);
+   if(surrogate<0){setStatus('Unmute at least one pad lane first.');return}
+   triggerLane(surrogate,event,true,[slot,0,Array(10).fill(null),Array(10).fill(null)]);
+  }
+  clearTimeout(flash[slot]);button.classList.add('hot');flash[slot]=setTimeout(()=>button.classList.remove('hot'),135);
+  if(!armed||!state.playing||barRun){if(!tray.hidden)setStatus('Video '+(slot+1)+' · cue '+event);return}
+  if(lane<0){setStatus('Assign this video to a lane before recording it.');return}
+  if(!lastTick||lastTick.grid!==state.grid||lastTick.step<state.rangeStart||lastTick.step>=state.rangeStart+state.range){
+   setStatus('Waiting for the first step of the loop.');return;
+  }
+  const step=lastTick.step,existing=state.grid[lane][step];
+  if(existing===event){setStatus('Cue already on step '+(step+1)+'.');return}
+  if(existing){setStatus('Step '+(step+1)+' is occupied. No change made.');return}
+  checkpoint();state.grid[lane][step]=event;renderMatrix();
+  setStatus('Recorded video '+(slot+1)+' · step '+(step+1)+'.');
+ }
+ for(let i=0;i<4;i++){
+  const p=document.createElement('button');p.type='button';p.id='rdHit'+(i+1);
+  p.style.setProperty('--pad-color',color(i));p.setAttribute('aria-keyshortcuts',laneKeys[i]);
+  p.innerHTML='<kbd>'+laneKeys[i]+' · '+(i+1)+'</kbd><span class="rd-pad-name"></span>';
+  p.onclick=()=>hit(i);pads.push(p);by('rdPadGrid').append(p);
+ }
+ window.ripperDockPads={
+  hit,
+  tick(step){lastTick={step,grid:state.grid}},
+  transport(on){lastTick=null;if(!on&&armed)arm(false)}
+ };
+ // Keep labels in sync with preset loads and inspector cue changes.
+ setInterval(refresh,350);refresh();
 },{once:true});
 </script>
 </body></html>
