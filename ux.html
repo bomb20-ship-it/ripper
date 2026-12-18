@@ -131,6 +131,15 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #cuePanRow{margin-top:8px}
 .cue-detail-actions{margin-top:8px}
 </style>
+<style>
+#ripperSpectrum[hidden]{display:none}
+#ripperSpectrum{position:fixed;z-index:3000;right:14px;bottom:48px;width:min(420px,calc(100vw - 28px));padding:12px;border:1px solid #536447;border-radius:10px;background:#141a19;color:#eef3eb;box-shadow:0 12px 32px #0009}
+#ripperSpectrum h3{margin:0;font-size:15px}
+#ripperSpectrum p{margin:6px 0;font-size:12px;line-height:1.45}
+#ripperSpectrum canvas{display:block;width:100%;height:125px;background:#101412;border-radius:5px}
+#ripperSpectrum .spec-axis{display:flex;justify-content:space-between;font-size:10px;color:#c1cac1;margin-top:3px}
+#ripperSpectrum .spec-actions{display:flex;align-items:center;gap:8px;margin-top:9px}
+</style>
 </head>
 <body><div class="wrap" id="app">
 <header class="header">
@@ -190,6 +199,14 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 <div class="bottom-dock"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Gentle brightness pulse on the video output">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
 <footer class="status"><span><i class="dot"></i>Music presets ready</span><span>·</span><span>MIDI: simulated</span><span>·</span><meter id="kitMeter" aria-label="Synthesized audio level" min="0" max="1" value="0" title="Synthesized audio level"></meter><span id="statusText">Lane Q · Source 01 · Segment 1</span><div class="spacer"></div><span>Local files and YouTube · recording, MIDI and chains are previews</span></footer>
 </div>
+<section id="ripperSpectrum" hidden aria-labelledby="spectrumTitle">
+ <div class="row"><h3 id="spectrumTitle">Live spectrum · Full mix</h3><span class="spacer"></span><button type="button" class="small" id="spectrumClose" aria-label="Close live spectrum">Close</button></div>
+ <p class="muted">Shows sound from this tab, including YouTube, drums and loops. Nothing is saved.</p>
+ <canvas id="spectrumCanvas" width="780" height="250" role="img" aria-label="Live frequency spectrum, bass at left and treble at right"></canvas>
+ <div class="spec-axis" aria-hidden="true"><span>40 Hz</span><span>100 Hz</span><span>1 kHz</span><span>10 kHz</span><span>16 kHz</span></div>
+ <div class="spec-actions"><button type="button" class="primary" id="spectrumToggle">Start spectrum</button></div>
+ <p id="spectrumStatus" class="muted" role="status">Choose this Ripper tab and turn on Share tab audio.</p>
+</section>
 <dialog id="dialog"><div class="dialog-head"><h3 id="dialogTitle"></h3><button id="closeDialog" class="icon">×</button></div><div class="dialog-body" id="dialogBody"></div></dialog><div class="toast hidden" id="toast"></div>
 <script>
 const $=id=>document.getElementById(id), colors=['#f0cd57','#63cddd','#ec85b7','#85d7a1'];
@@ -1019,12 +1036,13 @@ window.addEventListener('hashchange',async e=>{
  if(current())history.replaceState(null,'',e.oldURL);
 });
 function project(){
- dialog('Project and session tools','<div class="project-actions"><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
+ dialog('Project and session tools','<div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
  const file=$('sessionFile'),field=$('sessionLink'),action=$('sessionDo');
  for(const [suffix,type] of [['Pat','pattern'],['Cfg','session']]){
   on('re'+suffix,()=>download(type));
   on('ri'+suffix,()=>{file.value='';file.onchange=async()=>{try{const f=file.files[0];if(!f)return;if(f.size>65536)throw Error('File exceeds 64 KB.');const raw=await f.text();if($('sessionFile')===file&&$('dialog').open)restoreData(raw,type,'Imported '+type)}catch(e){report(e)}};file.click()});
  }
+ on('openSpectrum',()=>{close();window.openRipperSpectrum()});
  on('rsLink',shareRemix);
  on('rlLink',()=>{
   $('sessionLinkBox').hidden=false;field.readOnly=false;
@@ -2886,4 +2904,102 @@ document.addEventListener('DOMContentLoaded',()=>{
   observer.observe(button);
  }else start();
 },{once:true});
-</script></body></html>
+</script><script>
+(()=>{
+ const by=id=>document.getElementById(id);
+ const panel=by('ripperSpectrum'),canvas=by('spectrumCanvas'),button=by('spectrumToggle'),status=by('spectrumStatus'),paint=canvas.getContext('2d');
+ const waiting='Choose this Ripper tab and turn on Share tab audio.';
+ let current=null;
+ let handle=null;
+ try{
+  if(navigator.mediaDevices?.setCaptureHandleConfig&&globalThis.crypto?.randomUUID){
+   const id=crypto.randomUUID();
+   navigator.mediaDevices.setCaptureHandleConfig({handle:id,exposeOrigin:false,permittedOrigins:[location.origin]});
+   handle=id;
+  }
+ }catch{}
+ const clear=()=>paint?.clearRect(0,0,canvas.width,canvas.height);
+ function release(task){
+  if(!task)return;
+  if(task.frame)cancelAnimationFrame(task.frame);
+  try{task.source?.disconnect()}catch{}
+  task.stream?.getTracks().forEach(t=>t.stop());
+  if(task.ctx&&task.ctx.state!=='closed')void task.ctx.close().catch(()=>{});
+ }
+ function stop(message=waiting){
+  const task=current;current=null;release(task);
+  button.textContent='Start spectrum';status.textContent=message;clear();
+ }
+ function draw(task){
+  if(current!==task)return;
+  if(paint){
+   task.analyser.getByteFrequencyData(task.bins);
+   const ratio=canvas.width/36,h=canvas.height;
+   clear();
+   paint.fillStyle='#28322c';
+   for(const f of [.25,.5,.75])paint.fillRect(0,h*f,canvas.width,1);
+   paint.fillStyle='#b8f278';
+   task.ranges.forEach(([a,b],i)=>{
+    let peak=0;for(let j=a;j<b;j++)peak=Math.max(peak,task.bins[j]);
+    const height=peak/255*(h-5);if(height>1)paint.fillRect(i*ratio+2,h-height,ratio-4,height);
+   });
+  }
+  task.frame=requestAnimationFrame(()=>draw(task));
+ }
+ async function start(){
+  if(current){stop();return;}
+  if(!navigator.mediaDevices?.getDisplayMedia){status.textContent='Tab audio capture is unavailable here. Try desktop Chrome or Edge.';return;}
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){status.textContent='This browser cannot analyse tab audio.';return;}
+  const task={ctx:null,stream:null,source:null,frame:null};current=task;
+  button.textContent='Cancel';status.textContent=waiting;
+  try{
+   task.ctx=new AC();
+   const ready=task.ctx.resume().catch(()=>{});
+   const stream=await navigator.mediaDevices.getDisplayMedia({
+    video:{displaySurface:'browser',frameRate:{ideal:2,max:5}},
+    audio:{suppressLocalAudioPlayback:false,echoCancellation:false,noiseSuppression:false,autoGainControl:false},
+    preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude',systemAudio:'exclude'
+   });
+   task.stream=stream;
+   if(current!==task){release(task);return;}
+   const video=stream.getVideoTracks()[0],audio=stream.getAudioTracks()[0];
+   if(video?.getSettings().displaySurface!=='browser'){stop('Choose the Ripper tab, not a window or screen.');return;}
+   if(!audio){stop('Tab audio wasn’t shared. Try again with Share tab audio enabled.');return;}
+   let sameTab=false;
+   if(handle&&typeof video.getCaptureHandle==='function'){
+    sameTab=video.getCaptureHandle()?.handle===handle;
+   }else if(window.CropTarget?.fromElement&&typeof video.cropTo==='function'){
+    try{await video.cropTo(await CropTarget.fromElement(panel));sameTab=true;}catch{}
+   }
+   if(current!==task){release(task);return;}
+   if(!sameTab){stop('Couldn’t verify this is the Ripper tab. Choose This Tab in desktop Chrome or Edge.');return;}
+   stream.getTracks().forEach(track=>track.addEventListener('ended',()=>{if(current===task)stop('Tab sharing ended.');},{once:true}));
+   await ready;
+   if(current!==task){release(task);return;}
+   if(audio.readyState==='ended'||video.readyState==='ended'){stop('Tab sharing ended.');return;}
+   task.analyser=task.ctx.createAnalyser();
+   task.analyser.fftSize=4096;task.analyser.smoothingTimeConstant=.7;task.analyser.minDecibels=-85;task.analyser.maxDecibels=-18;
+   task.source=task.ctx.createMediaStreamSource(new MediaStream([audio]));
+   task.source.connect(task.analyser); // Never route capture back to the speakers.
+   task.bins=new Uint8Array(task.analyser.frequencyBinCount);
+   const binHz=task.ctx.sampleRate/task.analyser.fftSize;
+   const high=Math.min(16000,task.ctx.sampleRate*.49);
+   const edge=i=>40*Math.pow(high/40,i/36)/binHz;
+   task.ranges=Array.from({length:36},(_,i)=>[Math.floor(edge(i)),Math.min(task.bins.length,Math.max(Math.floor(edge(i))+1,Math.ceil(edge(i+1))))]);
+   button.textContent='Stop spectrum';status.textContent='Listening to this tab. Start playback to see the mix.';
+   draw(task);
+  }catch(error){
+   if(current!==task){release(task);return;}
+   stop(error?.name==='NotAllowedError'?'Tab sharing was cancelled or denied.':'Couldn’t start the spectrum. Try desktop Chrome or Edge.');
+  }
+ }
+ window.openRipperSpectrum=()=>{
+  panel.hidden=false;button.focus();
+ };
+ button.addEventListener('click',start);
+ by('spectrumClose').addEventListener('click',()=>{stop();panel.hidden=true;by('project')?.focus();});
+ window.addEventListener('pagehide',()=>stop());
+})();
+</script>
+</body></html>
