@@ -2,6 +2,12 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Bar-set slots and a clearer beat grid
+
+- Save Bar Set shows eight numbered slots at a time, with arrows for slots 9–16. See saved names and lengths before choosing where to save. Replacing a saved set asks for confirmation and keeps its Arrange assignments.
+- Drag saved sets to move or swap. Hold Alt while dragging to copy to an empty slot. The move/copy menu also works across pages and on touch. Moving or swapping preserves what Arrange plays.
+- Sequence now marks Bar 1 and Bar 2, groups steps into beats, and labels the video cue and audio controls. The loop bracket and step jump still work independently.
+
 ## December 18, 2026 · Sticky lane paint choices
 
 - A lane remembers the video cue, one-shot or loop event you pick for it. Click its label before choosing; return to that lane or click one of its steps to reuse its choice. Erase remains a temporary tool. Choices follow saved sessions and shared remixes.
