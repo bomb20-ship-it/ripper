@@ -2053,16 +2053,21 @@ function triggerLane(lane,event,manual,barCue=null){
   if(state.mutes[lane]||!event)return;
   if(loopStep(event)){triggerLoop(loopLetters.indexOf(event[0]),event[1],lane,manual);return}
   if(audioStep(event)){const i=audioLetters.indexOf(event[0]),cue=Number(event[1])||0;if(manual&&cue)previewAudio(i,cue);else triggerAudio(i,manual,cue);return}
-  const index=barCue?.[0]??state.assign[lane], item=videoDecks[index];
+  const focus=!manual&&!barCue?window.ripperBeatLab?.cueFocusIndex?.():-1;
+  const routed=Number.isInteger(focus)&&focus>=0&&!!videoDecks[focus];
+  const index=routed?focus:(barCue?.[0]??state.assign[lane]), item=videoDecks[index];
+  const mapped=routed?state.assign.indexOf(index):-1, cueLane=mapped>=0?mapped:lane;
   if(!item){if(isVideoStarter()&&!manual)pauseStarterVideos();if(manual)toast('Load a local video into source '+slotLabel('video',index)+' first');return}
   // A real sequencer hit owns the media from here; a stale preview timer must not stop it.
   stopCuePreview();
-  if(item.kind==='youtube'){triggerYouTube(index,lane,event,manual,barCue);return}
+  if(item.kind==='youtube'){triggerYouTube(index,cueLane,event,manual,barCue);return}
   const shown=activeMonitor();if(shown?.classList.contains('solo')&&state.source!==index){state.source=index;renderMonitor();renderDecks()}
   cutVideoCues(index);
   syncMediaMix();
   applyVideoTempo(index);
-  playFrom(item.el,cueAt(lane,Number(event)||1,item.el.duration,0,barCue),manual);
+  const rolled=!barCue&&item.el.duration?window.ripperBeatLab?.nextCueFraction?.(index):null;
+  const mediaCue=Number.isFinite(rolled)?Math.min(Math.max(0,item.el.duration-.08),rolled*item.el.duration):cueAt(cueLane,Number(event)||1,item.el.duration,0,barCue);
+  playFrom(item.el,mediaCue,manual);
   window.ripperSpectrumCue?.(index,Number(event)||1);
   window.ripperBeatLab?.animateCut();
   if(item.agentRef){
@@ -2186,7 +2191,8 @@ function triggerYouTube(index,lane,event,manual,barCue){
   cutVideoCues(index,rec);
   syncMediaMix();
   const custom=(barCue?.[2]??state.cueOverrides[lane])?.[(Number(event)||1)-1];
-  const start=dur?cueAt(lane,Number(event)||1,dur,entry.start,barCue):Number.isFinite(custom)?custom:entry.start;
+  const rolled=!barCue&&dur>0?window.ripperBeatLab?.nextCueFraction?.(index):null;
+  const start=Number.isFinite(rolled)?Math.min(Math.max(0,dur-.08),rolled*dur):dur?cueAt(lane,Number(event)||1,dur,entry.start,barCue):Number.isFinite(custom)?custom:entry.start;
   if(dur>0||start>0){window.ripperRecorder?.markSeek(index);rec.player.seekTo(start,true);}
   applyVideoTempo(index,rec);
   rec.player.playVideo();
@@ -4778,4 +4784,4 @@ window.addEventListener('pagehide',()=>redockEditor());
 .bl-master-checks .bl-solo-row label{border-top-right-radius:0;border-bottom-right-radius:0}
 .bl-solo-row button{border-left:0;border-radius:0 4px 4px 0;padding-inline:8px;color:var(--bl-green);font-size:11px;white-space:nowrap}
 #blVideoSpeed{font:10px var(--mono);color:var(--bl-quiet);white-space:nowrap}
-</style><script src="beat-lab.js?v=full-chart-shuffle"></script></body></html>
+</style><script src="beat-lab.js?v=cue-roll-focus"></script></body></html>
