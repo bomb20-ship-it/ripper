@@ -239,6 +239,9 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #ripperSpectrum .spec-history-graph{display:grid;grid-template-columns:45px minmax(0,1fr);gap:5px}
 #ripperSpectrum .spec-history-main{min-width:0}
 #ripperSpectrum #spectrumHistoryCanvas.spectrum-inspecting{cursor:crosshair}
+#ripperSpectrum #spectrumPngPreview{margin-top:.65rem}
+#ripperSpectrum #spectrumPngImage{display:block;width:100%;height:auto;margin-top:.5rem;border-radius:4px}
+#ripperSpectrum #spectrumPngLink{color:#d8f6b8;text-decoration:underline;padding:.45rem 0}
 #ripperSpectrum .spectrum-probe-read:not([hidden]){display:block;margin:.45rem 0 0;font-variant-numeric:tabular-nums}
 #ripperSpectrum #spectrumHistoryCanvas{height:170px;width:100%;image-rendering:pixelated}
 #ripperSpectrum .spec-history-hz{position:relative;height:170px;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;padding-bottom:42px}
@@ -327,8 +330,13 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
   <div class="spec-history-legend"><span id="spectrumHistoryQuiet"></span><i aria-hidden="true"></i><span id="spectrumHistoryLoud"></span>
   <label><input id="spectrumCueOverlay" type="checkbox" checked> Cue markers</label></div>
   <button type="button" class="small" id="spectrumFreeze" disabled title="Hold the visible history without pausing playback">Freeze</button>
-  <button type="button" class="small" id="spectrumSavePng" hidden>Save PNG</button>
+  <button type="button" class="small" id="spectrumSavePng" hidden>Preview PNG</button>
   <span class="muted" id="spectrumSaveStatus" role="status"></span>
+  <div id="spectrumPngPreview" hidden>
+   <div class="row"><a class="small" id="spectrumPngLink" download>Download PNG</a><button type="button" class="small" id="spectrumPngClose">Close image</button></div>
+   <img id="spectrumPngImage" alt="Exported spectrogram with labels and selected markers">
+   <p class="muted">If download doesn’t open, long-press or right-click the image to save it.</p>
+  </div>
   <output class="muted spectrum-probe-read" id="spectrumProbeRead" aria-live="polite" hidden>Tap the plot to inspect it. Arrow keys move the cursor.</output>
   <p class="muted" id="spectrumCueInfo">Markers show cue triggers, not the exact instant audio arrived.</p>
  </div>
@@ -3089,6 +3097,15 @@ demoButton.onclick=()=>{
 let historyFrozen=false, probe=null, historyRange=[20,20000];
 const probeRead=by('spectrumProbeRead');
 const saveSpectrum=by('spectrumSavePng'),saveStatus=by('spectrumSaveStatus');
+const pngPreview=by('spectrumPngPreview'),pngImage=by('spectrumPngImage'),pngLink=by('spectrumPngLink');
+let pngObject=null;
+function closePng(){
+ pngPreview.hidden=true;
+ pngImage.removeAttribute('src');pngLink.removeAttribute('href');
+ if(pngObject){URL.revokeObjectURL(pngObject);pngObject=null;}
+ saveStatus.textContent='';
+}
+by('spectrumPngClose').onclick=()=>{closePng();saveSpectrum.focus();};
 function saveHistoryPng(){
  if(!historyFrozen||lastSlot<0)return;
  const shot=document.createElement('canvas'),out=shot.getContext('2d');
@@ -3126,9 +3143,15 @@ function saveHistoryPng(){
  try{
   const png=shot.toDataURL('image/png');
   if(!png.startsWith('data:image/png;'))throw Error('PNG unavailable');
-  const link=document.createElement('a');
-  link.href=png;link.download=demoActive?'ripper-spectrum-demo.png':'ripper-spectrum.png';document.body.append(link);link.click();link.remove();
-  saveStatus.textContent='PNG download requested.';
+  const encoded=atob(png.substring(png.indexOf(',')+1));
+  const blob=new Blob([Uint8Array.from(encoded,c=>c.charCodeAt(0))],{type:'image/png'});
+  closePng();
+  pngObject=URL.createObjectURL(blob);
+  pngImage.src=pngObject;
+  pngLink.href=pngObject;
+  pngLink.download=demoActive?'ripper-spectrum-demo.png':'ripper-spectrum.png';
+  pngPreview.hidden=false;
+  pngLink.focus();
  }catch{saveStatus.textContent='Couldn’t save the PNG in this browser.';}
 }
 saveSpectrum.onclick=saveHistoryPng;
@@ -3175,7 +3198,7 @@ function syncFreeze(){
  historyCanvas.tabIndex=historyFrozen?0:-1;
  historyCanvas.classList.toggle('spectrum-inspecting',historyFrozen);
  probeRead.hidden=!historyFrozen;saveSpectrum.hidden=!historyFrozen;
- if(!historyFrozen)saveStatus.textContent='';
+ if(!historyFrozen)closePng();
  if(!historyFrozen){probe=null;readProbe();}
  freezeButton.textContent=historyFrozen?'Resume live':'Freeze';
  edgeLabel.textContent=historyFrozen?'Freeze point':'Now';
