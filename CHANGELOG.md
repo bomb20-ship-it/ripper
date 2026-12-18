@@ -2,6 +2,14 @@
 
 Dates are release dates, not version numbers. **Main** is the regular build; **Preview** is opt-in. **Pilots** are separate from both.
 
+## December 18, 2026 · Sticky lane paint choices
+
+- A lane remembers the video cue, one-shot or loop event you pick for it. Click its label before choosing; return to that lane or click one of its steps to reuse its choice. Erase remains a temporary tool. Choices follow saved sessions and shared remixes.
+
+## December 18, 2026 · Drop files onto Loop G or H
+
+- Drag local audio onto Loop G or H in the Audio Bank, Sample Bank, or sequencer palette. One-shots A–F and loops G–H are labeled separately. The drop loads the file into that slot without changing the pattern or project tempo.
+
 ## December 18, 2026 · Click to jump in Sequence
 
 - Click the step ruler above the grid to jump to a step inside the loop. If stopped, Play starts there; if running, the next tick plays that step. This changes neither hits nor the loop bracket.
