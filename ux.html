@@ -1413,6 +1413,11 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    if(location.hash.startsWith(shortFragment))toast('Opening shared remix…');
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
+  if(new URLSearchParams(location.search).get('song')==='signal-relay'){
+   apply(check(JSON.parse(JSON.stringify(signalRelayDemo)),'session'),'Signal Relay ready · press Play arrangement');
+   switchView('arrange',true);
+   return;
+  }
   const savedBarSets=loadLocalBarSets();
   const raw=localStorage.getItem(key);if(raw){const saved=check(JSON.parse(raw),'session');apply({...saved,arrangement:savedBarSets||saved.arrangement},'Default loaded');return;}
   apply(check({...JSON.parse(JSON.stringify(publicStarter)),ytTempoManual:[false,false,false,false],arrangement:savedBarSets},'session'),'Basement Velvet loaded');
@@ -3052,7 +3057,7 @@ $('recOut').addEventListener('click',e=>{
 
 renderBarSets();renderAll();
 </script><script src="track-picker.js?v=slot-shuffle1"></script>
-<script src="quick-mode.js?v=video-chops2"></script>
+<script src="quick-mode.js?v=signal-relay-link"></script>
 <script src="ripper-themes.js"></script>
 <script src="agent-presets.js?v=autostart1"></script>
 <script>

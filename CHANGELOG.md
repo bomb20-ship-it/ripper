@@ -4,6 +4,7 @@ Dates are release dates, not version numbers. **Main** is the regular build; **P
 
 ## December 18, 2026 · Signal Relay arrangement
 
+- Open `ux.html?song=signal-relay` to go straight to Arrange with the song loaded, without overwriting a saved default or starting playback.
 - Load Signal Relay from Arrange: four two-bar sections at 118 BPM, repeated twice each, with original video cuts and a different drum groove per section. The 16-bar song loops back to the intro.
 
 ## December 18, 2026 · Click Arrange slots to play
@@ -82,4 +83,3 @@ Dates are release dates, not version numbers. **Main** is the regular build; **P
 ### Not in this release
 
 - Social clip visualizations and recorded-bar stem separation are separate pilots, not features of the public app.
-

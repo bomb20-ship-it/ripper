@@ -5,6 +5,7 @@ if(!shell||q('rqMode'))return;
 const key='ripper.quick.mode.v1';
 let mode='quick',studioView=state.view==='perform'?'sequence':state.view, busy=false;
 try{if(localStorage.getItem(key)==='studio')mode='studio'}catch{}
+if(new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s)=/.test(location.hash))mode='studio';
 const switcher=document.createElement('div');switcher.id='rqMode';switcher.setAttribute('role','group');switcher.setAttribute('aria-label','Ripper mode');
 switcher.innerHTML='<button id="rqQuick" type="button">Quick</button><button id="rqStudio" type="button">Studio</button>';
 app.querySelector('.header').append(switcher);
