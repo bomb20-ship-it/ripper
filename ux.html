@@ -3814,28 +3814,47 @@ const urlFor=item=>{
  return 'https://drive.usercontent.google.com/download?id='+encodeURIComponent(item.id)+'&export=download'+
   (item.resourceKey?'&resourcekey='+encodeURIComponent(item.resourceKey):'');
 };
-const closeMedia=el=>{el.pause();el.removeAttribute('src');el.load();};
-function prepare(item){
+function closeMedia(el){
+ el.pause();el.removeAttribute('src');el.load();
+ if(el.ripperDriveBlob){URL.revokeObjectURL(el.ripperDriveBlob);el.ripperDriveBlob=null;}
+}
+function openAudio(source,remote,timeout){
  return new Promise((ok,bad)=>{
-  const el=document.createElement('audio');
-  let ended=false;
-  const fail=()=>{
-   if(ended)return;
-   ended=true;clearTimeout(timer);el.oncanplay=null;el.onerror=null;closeMedia(el);
-   bad(Error(item.name+' did not open from Drive. Check that the file allows Anyone with the link to download.'));
-  };
-  const timer=setTimeout(fail,15000);
-  el.crossOrigin='anonymous';el.preload='auto';
-  const url=urlFor(item);
-  el.onerror=fail;
-  el.oncanplay=()=>{
-   if(ended)return;
-   if(!Number.isFinite(el.duration)||el.duration<=0){fail();return;}
-   ended=true;clearTimeout(timer);el.oncanplay=null;el.onerror=null;
-   ok({kind:'file',el,url});
-  };
-  el.src=url;
+  const el=document.createElement('audio');let settled=false;
+  function finish(success){
+   if(settled)return;
+   settled=true;clearTimeout(timer);el.oncanplay=null;el.onerror=null;
+   if(success)ok({kind:'file',el,url:source});
+   else{closeMedia(el);bad(Error('Audio could not be decoded.'));}
+  }
+  const timer=setTimeout(()=>finish(false),timeout);
+  if(remote)el.crossOrigin='anonymous';else el.ripperDriveBlob=source;
+  el.preload='auto';
+  el.onerror=()=>finish(false);
+  el.oncanplay=()=>finish(Number.isFinite(el.duration)&&el.duration>0);
+  el.src=source;
  });
+}
+async function prepare(item){
+ const url=urlFor(item);
+ try{return await openAudio(url,true,5500);}
+ catch{
+  const c=new AbortController(),timer=setTimeout(()=>c.abort(),10000);
+  try{
+   const response=await fetch(url,{mode:'cors',credentials:'omit',signal:c.signal});
+   if(!response.ok)throw Error('Drive request refused.');
+   const max=20*1024*1024, size=Number(response.headers.get('content-length'));
+   const type=(response.headers.get('content-type')||'').split(';')[0];
+   if(size>max||(!type.startsWith('audio/')&&type!=='application/octet-stream')||!response.body)throw Error('Not a supported one-shot.');
+   const reader=response.body.getReader(), chunks=[];
+   let total=0;
+   try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();throw Error('Sample exceeds 20 MiB.');}chunks.push(value);}}
+   finally{reader.releaseLock();}
+   const blobURL=URL.createObjectURL(new Blob(chunks,{type}));
+   return await openAudio(blobURL,false,5500);
+  }catch{throw Error(item.name+' did not open from Drive. Check that the link allows downloads and points to a playable audio file.');}
+  finally{clearTimeout(timer);}
+ }
 }
 function openDriveKit(){
  dialog('Google Drive · Drum kits',
@@ -3857,6 +3876,7 @@ function openDriveKit(){
  let sample=null;
  const active=()=>$('dialog').open&&$('rdDriveStatus')===stateLine;
  const refresh=()=>{
+  audition.request=null;
   if(sample){closeMedia(sample);sample=null;}
   const personal=kit.value==='own';
   own.hidden=!personal;
@@ -3867,15 +3887,21 @@ function openDriveKit(){
  };
  kit.onchange=refresh;refresh();
  const selected=()=>data.kits[kit.value]?.find(i=>i.id===pick.value);
- audition.onclick=()=>{
+ audition.onclick=async()=>{
   const item=selected();if(!item)return;
-  if(sample)closeMedia(sample);
-  const el=document.createElement('audio');sample=el;el.crossOrigin='anonymous';el.volume=.6;
-  el.src=urlFor(item);stateLine.textContent='Playing '+item.name+' from Drive…';
-  el.play().then(()=>{if(active()&&sample===el)stateLine.textContent='Playing '+item.name+' from Drive.';else closeMedia(el);})
-  .catch(()=>{if(active()&&sample===el)stateLine.textContent='Couldn’t play '+item.name+' from Drive.';});
+  if(sample){closeMedia(sample);sample=null;}
+  const token={};audition.request=token;stateLine.textContent='Opening '+item.name+' from Drive…';
+  try{
+   const {el}=await prepare(item);
+   if(!active()||audition.request!==token){closeMedia(el);return;}
+   sample=el;el.volume=.6;
+   await el.play();
+   if(active()&&sample===el)stateLine.textContent='Playing '+item.name+' from Drive.';
+   else if(sample===el){closeMedia(el);sample=null;}
+  }catch(e){if(active()&&audition.request===token)stateLine.textContent=e.name==='NotAllowedError'?'Preview was blocked by the browser. Load into a slot and use its audition button.':e.message;}
  };
  const load=async (items,indices)=>{
+  audition.request=null;
   if(sample){closeMedia(sample);sample=null;}
   const prior=indices.map(i=>audioBank[i]),grid=state.grid;
   const controls=[audition,one,all,kit,pick,slot,links];
