@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## Clean up live audio FX routing
+
+- Saturation processes one full-band signal rather than mixing delayed and undelayed dry copies. Tempo changes retime the echo under a short wet-only fade.
+
 ## Minimize and restore Studio panels
 
 - Use the minus in panel headers and restore panels from the Panels bar. Collapse all can restore the previous layout or expand every panel. The Editor and Live Output windows have Minimize/Restore without stopping playback. Open the editor pop-out from the Sequence or Arrange header.

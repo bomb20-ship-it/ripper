@@ -2204,16 +2204,27 @@ function routeMasterMedia(el){
 function disconnectMasterMedia(el){
  masterMedia.get(el)?.disconnect();
 }
+const driveHeadroom=8;
+function saturationCurve(amount){
+ const a=amount/100,k=.25+3*a,limit=Math.tanh(k),curve=new Float32Array(8193);
+ for(let i=0;i<curve.length;i++){
+  const x=2*i/(curve.length-1)-1;
+  curve[i]=x+a*(Math.tanh(k*x*driveHeadroom)/(limit*driveHeadroom)-x);
+ }
+ return curve;
+}
 function buildMasterFx(c){
- const input=c.createGain(), direct=c.createGain(), driven=c.createGain(), shaped=c.createGain(), drive=c.createWaveShaper(), tone=c.createGain();
- const verb=c.createConvolver(), reverb=c.createGain(), echo=c.createDelay(1), feedback=c.createGain(), delay=c.createGain();
+ const input=c.createGain(), preDrive=c.createGain(), drive=c.createWaveShaper(), tone=c.createGain();
+ preDrive.gain.value=1/driveHeadroom;tone.gain.value=driveHeadroom;
+ const verb=c.createConvolver(), reverb=c.createGain(), echo=c.createDelay(2), feedback=c.createGain(), delay=c.createGain(), delayGate=c.createGain();
  const safety=c.createDynamicsCompressor();
  safety.threshold.value=-2;safety.ratio.value=12;
- direct.gain.value=1;driven.gain.value=0;shaped.gain.value=0;reverb.gain.value=0;delay.gain.value=0;feedback.gain.value=.29;
+ reverb.gain.value=0;delay.gain.value=0;delayGate.gain.value=1;feedback.gain.value=.29;
  drive.oversample='2x';
- const curve=new Float32Array(4097);
- for(let i=0;i<curve.length;i++)curve[i]=Math.tanh(3.2*(2*i/(curve.length-1)-1))/Math.tanh(3.2);
- drive.curve=curve;
+ const sat=masterEffectAmounts.saturation;
+ drive.curve=saturationCurve(sat);
+ const delaySeconds=45/getMasterBpm();
+ echo.delayTime.value=delaySeconds;
  const n=Math.floor(c.sampleRate*1.35), impulse=c.createBuffer(2,n,c.sampleRate);
  let seed=29159;
  for(let ch=0;ch<2;ch++){
@@ -2224,22 +2235,24 @@ function buildMasterFx(c){
    }
  }
  verb.buffer=impulse;
- input.connect(direct).connect(tone);input.connect(driven).connect(drive).connect(shaped).connect(tone);
+ // All audio takes the same oversampling path. Mixing it with a bypassed
+ // dry copy would comb-filter the two as the saturation amount changes.
+ input.connect(preDrive).connect(drive).connect(tone);
  tone.connect(safety);tone.connect(verb).connect(reverb).connect(safety);
- tone.connect(echo).connect(delay).connect(safety);echo.connect(feedback).connect(echo);
+ tone.connect(echo).connect(delay).connect(delayGate).connect(safety);echo.connect(feedback).connect(echo);
  safety.connect(c.destination);
- return {input,direct,driven,shaped,reverb,delay,echo};
+ return {input,drive,sat,reverb,delay,delayGate,echo,delaySeconds};
 }
 function masterFxStatus(text){$('masterEffectStatus').textContent=text;}
 function applyMasterParameters(immediate=false){
  if(!masterFx)return;
- const time=synthContext.currentTime, sat=masterEffectAmounts.saturation/100;
+ const time=synthContext.currentTime, sat=masterEffectAmounts.saturation;
  const ramp=(param,value)=>{
    param.cancelScheduledValues(time);
    if(immediate)param.setValueAtTime(value,time);
    else param.setTargetAtTime(value,time,.015);
  };
- ramp(masterFx.direct.gain,1-sat*.85);ramp(masterFx.driven.gain,1+sat*2);ramp(masterFx.shaped.gain,sat*.62);
+ if(sat!==masterFx.sat){masterFx.drive.curve=saturationCurve(sat);masterFx.sat=sat;}
  ramp(masterFx.reverb.gain,masterEffectAmounts.reverb/100*.8);ramp(masterFx.delay.gain,masterEffectAmounts.delay/100*.68);
  setMasterDelayTempo();
 }
@@ -2274,7 +2287,23 @@ function setMasterEffectControls(e){
  }else masterFxStatus('');
 }
 function setMasterDelayTempo(){
- if(masterFx)masterFx.echo.delayTime.setTargetAtTime(45/getMasterBpm(),synthContext.currentTime,.03);
+ const fx=masterFx;if(!fx)return;
+ const next=45/getMasterBpm();if(Math.abs(next-fx.delaySeconds)<1e-6)return;
+ fx.delaySeconds=next;
+ const t=synthContext.currentTime,gate=fx.delayGate.gain,delayTime=fx.echo.delayTime;
+ // Retune the echo under a short wet-only fade instead of gliding its pitch.
+ if(typeof gate.cancelAndHoldAtTime==='function')gate.cancelAndHoldAtTime(t);
+ else{const current=gate.value;gate.cancelScheduledValues(t);gate.setValueAtTime(current,t);}
+ delayTime.cancelScheduledValues(t);
+ if(masterEffectAmounts.delay>0){
+   gate.linearRampToValueAtTime(0,t+.012);
+   delayTime.setValueAtTime(next,t+.014);
+   gate.setValueAtTime(0,t+.019);
+   gate.linearRampToValueAtTime(1,t+.04);
+ }else{
+   delayTime.setValueAtTime(next,t);
+   gate.setValueAtTime(1,t);
+ }
 }
 document.querySelectorAll('[data-master-effect]').forEach(el=>el.addEventListener('input',setMasterEffectControls));
 document.addEventListener('play',e=>{
