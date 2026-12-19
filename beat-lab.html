@@ -371,7 +371,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="cue-detail-row" id="cuePanRow"><label for="cuePan">Pan view</label><input id="cuePan" type="range" min="0" max="0" step="any" value="0"><button type="button" id="cueZoomCenter" class="small">Center on cue</button></div>
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><select id="seqBarPicker" aria-label="Jump to bar set" title="While the arrangement plays, jump on the next step and keep the chain running. Otherwise loop a saved set."><option value="">Jump to bar set…</option></select><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or the current Arrange slot. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
@@ -3164,7 +3164,7 @@ $('sourcePresets').onclick=()=>{
 
 const barSetsKey='ripper.beat-lab.bar-sets.v1';
 const emptyArrangement=()=>({version:1,sets:[],slots:Array(16).fill(null),repeats:1,loop:true});
-let arrangement=emptyArrangement(), barRun=null, barAuditionKey="";
+let arrangement=emptyArrangement(), barRun=null, barAuditionKey="", seqBarSelection="";
 const savedBarCell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v));
 const barInt=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 const barNumber=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
@@ -3329,7 +3329,7 @@ function renderBarSets(){
  renderSequenceBarPicker();
  updateBarRunDisplay();
 }
-function saveBarDialog(existing=null){
+function saveBarDialog(existing=null,initialMode="new",initialId=null){
  if(barRun)return;
  const start=state.rangeStart,length=state.range;
  let snapshot=null;
@@ -3493,7 +3493,7 @@ function saveBarDialog(existing=null){
   };
   $('barPlace').onclick=()=>{if(picked&&selected)transfer(picked,selected,false);};
   $('barCopy').onclick=()=>{if(picked&&selected)transfer(picked,selected,true);};
-  updateChoice();renderSlots(selected||1);
+  if(initialMode==='save'){selected=initialId;chooseMode('save');}else{updateChoice();renderSlots(selected||1);}
  }
  $('cancelBarSet').onclick=close;
  $('barSetForm').onsubmit=e=>{
@@ -3510,6 +3510,7 @@ function saveBarDialog(existing=null){
   const sets=prior?arrangement.sets.map(s=>s.id===prior.id?{...s,...snapshot,name}:s):
    [...arrangement.sets,{id:selected,name,color:selected-1,...snapshot}];
   if(!persistBarSets({...arrangement,sets})){$('barSetFormStatus').textContent='The arrangement is too large. Remove an existing set first.';return;}
+  if(!existing){seqBarSelection='set:'+selected;renderSequenceBarPicker();}
   close();toast(existing?'Renamed to '+name:'Saved '+name+' · slot '+slotLabel(selected));
  };
  if(existing){input.focus();input.select();}
@@ -3550,29 +3551,61 @@ function auditionArrangeSlot(slot){
  }
  $('barChain').children[slot]?.querySelector('.bar-slot-trigger')?.focus({preventScroll:true});
 }
+function sequenceBarChoice(val=seqBarSelection){
+ const [kind,key]=val.split(':'),id=Number(key);
+ if(kind==='slot')return barAuditionChoices().find(o=>o.bar===null&&o.slot===id);
+ const set=kind==='set'&&arrangement.sets.find(s=>s.id===id);
+ if(set)return {id:'saved:'+id,slot:null,set,offset:0,span:set.length,bar:null};
+}
+function syncSequenceBarChoice(entry=barRun?.frame?.entry??barRun?.audition){
+ const picker=$('seqBarPicker'),selected=entry?(entry.slot==null?'set:'+entry.set.id:'slot:'+entry.slot):seqBarSelection;
+ picker.value=selected;
+ if(picker.selectedIndex<0)picker.value='';
+ const choice=sequenceBarChoice();
+ $('loadSeqBar').disabled=!!barRun||!choice;
+ $('loopSeqBar').disabled=!!barRun&&!barRun.audition||!(choice||barRun?.audition);
+ $('loopSeqBar').textContent=barRun?.audition?'Stop loop':'Loop';
+ $('saveBarSet').disabled=!!barRun||!choice;
+ $('saveSeqBarAs').disabled=!!barRun;
+}
 function renderSequenceBarPicker(){
  const picker=$('seqBarPicker'),slots=barAuditionChoices().filter(o=>o.bar===null);
  const chain=barRun&&!barRun.audition;
- const inChain=new Set(slots.map(o=>o.set.id));
- picker.replaceChildren(new Option(chain?'Jump to Arrange slot…':'Select & loop bar set…',''));
+ if(seqBarSelection&&!sequenceBarChoice())seqBarSelection='';
+ picker.replaceChildren(new Option(chain?'Choose an Arrange slot…':'Unsaved sequence',''));
  for(const o of slots)picker.add(new Option('Slot '+String(o.slot+1).padStart(2,'0')+' · '+o.set.name,'slot:'+o.slot));
- if(!chain)for(const set of arrangement.sets)if(!inChain.has(set.id))
+ if(!chain)for(const set of arrangement.sets)
   picker.add(new Option('Saved '+String(set.id).padStart(2,'0')+' · '+set.name,'set:'+set.id));
  picker.disabled=picker.options.length<2;
+ syncSequenceBarChoice();
  picker.onchange=()=>{
-  const [kind,key]=picker.value.split(':');picker.value='';
-  if(!kind)return;
-  const id=Number(key),run=barRun;
-  if(kind==='slot'&&run&&!run.audition){
-   if(run.entries.some(e=>e.slot===id))run.pendingSlot=id;
+  const selected=picker.value,choice=sequenceBarChoice(selected);
+  if(barRun&&!barRun.audition){
+   if(choice&&barRun.entries.some(e=>e.slot===choice.slot))barRun.pendingSlot=choice.slot;
+   syncSequenceBarChoice();
    return;
   }
-  if(kind==='slot'){auditionArrangeSlot(id);return}
-  const set=arrangement.sets.find(s=>s.id===id);if(!set)return;
-  const choice={id:'saved:'+id,slot:null,set,offset:0,span:set.length,bar:null};
-  if(run?.audition?.id===choice.id){stop();return}
-  startBarPlayback([choice],true,choice);
+  seqBarSelection=selected;
+  if(barRun?.audition&&choice){startBarPlayback([choice],true,choice);return;}
+  if(barRun?.audition){stop();return;}
+  syncSequenceBarChoice();
  };
+}
+function loadSequenceBarSet(){
+ const choice=sequenceBarChoice();if(barRun||!choice)return;
+ if($('recOut')?.classList.contains('rec-active')||/cancel armed/i.test($('recOut')?.textContent||'')){toast('Finish recording before loading a set.');return}
+ if(state.playing)stop();
+ checkpoint();stopCuePreview();
+ const set=choice.set;
+ state.grid=set.grid.map(row=>Array.from({length:32},(_,i)=>row[i]||''));
+ set.cues.forEach((cue,lane)=>{
+  if(!cue)return;
+  if(cue[0]!==state.assign[lane])reassignLaneVideo(lane,cue[0],false);
+  state.pos[lane]=cue[1];state.cueOverrides[lane]=cue[2]?.slice()||Array(10).fill(null);
+  state.cueFractions[lane]=cue[3]?.slice()||Array(10).fill(null);
+ });
+ state.source=state.assign[state.lane];state.rangeStart=state.playhead=0;state.range=set.length;
+ state.pattern=set.name;state.ins='lane';renderAll();syncSequenceBarChoice();toast('Loaded '+set.name+' into Sequence. Undo restores the previous draft.');
 }
 function loopSelectedBar(){
  const choice=barAuditionChoices().find(o=>o.id===barAuditionKey);
@@ -3582,6 +3615,7 @@ function loopSelectedBar(){
 }
 function updateBarRunDisplay(entry=barRun?.frame?.entry??null,repeat=barRun?.repeat??null,bar=barRun?.bar??1){
  const progress=$('barChainStatus'), badge=$('barNowPlaying');
+ syncSequenceBarChoice(entry);
  progress.classList.toggle('is-playing',!!entry);
  badge.hidden=!entry;
  if(entry){
@@ -3661,7 +3695,13 @@ function playBarChain(){
  });
  startBarPlayback(entries,arrangement.loop);
 }
-$('saveBarSet').onclick=()=>saveBarDialog();
+$('loadSeqBar').onclick=loadSequenceBarSet;
+$('loopSeqBar').onclick=()=>{
+ if(barRun?.audition){stop();return}
+ const choice=sequenceBarChoice();if(choice)startBarPlayback([choice],true,choice);
+};
+$('saveBarSet').onclick=()=>{const choice=sequenceBarChoice();if(choice)saveBarDialog(null,'save',choice.set.id);};
+$('saveSeqBarAs').onclick=()=>saveBarDialog();
 $('showBarArrange').onclick=()=>editorPop?setPoppedEditorView('arrange',true):switchView('arrange');
 $('playBarChain').onclick=playBarChain;
 $('barAuditionChoice').onchange=e=>{barAuditionKey=e.target.value;updateBarAuditionButton();loopSelectedBar()};
