@@ -3,6 +3,7 @@
 const $ = s => document.getElementById(s);
 const slots = Array.from({length:4},()=>({genre:'',track:null}));
 const GROUP_KEY='ripper.shuffle-group.v1', SLOT_KEY='ripper.shuffle-slot-genres.v1';
+const sampled='WhoSampled · Most Sampled', remixed='WhoSampled · Most Remixed';
 const shuffleGroups=[
  {id:'club',name:'Club & Dance',genres:['Dance and Electronic','Latin','Afrobeats']},
  {id:'rap',name:'Rap & R&B',genres:['Rap','R&B','R&B and Hip-Hop','Rhythmic']},
@@ -11,6 +12,8 @@ const shuffleGroups=[
  {id:'country',name:'Country',genres:['Country']},
  {id:'jazz',name:'Smooth Jazz',genres:['Smooth Jazz']},
  {id:'gospel',name:'Gospel & Christian',genres:['Gospel','Christian']},
+ {id:'sampled',name:'Most Sampled (WhoSampled)',genres:[sampled]},
+ {id:'remixed',name:'Most Remixed (WhoSampled)',genres:[remixed]},
  {id:'custom',name:'My Slot Genres'},
  {id:'all',name:'Full Library'}
 ];
@@ -72,15 +75,16 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 let catalog, pending, hits=[], shown=40, current=0;
+const chartGenre=g=>g===sampled||g===remixed;
 const normalize=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
 const matching=(t,q)=>normalize(q).trim().split(/\s+/).every(w=>t.key.includes(w));
 const unique=a=>[...new Map(a.map(t=>[t.id,t])).values()];
 function parse(data){
- const rows=Object.entries(data).flatMap(([genre,entries])=>entries.filter(r=>Array.isArray(r)&&/^[\w-]{11}$/.test(r[0])&&typeof r[1]==='string'&&typeof r[2]==='string').map(([id,title,artist])=>({id,title,artist,genre,key:normalize(title+' '+artist)})));
+ const rows=Object.entries(data).flatMap(([genre,entries])=>entries.filter(r=>Array.isArray(r)&&/^[\w-]{11}$/.test(r[0])&&typeof r[1]==='string'&&typeof r[2]==='string').map(([id,title,artist,ref])=>({id,title,artist,genre,ref:typeof ref==='string'&&ref.startsWith('https://www.whosampled.com/')?ref:null,key:normalize(title+' '+artist)})));
  if(!rows.length)throw Error('Empty catalog');
  return rows;
 }
-function pool(i,q='',fallback=''){const g=slots[i].genre||fallback;return unique(catalog.filter(t=>(!g||g===t.genre)&&matching(t,q)))}
+function pool(i,q='',fallback=''){const g=chartGenre(fallback)?fallback:(slots[i].genre||fallback);return unique(catalog.filter(t=>(!g||g===t.genre)&&matching(t,q)))}
 function pick(i,t){if(!t||slots.some((s,j)=>j!==i&&s.track?.id===t.id))return false;slots[i].track=t;return true}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function matchFour(rows){
@@ -126,11 +130,30 @@ function drawSlots(){
 function drawResults(reset=false){
  if(reset)shown=40;
  const g=$('rCatalogGenre').value,q=$('rCatalogQuery').value;
- const all=catalog.filter(t=>(!g||t.genre===g)&&(!slots[current].genre||t.genre===slots[current].genre)&&matching(t,q));
+ const all=catalog.filter(t=>(!g||t.genre===g)&&(chartGenre(g)||!slots[current].genre||t.genre===slots[current].genre)&&matching(t,q));
  hits=unique(all);const out=$('rCatalogResults');out.replaceChildren();
  for(const t of hits.slice(0,shown)){
   const row=el('div');row.className='rc-result';
   const label=el('span');label.append(el('strong',t.title),el('small',t.artist+' · '+t.genre));row.append(label,link(t));
+  if(t.ref){
+   const source=el('a','WhoSampled ↗');source.href=t.ref;source.target='_blank';source.rel='noopener noreferrer';row.append(source);
+   const one=button('Load in Video '+(current+1),async()=>{
+    const i=current;
+    if(videoDecks[i]?.kind==='file'&&!confirm('Replace the local file in Video '+(i+1)+'? Your other sources and beat stay.'))return;
+    if(pendingSlotLoads.has('video'+i)){setStatus('Wait for the current video load to finish.');return;}
+    one.disabled=true;setStatus('Connecting to YouTube…');
+    try{
+     if(!pick(i,t)){setStatus('That clip is already picked for another slot.');return;}
+     await loadYouTube(i,{id:t.id,start:0},true);
+     if(videoDecks[i]?.id===t.id){
+      Object.assign(sources[i],{name:t.title,detail:t.artist+' · '+t.genre+' · YouTube'});
+      renderAll();close();
+     }else if($('rCatalogStatus'))setStatus('The clip did not load. The other sources were not changed.');
+    }finally{one.disabled=false;}
+   });
+   one.disabled=slots.some((slot,j)=>j!==current&&slot.track?.id===t.id);
+   row.append(one);
+  }
   const take=button('Pick',()=>{if(!pick(current,t))return;drawSlots();drawResults();setStatus('Preview selected for slot '+(current+1)+'.')});
   take.disabled=slots.some((s,j)=>j!==current&&s.track?.id===t.id);take.setAttribute('aria-label','Pick '+t.title+' for slot '+(current+1));row.append(take);out.append(row);
  }
@@ -138,15 +161,19 @@ function drawResults(reset=false){
  $('rCatalogCount').textContent=hits.length?('Showing '+Math.min(shown,hits.length)+' of '+hits.length+' tracks'):'No tracks match these filters.';
 }
 
-function open(){
+function open(initialGenre=''){
  const body=$('dialogBody');const d=$('dialog');
  $('dialogTitle').textContent='Genre presets';
- body.innerHTML=`<section class="rc"><p class="muted">Pick your tracks, or shuffle and load four YouTube sources at once. Loading replaces the four video sources and their cues; your audio bank and beat grid stay. Ripper tries to start Slot 1. YouTube may block an embed or require you to press play.</p><div id="rCatalogError" role="status">Loading track catalog…</div><div id="rCatalogUI" hidden><div class="rc-filters"><label>Search artist or title<input id="rCatalogQuery" type="search" placeholder="Artist or title"></label><label>Browse genre<select id="rCatalogGenre"></select></label><label>Choose for<select id="rCatalogAssign"><option value="0">Slot 1</option><option value="1">Slot 2</option><option value="2">Slot 3</option><option value="3">Slot 4</option></select></label></div><div id="rCatalogSlots" class="rc-slots"></div><div class="rc-actions"><button id="rCatalogShuffle" type="button" class="primary">Shuffle &amp; load 4</button><button id="rCatalogLoad" type="button">Load chosen 4</button><button id="rCatalogFill" type="button" class="small">Fill 4 previews</button></div><p class="muted">Slot genres override the browse genre for shuffle and random. Empty filters allow any genre.</p><p id="rCatalogStatus" role="status"></p><p id="rCatalogCount" aria-live="polite"></p><div id="rCatalogResults"></div><button class="small" id="rCatalogMore" type="button">Show more</button></div></section>`;
+ body.innerHTML=`<section class="rc"><p class="muted">Pick your tracks, or shuffle and load four YouTube sources at once. Loading replaces the four video sources and their cues; your audio bank and beat grid stay. Ripper tries to start Slot 1. YouTube may block an embed or require you to press play.</p><div id="rCatalogError" role="status">Loading track catalog…</div><div id="rCatalogUI" hidden><div class="rc-actions"><button type="button" class="small" id="rcMostSampled">Most Sampled</button><button type="button" class="small" id="rcMostRemixed">Most Remixed</button></div><div class="rc-filters"><label>Search artist or title<input id="rCatalogQuery" type="search" placeholder="Artist or title"></label><label>Browse genre<select id="rCatalogGenre"></select></label><label>Choose for<select id="rCatalogAssign"><option value="0">Slot 1</option><option value="1">Slot 2</option><option value="2">Slot 3</option><option value="3">Slot 4</option></select></label></div><div id="rCatalogSlots" class="rc-slots"></div><div class="rc-actions"><button id="rCatalogShuffle" type="button" class="primary">Shuffle &amp; load 4</button><button id="rCatalogLoad" type="button">Load chosen 4</button><button id="rCatalogFill" type="button" class="small">Fill 4 previews</button></div><p class="muted">The WhoSampled buttons browse only that chart. For other selections, slot genres override the browse genre. WhoSampled matches link to YouTube uploads; they do not have measured cues.</p><p id="rCatalogStatus" role="status"></p><p id="rCatalogCount" aria-live="polite"></p><div id="rCatalogResults"></div><button class="small" id="rCatalogMore" type="button">Show more</button></div></section>`;
  d.showModal();
  const marker=$('rCatalogUI');const prev=()=>d.open&&$('rCatalogUI')===marker;
  const load=readCatalog();
  load.then(()=>{if(!prev())return;$('rCatalogError').hidden=true;marker.hidden=false;
-  options($('rCatalogGenre'),'');$('rCatalogAssign').value=String(current);
+  options($('rCatalogGenre'),typeof initialGenre==='string'?initialGenre:'');$('rCatalogAssign').value=String(current);
+  for(const [id,genre] of [['rcMostSampled',sampled],['rcMostRemixed',remixed]]){
+   const tab=$(id);tab.disabled=!catalog.some(t=>t.genre===genre);
+   tab.onclick=()=>{$('rCatalogGenre').value=genre;drawSlots();drawResults(true);setStatus('Showing '+genre+'. Saved shuffle settings are unchanged.');};
+  }
   $('rCatalogQuery').oninput=()=>drawResults(true);$('rCatalogGenre').onchange=()=>drawResults(true);
   $('rCatalogAssign').onchange=e=>{current=Number(e.target.value);drawSlots();drawResults(true)};
   $('rCatalogFill').onclick=()=>{if(!fill($('rCatalogQuery').value,$('rCatalogGenre').value))return setStatus('Could not find four different tracks. Clear your search or broaden a slot genre. No selections changed.');drawSlots();drawResults();setStatus('Four different previews selected.')};
@@ -170,7 +197,7 @@ async function loadPreset(marker,...buttons){
  finally{buttons.forEach(b=>b.disabled=false)}
 }
 function readCatalog(){
- return catalog?Promise.resolve(catalog):pending||(pending=fetch('track-catalog.json').then(r=>{if(!r.ok)throw Error('The track library could not load.');return r.json()}).then(parse).then(rows=>catalog=rows).finally(()=>{pending=null}));
+ return catalog?Promise.resolve(catalog):pending||(pending=Promise.all([fetch('track-catalog.json').then(r=>{if(!r.ok)throw Error('The track library could not load.');return r.json()}),fetch('whosampled-clips.json?v=1').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([base,charts])=>parse({...base,...charts})).then(rows=>catalog=rows).finally(()=>{pending=null}));
 }
 function replaceTracks(tracks,autoStart,followTransport=false){
  tracks.forEach((t,index)=>{
