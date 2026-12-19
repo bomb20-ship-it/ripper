@@ -4106,7 +4106,19 @@ setMode(mode,false);
  };
 })();
 </script>
-<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=panel-minimize"></script><script defer src="output-popout.js?v=panel-minimize"></script><script defer src="output-brand.js?v=1"></script><script defer src="record-loop.js?v=output-brand"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
+<script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=panel-minimize"></script><script defer src="output-popout.js?v=panel-minimize"></script><script defer src="output-brand.js?v=1"></script><script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const css=':fullscreen [data-output-brand]{width:clamp(148px,18vw,256px)!important;max-width:44%!important;right:3.5%!important;bottom:5%!important;filter:drop-shadow(0 3px 8px #000b)}';
+ const install=doc=>{
+  if(doc.getElementById('blFullscreenBrandStyle'))return;
+  const style=doc.createElement('style');style.id='blFullscreenBrandStyle';style.textContent=css;doc.head.append(style);
+ };
+ install(document);
+ const brand=window.ripperOutputBrand;if(!brand)return;
+ const mount=brand.mount;
+ brand.mount=function(m){if(m)install(m.ownerDocument);return mount.call(this,m);};
+},{once:true});
+</script><script defer src="record-loop.js?v=output-brand"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
  const shared=()=>/^#(?:ripper|s)=/.test(location.hash);
