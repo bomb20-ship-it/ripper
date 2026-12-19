@@ -1239,7 +1239,12 @@ function capture(type='session'){
   d.chains=legacyChains;
   d.fx={audio:{...masterEffectAmounts},visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,timing:vfxTiming.value,rate:vfxRate.value}};
   d.output={fourUp:!!state.layout,solo:!!state.solo,source:state.source};
-  if(arrangement.sets.length)d.arrangement=arrangement;
+  if(arrangement.sets.length){
+   d.arrangement=arrangement;
+   const active=barRun?.frame?.entry??barRun?.audition;
+   const selected=active?(active.slot==null?'set:'+active.set.id:'slot:'+active.slot):seqBarSelection;
+   if(sequenceBarChoice(selected))d.selectedBarSet=selected;
+  }
  }
  return JSON.stringify(check(d,type));
 }
@@ -1247,6 +1252,7 @@ let factory,initial,cleanSession;
 function projectComparable(json){
  if(!json)return '';
  const saved=JSON.parse(json);
+ delete saved.selectedBarSet;
  // The playing video can move the monitor on every hit without editing the project.
  if(saved.output)delete saved.output.source;
  return JSON.stringify(saved);
@@ -1300,7 +1306,10 @@ function apply(d,label){
     }
    });
   legacyChains=d.chains.map(r=>r.slice());
-  arrangement=d.arrangement||emptyArrangement();renderBarSets();
+  arrangement=d.arrangement||emptyArrangement();
+  const selected=typeof d.selectedBarSet==='string'&&/^(?:slot|set):[0-9]{1,2}$/.test(d.selectedBarSet)?d.selectedBarSet:'';
+  seqBarSelection=sequenceBarChoice(selected)?selected:'';
+  renderBarSets();
   restoreSessionEffects(d.fx);
  }
  for(const k of ['pattern','grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])state[k]=d[k];
