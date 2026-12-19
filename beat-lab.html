@@ -309,6 +309,9 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .bar-save-tile.bar-set-colored,.bar-saved-row.bar-set-colored,.chain-slot.bar-set-colored{box-shadow:inset 3px 0 var(--bar-set-color)}
 .bar-save-tile.bar-set-colored strong,.bar-saved-row.bar-set-colored>span,.chain-slot.bar-set-colored .bar-slot-trigger:not([aria-pressed=true]){color:var(--bar-set-color)}
 .bar-save-tile.bar-set-colored[aria-pressed=true]{box-shadow:inset 3px 0 var(--bar-set-color),inset 0 0 0 1px var(--focus)}
+.bar-save-tile.bar-copy-colored,.bar-saved-row.bar-copy-colored,.chain-slot.bar-copy-colored{border:2px solid var(--bar-copy-color)}
+.chain-slot.bar-copy-colored.active,.bar-chain-grid .chain-slot.bar-copy-colored[data-slot-over]{outline-offset:1px}
+#matrix[data-live-bar="1"] .rseq-bars>div:first-child,#matrix[data-live-bar="2"] .rseq-bars>div:last-child{color:var(--focus);box-shadow:inset 0 -2px var(--focus);font-weight:750}
 .chain-slot.active{background:#242d28;background:color-mix(in srgb,var(--bar-set-color,var(--focus)) 17%,var(--panel));outline:2px solid var(--focus);outline-offset:-1px}
 .bar-playing-label,.bar-now-playing{font:700 10px var(--mono);letter-spacing:.02em;border-radius:4px;padding:4px 5px}
 .bar-playing-label{display:block;color:var(--focus);text-transform:uppercase;margin-top:5px}
@@ -363,7 +366,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="cue-detail-row" id="cuePanRow"><label for="cuePan">Pan view</label><input id="cuePan" type="range" min="0" max="0" step="any" value="0"><button type="button" id="cueZoomCenter" class="small">Center on cue</button></div>
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">PATTERN 01 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
@@ -823,7 +826,7 @@ function jumpToSequenceStep(i){
   button.classList.toggle('jump-target',selected);
   button.tabIndex=selected?0:-1;
  });
- if(!state.playing)$('clockPos').textContent=clockStepText(i);
+ if(!state.playing){$('clockPos').textContent=clockStepText(i);renderSequencePosition(i);}
  return true;
 }
 function stepRulerMarkup(){
@@ -846,7 +849,7 @@ let cs=color(state.assign[r]);let srcButtons='<div class="source-select">'+sourc
 if(state.ins==='step'){let v=state.grid[r][c];$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses either a numbered segment of the lane’s video source or an independent sample or loop.</div>';$('eventType').onchange=e=>{checkpoint();state.grid[r][c]=e.target.value;renderMatrix()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
 else{$('inspector').innerHTML='<div class="detail-title" style="color:'+cs+'">Pad '+laneKeys[r]+'</div><div class="detail-sub">Lane '+String(r+1).padStart(2,'0')+' · '+catalogEscape(sources[state.assign[r]].name)+'</div>'+field('Assigned video source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'"><div class="readouts"><div class="readout"><small>POSITION</small><strong id="posRead">'+state.pos[r].toFixed(2)+'%</strong></div><div class="readout"><small>TIMECODE</small><strong id="timeRead">'+fmt(state.pos[r]/100*sources[state.assign[r]].duration)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.audition()">▷ Audition</button><button onclick="actions.capture()">Capture cue</button><button onclick="actions.randomCue()">⤨ Random cue</button><button onclick="actions.resetCue()">Reset cue</button></div><div class="inspect-section"><h4>Lane controls</h4>'+field('Keyboard / MIDI trigger','<div class="readouts"><div class="readout"><small>PAD</small><strong>'+laneKeys[r]+'</strong></div><div class="readout"><small>MIDI</small><strong>Note '+(60+r)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.remap()">Remap</button><button onclick="actions.muteLane()">'+(state.mutes[r]?'Unmute':'Mute lane')+'</button></div></div>'}
 document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{checkpoint();if(state.assign[r]!==+b.dataset.assign){state.cueOverrides[r]=Array(10).fill(null);state.pos[r]=0}state.assign[r]=+b.dataset.assign;state.source=state.assign[r];renderAll()});$('cuePos').oninput=e=>{state.pos[r]=+e.target.value;if($('posRead'))$('posRead').textContent=state.pos[r].toFixed(2)+'%';if($('timeRead'))$('timeRead').textContent=fmt(state.pos[r]/100*sources[state.assign[r]].duration);renderCue()}}
-function renderRange(){$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
+function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,32-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
 function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+color(state.assign[i])+'" data-pad="'+i+'" aria-keyshortcuts="'+k+'">'+k+' <small style="opacity:.6;font-size:10px">0'+(state.assign[i]+1)+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
 
@@ -880,7 +883,21 @@ function renderMix(){
  }
  renderTempoRates();
 }
-function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();$('patternName').textContent='PATTERN 01 · '+state.pattern;updateUndo()}
+function arrangePositionLabel(entry,bar){
+ return 'Slot '+String(entry.slot+1).padStart(2,'0')+' · Bar '+bar;
+}
+function setSequencePositionLabel(label,name){
+ const node=$('patternName'),text=label+' · '+name;
+ if(node.textContent!==text)node.textContent=text;
+ if(node.title!==text)node.title=text;
+}
+function renderSequencePosition(step=state.playhead){
+ if(barRun)return;
+ const bar=Math.floor(step/16)+1,matrix=$('matrix');
+ if(matrix&&matrix.dataset.liveBar!==String(bar))matrix.dataset.liveBar=String(bar);
+ setSequencePositionLabel('Bar '+bar,state.pattern);
+}
+function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();renderSequencePosition();updateUndo()}
 function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;for(let w of ['sequence','perform','arrange','mixer'])if(w!=='arrange'||!editorPop)$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
@@ -1029,6 +1046,7 @@ function runClock(){
  window.ripperDockPads?.tick(state.playhead);
  if(chokeSelect.value!=='audio')window.ripperBeatLab?.fillStep(state.playhead);
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&state.mutes[item.owner])stopLoop(i);});
+ renderSequencePosition(state.playhead);
  clickBeat();
  pulseLiveVfx(state.playhead);
  $('matrix').querySelectorAll('.step.current').forEach(e=>e.classList.remove('current'));$('matrix').querySelectorAll('.step-label.playing').forEach(e=>e.classList.remove('playing'));$('matrix').querySelectorAll('[data-c="'+state.playhead+'"]').forEach(e=>e.classList.add('current'));$('matrix').querySelector('[data-label="'+state.playhead+'"]')?.classList.add('playing');$('clockPos').textContent=String(Math.floor(state.playhead/16)+1).padStart(2,'0')+'.'+String(Math.floor(state.playhead%16/4)+1).padStart(2,'0');triggerStepWithChoke(state.grid,state.playhead);if(chokeSelect.value==='audio')window.ripperBeatLab?.fillStep(state.playhead);state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
@@ -1045,7 +1063,7 @@ function togglePlay(automatic=false){
  else{endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
-function stop(){seqJumpTarget=null;if(state.playing)togglePlay();pauseMedia();state.playhead=state.rangeStart;$('clockPos').textContent=clockStepText(state.rangeStart);renderMatrix();toast('All playback stopped')}
+function stop(){seqJumpTarget=null;if(state.playing)togglePlay();pauseMedia();state.playhead=state.rangeStart;$('clockPos').textContent=clockStepText(state.rangeStart);renderSequencePosition();renderMatrix();toast('All playback stopped')}
 function mutate(){checkpoint();for(let i=0;i<14;i++){let r=Math.floor(Math.random()*8),c=Math.floor(Math.random()*32);state.grid[r][c]=state.grid[r][c]?'':String(1+Math.floor(Math.random()*4))}renderAll();toast('Pattern mutated · undo available')}
 function randomCue(){const duration=sources[state.assign[state.lane]].duration;if(!duration){toast('Load a video before setting its cues');return}setCueAt(Math.random()*Math.max(0,duration-.08));toast('Randomized cue '+state.segment+' on lane '+laneKeys[state.lane])}
 function randomAll(){checkpoint();state.cueFractions=emptyCueFractions();state.pos=state.pos.map(()=>Math.random()*100);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));renderAll();toast('All lane cue positions randomized')}
@@ -2705,7 +2723,7 @@ function applyAmenPattern(spec,{tempo=false,full=false}={}){
   state.range=32;state.rangeStart=0;renderRange();
  }
  if(tempo)setMasterBpm(175,-1);
- renderMatrix();updateUndo();$('patternName').textContent='PATTERN 01 · '+state.pattern;
+ renderMatrix();updateUndo();renderSequencePosition();
 }
 function showAmenKit(){
  dialog('Amen Break 175',
@@ -2937,25 +2955,42 @@ function validArrangement(a){
  const ids=new Set();
  for(const x of a.sets){
   if(!x||!barInt(x.id,1,16)||ids.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>48||
-     (x.color!=null&&!barInt(x.color,0,15))||!barInt(x.length,1,32)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
+     (x.color!=null&&!barInt(x.color,0,15))||(x.copyColor!=null&&!barInt(x.copyColor,0,15))||!barInt(x.length,1,32)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
      !barArray(x.cues,16,c=>c===null||(Array.isArray(c)&&c.length===4&&barInt(c[0],0,3)&&barNumber(c[1],0,100)&&
        (c[2]===null||barArray(c[2],10,v=>v===null||barNumber(v,0,1e8)))&&(c[3]===null||barArray(c[3],10,v=>v===null||barNumber(v,0,1))))))return false;
   ids.add(x.id);
  }
- return barArray(a.slots,16,id=>id===null||ids.has(id))&&new TextEncoder().encode(JSON.stringify(a)).length<=44000;
+ return barArray(a.slots,16,id=>id===null||ids.has(id))&&
+  (a.slotCopyColors==null||barArray(a.slotCopyColors,16,v=>v===null||barInt(v,0,15)))&&
+  new TextEncoder().encode(JSON.stringify(a)).length<=44000;
 }
 function loadLocalBarSets(){
  try{const a=JSON.parse(localStorage.getItem(barSetsKey)||'null');return validArrangement(a)?a:null;}catch{return null;}
 }
 const barSetColors=['#ed8c92','#f5b572','#e8d76d','#b6dd79','#79d693','#73daca','#74c9ee','#92aff9','#ad9cf2','#d49dee','#ed99d1','#b9ac8a','#dfaa92','#9ace96','#98b8c2','#c6a9c5'];
 const barColorIndex=set=>set.color??(set.id-1);
-function markBarSetColor(node,set){
+function arrangeCopyColors(a=arrangement){return a.slots.map((id,i)=>id==null?null:a.slotCopyColors?.[i]??null);}
+function copyBorderIndex(base,previous,preferred,used=[]){
+ const rgb=i=>barSetColors[i].slice(1).match(/../g).map(x=>parseInt(x,16));
+ const dist=(i,j)=>rgb(i).reduce((sum,c,k)=>sum+(c-rgb(j)[k])**2,0);
+ const order=Array.from({length:16},(_,i)=>(i+preferred)%16).filter(i=>i!==base&&i!==previous);
+ const contrast=order.filter(i=>dist(i,base)>=72**2);
+ return contrast.find(i=>!used.includes(i))??contrast[0]??order.sort((a,b)=>dist(b,base)-dist(a,base))[0];
+}
+function markBarSetColor(node,set,copyColor=set?.copyColor){
  if(!set)return;
  node.classList.add('bar-set-colored');node.style.setProperty('--bar-set-color',barSetColors[barColorIndex(set)]);
+ if(copyColor!=null){
+  node.classList.add('bar-copy-colored');
+  node.style.setProperty('--bar-copy-color',barSetColors[copyColor]);
+ }
 }
 function barSetSpan(n){return n===16?'1 bar':n===32?'2 bars':n+' steps';}
 function persistBarSets(a){
  if(!validArrangement(a)){toast('This arrangement is too large. Remove a saved set before adding another.');return false;}
+ const colors=arrangeCopyColors(a);
+ if(colors.some(v=>v!=null))a={...a,slotCopyColors:colors};
+ else if(Object.hasOwn(a,'slotCopyColors')){a={...a};delete a.slotCopyColors;}
  arrangement=a;renderBarSets();
  try{localStorage.setItem(barSetsKey,JSON.stringify(a));}
  catch{toast('Saved for this tab. Export everything to keep a copy.');}
@@ -2964,10 +2999,16 @@ function persistBarSets(a){
 function transferArrangeSlot(from,to,copy){
  if(barRun||from===to||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=arrangement.slots.length||to>=arrangement.slots.length)return false;
  const slots=arrangement.slots.slice(),id=slots[from],other=slots[to];
- if(id==null||id===other)return false;
+ if(id==null)return false;
+ const colors=arrangeCopyColors(),set=arrangement.sets.find(s=>s.id===id);
+ if(!set||(!copy&&id===other&&colors[from]===colors[to]))return false;
+ const old=colors[to];
  slots[to]=id;
- if(!copy)slots[from]=other;
- if(!persistBarSets({...arrangement,slots}))return false;
+ if(copy){
+  const base=barColorIndex(set), related=arrangement.slots.flatMap((id,i)=>id===set.id&&colors[i]!=null?[colors[i]]:[]);
+  colors[to]=copyBorderIndex(base,colors[from]??set.copyColor,to,[...related,set.copyColor]);
+ }else{slots[from]=other;colors[to]=colors[from];colors[from]=old;}
+ if(!persistBarSets({...arrangement,slots,slotCopyColors:colors}))return false;
  $('barChain').querySelector('[data-bar-chain-slot="'+to+'"] .bar-slot-trigger')?.focus({preventScroll:true});
  $('barChainStatus').textContent=copy?'Copied to slot '+(to+1)+'.':other==null?'Moved to slot '+(to+1)+'.':'Swapped slots '+(from+1)+' and '+(to+1)+'.';
  return true;
@@ -3040,11 +3081,12 @@ function renderBarSets(){
  arrangement.slots.forEach((id,i)=>{
   const row=document.createElement('div');row.className='chain-slot';row.dataset.barChainSlot=String(i);
   if(id==null)row.classList.add('bar-slot-empty');
-  markBarSetColor(row,arrangement.sets.find(s=>s.id===id));
+  const set=arrangement.sets.find(s=>s.id===id),copyColor=arrangement.slotCopyColors?.[i]??set?.copyColor;
+  markBarSetColor(row,set,copyColor);
   const caption=String(i+1).padStart(2,'0');
   const label=document.createElement('button');label.type='button';label.className='num bar-slot-trigger';label.textContent=(id==null?'':'▶ ')+caption;label.disabled=id==null;
   label.setAttribute('aria-label',(id==null?'Empty slot ':'Play slot ')+caption);
-  label.title=id==null?'Assign a bar set first':'Click to loop or stop. Drag to move; Alt-drag to copy while stopped.';
+  label.title=id==null?'Assign a bar set first':(copyColor==null?'':'Copy · ')+ 'Click to loop or stop. Drag to move; Alt-drag to copy while stopped.';
   label.onclick=()=>auditionArrangeSlot(i);
   row.onclick=e=>{if(id!=null&&!e.target.closest('button,select'))auditionArrangeSlot(i);};
   const sel=document.createElement('select');sel.setAttribute('aria-label','Bar set for slot '+(i+1));sel.add(new Option('— Empty —',''));
@@ -3052,7 +3094,8 @@ function renderBarSets(){
   sel.value=id==null?'':String(id);sel.disabled=!!barRun||!arrangement.sets.length;
   sel.onchange=()=>{
    const next=arrangement.slots.slice();next[i]=sel.value?Number(sel.value):null;
-   if(persistBarSets({...arrangement,slots:next}))$('barChain').querySelectorAll('select')[i].focus();
+   const colors=arrangeCopyColors();colors[i]=null;
+   if(persistBarSets({...arrangement,slots:next,slotCopyColors:colors}))$('barChain').querySelectorAll('select')[i].focus();
   };
   const playing=document.createElement('span');playing.className='bar-playing-label';playing.textContent='Playing';playing.hidden=true;
   row.append(label,sel,playing);slots.append(row);
@@ -3141,7 +3184,9 @@ function saveBarDialog(existing=null){
    let n=1,name;
    do{const suffix=n===1?' (copy)':' (copy '+n+')';name=source.name.slice(0,48-suffix.length)+suffix;n++;}
    while(arrangement.sets.some(s=>s.name.toLowerCase()===name.toLowerCase()));
-   sets=[...arrangement.sets,{...JSON.parse(JSON.stringify(source)),id:to,name,color:barColorIndex(source)}];
+   const base=barColorIndex(source);
+   const used=arrangement.sets.filter(s=>barColorIndex(s)===base).map(s=>s.copyColor);
+   sets=[...arrangement.sets,{...JSON.parse(JSON.stringify(source)),id:to,name,color:base,copyColor:copyBorderIndex(base,source.copyColor,to-1,used)}];
   }else{
    const swap=id=>id===from?to:id===to?from:id;
    sets=arrangement.sets.map(s=>swap(s.id)===s.id?s:{...s,id:swap(s.id),color:barColorIndex(s)});slots=slots.map(swap);
@@ -3162,6 +3207,7 @@ function saveBarDialog(existing=null){
    const num=document.createElement('span');num.textContent='Slot '+slotLabel(id);
    const title=document.createElement('strong');title.textContent=saved?.name||'Empty';
    const label=document.createElement('span');label.textContent=saved?barSetSpan(saved.length)+(n?' · '+n+' in Arrange':''):'Save here';
+   if(saved?.copyColor!=null)label.textContent+=' · Copy';
    button.append(num,title,label);
    button.onclick=()=>{if(selected!==id){selected=id;updateChoice();renderSlots(id);}};
    if(saved)button.dataset.barDraggable='true';
@@ -3290,14 +3336,17 @@ function loopSelectedBar(){
  if(barRun?.audition?.id===choice.id){stop();return;}
  startBarPlayback([choice],true,choice);
 }
-function updateBarRunDisplay(entry=null,repeat=null){
+function updateBarRunDisplay(entry=null,repeat=null,bar=1){
  const progress=$('barChainStatus'), badge=$('barNowPlaying');
  progress.classList.toggle('is-playing',!!entry);
  badge.hidden=!entry;
  if(entry){
   markBarSetColor(badge,entry.set);
-  badge.textContent=(barRun?.audition?'Looping ':'Playing ')+'slot '+String(entry.slot+1).padStart(2,'0')+' · '+entry.set.name;
- }else badge.textContent='';
+  const matrix=$('matrix');if(matrix)delete matrix.dataset.liveBar;
+  const position=arrangePositionLabel(entry,bar);
+  setSequencePositionLabel(position,entry.set.name);
+  badge.textContent=barRun?.audition?'Looping':'Playing';
+ }else{badge.textContent='';renderSequencePosition();}
  for(const node of $('barChain').children){
   const slot=+node.dataset.barChainSlot, active=!!entry&&slot===entry.slot;
   node.classList.toggle('active',active);
@@ -3310,7 +3359,7 @@ function updateBarRunDisplay(entry=null,repeat=null){
    trigger.setAttribute('aria-pressed',String(!!solo));
   }
  }
- if(entry)progress.textContent=barRun?.audition?'Looping '+entry.name+' · slot '+(entry.slot+1):'Playing '+entry.set.name+' · slot '+(entry.slot+1)+(arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
+ if(entry)progress.textContent=arrangePositionLabel(entry,bar)+' · '+entry.set.name+(!barRun?.audition&&arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
  else progress.textContent=arrangement.slots.some(Boolean)?'Click a slot to loop it. When stopped, drag to move or Alt-drag to copy.':'Choose saved bar sets in the slots below.';
 }
 function endBarRun(){
@@ -3330,7 +3379,8 @@ function arrangementTick(missed){
   within-=e.span;return false;
  });
  const repeat=run.audition?1:Math.floor(within/entry.set.length)+1, offset=run.audition?entry.offset+within:within%entry.set.length;
- if(run.slot!==entry.slot||run.repeat!==repeat){run.slot=entry.slot;run.repeat=repeat;updateBarRunDisplay(entry,repeat)}
+ const bar=Math.floor(offset/16)+1;
+ if(run.slot!==entry.slot||run.repeat!==repeat||run.bar!==bar){run.slot=entry.slot;run.repeat=repeat;run.bar=bar;updateBarRunDisplay(entry,repeat,bar)}
  clickBeat(offset);pulseLiveVfx(offset);
  $('clockPos').textContent=String(Math.floor(run.step/16)+1).padStart(2,'0')+'.'+String(Math.floor(run.step%16/4)+1).padStart(2,'0');
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&state.mutes[item.owner])stopLoop(i)});
@@ -3361,7 +3411,7 @@ $('showBarArrange').onclick=()=>editorPop?setPoppedEditorView('arrange',true):sw
 $('playBarChain').onclick=playBarChain;
 $('barAuditionChoice').onchange=e=>{barAuditionKey=e.target.value;updateBarAuditionButton();loopSelectedBar()};
 $('playBarAudition').onclick=loopSelectedBar;
-$('clearBarChain').onclick=()=>persistBarSets({...arrangement,slots:Array(16).fill(null)});
+$('clearBarChain').onclick=()=>persistBarSets({...arrangement,slots:Array(16).fill(null),slotCopyColors:null});
 $('barRepeats').onchange=e=>persistBarSets({...arrangement,repeats:Math.max(1,Math.min(16,Number(e.target.value)||1))|0});
 $('barLoop').onchange=e=>persistBarSets({...arrangement,loop:e.target.checked});
 $('recOut').addEventListener('click',e=>{
@@ -3617,7 +3667,7 @@ setMode(mode,false);
    checkpoint();
    state.grid=fresh.grid;
    state.pattern='Beat · '+dStyles[index];
-   renderMatrix();q('patternName').textContent='PATTERN 01 · '+state.pattern;
+   renderMatrix();renderSequencePosition();
    beatStatus(dStyles[index]+' · '+getMasterBpm()+' BPM');
   }catch(e){beatStatus(e.message||'Could not change the beat.');}
  }
@@ -4887,7 +4937,7 @@ function openEditorPopout(){
  const tickEditor=()=>{
   if(win.closed){if(editorPop===ed)redockEditor(false);return}
   playButton.textContent=state.playing&&!barRun?'Pause Sequence':'Play Sequence';
-  run.textContent=(barRun?'Arrangement':state.playing?'Sequence playing':'Stopped')+' · '+getMasterBpm()+' BPM';
+  run.textContent=(state.playing?($('patternName')?.textContent||'Playing'):'Stopped')+' · '+getMasterBpm()+' BPM';
  };
  ed.watch=setInterval(tickEditor,200);tickEditor();
  editorOpenButtons.forEach(b=>{b.hidden=true;b.setAttribute('aria-expanded','true')});
