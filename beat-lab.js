@@ -358,7 +358,7 @@ beats.forEach((b,i)=>{
 });
 $('blPlay').onclick=()=>{if(!state.playing&&Object.keys(pending).length){const p=pending;pending={};commit(p)}togglePlay();render()};
 $('blStop').onclick=()=>{stop();fillBar=-1;fillQueued=false;const p=pending;pending={};if(Object.keys(p).length)commit(p);render()};
-$('blShare').onclick=shareRemix;
+$('blShare').onclick=()=>$('shareRemix').click();
 $('blMaster').onclick=()=>masterShuffle();
 $('blMasterOptions').onclick=e=>{
  const solo=e.target.closest('[data-bl-solo]');if(solo){masterShuffle(new Set([solo.dataset.blSolo]));return}
@@ -400,12 +400,14 @@ $('blCuts').onclick=()=>{if(barRun)return change({});cut=(cut+1)%3;change({cuts:
 $('blLength').onclick=()=>{length=(length+1)%3;render()};
 $('blMotion').onclick=()=>{motion=(motion+1)%3;render()};
 $('blDecks').onclick=e=>{const b=e.target.closest('[data-bl-deck]');if(!b)return;triggerLane(+b.dataset.blDeck,'1',true);render()};
-const fresh=()=>!hasRemixHash(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
+const fresh=()=>!/^#(?:ripper|s)=/.test(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
 window.addEventListener('DOMContentLoaded',()=>{
  let initialize=false;try{initialize=fresh()}catch{initialize=true}
  if(initialize){commit({beat:true,kit:true,cuts:true,tempo:true,swing:true},true);void loadClips('published',0)}
  void getCatalog().catch(()=>{});
+ const demo=new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s)=/.test(location.hash);
  mode(!new URLSearchParams(location.search).has('song'));
+ if(demo&&arrangement.slots.some(Boolean))switchView('arrange',true);
 });
 setInterval(()=>{
  if(panel.hidden)return;
