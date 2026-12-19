@@ -846,7 +846,7 @@ function setPaint(v){
 function renderPalette(){$('videoPalette').innerHTML=Array.from({length:10},(_,i)=>i+1).map(n=>'<button class="paint-button '+(state.paint===String(n)?'active':'')+'" data-paint="'+n+'">'+n+'</button>').join('');$('audioPalette').innerHTML=[...audioLetters,...(audioStep(state.paint)&&state.paint.length>1?[state.paint]:[])].map(s=>{const i=loopLetters.indexOf(s[0]),loop=i>=0;
  return '<button class="paint-button audio '+(loop?'rgh-paint-loop ':'')+(state.paint===s?'active':'')+'" data-paint="'+s+'"'+(loop?' data-loop-drop="'+i+'" title="Drop audio here or choose the loop event to paint"':' title="One-shot '+s+'"')+'>'+(loop?'Loop ':'')+s+'</button>'}).join('');[$('videoPalette'),$('audioPalette')].flatMap(el=>[...el.querySelectorAll('[data-paint]')]).forEach(b=>b.onclick=()=>setPaint(b.dataset.paint));$('erase').classList.toggle('active',state.paint==='erase');$('erase').setAttribute('aria-pressed',String(state.paint==='erase'))}
 function loopBracketMarkup(){
- return '<span class="rl-loop-caption" aria-hidden="true">Loop</span><div class="steps-head rl-loop-rail" role="group" aria-label="Sequencer loop range" title="Drag handles to trim. Drag the middle to move the loop. Alt-drag the middle to copy all lanes.">'+
+ return '<span class="rl-loop-caption" aria-hidden="true">Loop</span><div class="steps-head rl-loop-rail" role="group" aria-label="Sequencer loop range" title="Drag handles to trim. Ctrl-drag either handle or drag the middle to move the whole loop. Alt-drag the middle to copy all lanes.">'+
   '<div class="rl-loop-span'+(state.range<4?' tiny-loop':'')+'" id="seqLoopBracket" style="grid-column:'+(state.rangeStart+1)+' / '+(state.rangeStart+state.range+1)+'">'+
   '<button type="button" class="rl-loop-grip start" data-loop-edge="start" aria-label="Loop start, step '+(state.rangeStart+1)+'. Arrow keys adjust."></button>'+
   '<span class="rl-loop-numbers" aria-hidden="true">'+(state.rangeStart+1)+'–'+(state.rangeStart+state.range)+'</span>'+
@@ -4717,7 +4717,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(!band||!e.isPrimary||e.button!==0||loopDrag||!mayEdit())return;
   const labels=matrix.querySelectorAll('[data-label]'), step=labels[1].getBoundingClientRect().left-labels[0].getBoundingClientRect().left;
   if(!step)return;
-  const which=e.target.closest('[data-loop-edge]')?.dataset.loopEdge||'move';
+  const which=e.ctrlKey?'move':e.target.closest('[data-loop-edge]')?.dataset.loopEdge||'move';
   loopDrag={id:e.pointerId,x:e.clientX,step,band,which,start:state.rangeStart,end:state.rangeStart+state.range,copy:which==='move'&&e.altKey,grid:state.grid};
   e.preventDefault();matrix.setPointerCapture(e.pointerId);
  });
