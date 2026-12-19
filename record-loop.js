@@ -113,6 +113,7 @@
       painted();
      }
     }
+    window.ripperOutputBrand?.paint(g,t.output,x,y,w,h);
     if(t.phase==='recording'&&(!t.sampledAt||performance.now()-t.sampledAt>150)){
      t.sampledAt=performance.now();t.inputGreen=Math.max(t.inputGreen,greenBand(canvas));
     }
@@ -300,6 +301,6 @@
   }catch(e){if(task===t)cancel(e.name==='NotAllowedError'?'Tab capture cancelled. Nothing was recorded.':'Could not start tab capture. Try selecting the current Ripper tab with tab audio.');}
  }
  controls.forEach(b=>b.onclick=askForCapture);buttons();
- window.ripperRecorder={tick,transport,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
+ window.ripperRecorder={tick,transport,isBusy:()=>!!task,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
  window.addEventListener('pagehide',()=>{cancel();if(lastURL)URL.revokeObjectURL(lastURL);});
 })();
