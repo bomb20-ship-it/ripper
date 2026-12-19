@@ -399,7 +399,7 @@ $('blCueFocus').onclick=e=>{
 $('blCuts').onclick=()=>{if(barRun)return change({});cut=(cut+1)%3;change({cuts:true})};
 $('blLength').onclick=()=>{length=(length+1)%3;render()};
 $('blMotion').onclick=()=>{motion=(motion+1)%3;render()};
-$('blDecks').onclick=e=>{const b=e.target.closest('[data-bl-deck]');if(!b)return;playRipperPad(+b.dataset.blDeck);render()};
+$('blDecks').onclick=e=>{const b=e.target.closest('[data-bl-deck]');if(!b)return;playBeatLabVideoSlot(+b.dataset.blDeck);render()};
 const fresh=()=>!/^#(?:ripper|s)=/.test(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
 window.addEventListener('DOMContentLoaded',()=>{
  let initialize=false;try{initialize=fresh()}catch{initialize=true}
