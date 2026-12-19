@@ -377,7 +377,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><button class="small" type="button" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
  <div class="card"><div class="spread"><h3>Bar-set chain</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
- <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
+ <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame" selected>Tame</option><option value="aggro">Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Tame leaves room for transients.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
 <aside class="right"><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–4</span> select video deck<br><span class="key">5–8</span> paint segment 1–4<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></aside>
 </div>
@@ -1151,7 +1151,7 @@ const cell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v));
 const boundedLabel=(v,n)=>v==null||(typeof v==='string'&&v.length<=n);
 const deck=v=>v===null||v==='file'||validAgentRef(v)||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8)&&boundedLabel(v.title,100)&&boundedLabel(v.detail,120));
 function validSessionFx(f){
- return f&&f.audio&&['reverb','delay','saturation'].every(k=>int(f.audio[k],0,100))&&f.visual&&
+ return f&&f.audio&&['reverb','delay','saturation'].every(k=>int(f.audio[k],0,100))&&(f.audio.masterChain==null||['off','tame','aggro'].includes(f.audio.masterChain))&&f.visual&&
    ['enabled','blur','strobe'].every(k=>bool(f.visual[k]))&&['On-beat','Continuous'].includes(f.visual.timing)&&
    ['Every beat','Every 2 beats','Every 4 beats'].includes(f.visual.rate);
 }
@@ -2324,9 +2324,9 @@ function recipeGrid(spec,name){
 }
 let synthContext,synthMix,synthAnalyser,synthMeterData,synthSamples,synthRAF=0;
 let masterFx=null;
-const defaultMasterEffects=()=>({reverb:0,delay:0,saturation:0});
+const defaultMasterEffects=()=>({reverb:0,delay:0,saturation:0,masterChain:'tame'});
 let masterEffectAmounts=defaultMasterEffects();
-const hasMasterEffects=()=>Object.values(masterEffectAmounts).some(Boolean);
+const hasMasterEffects=()=>masterEffectAmounts.masterChain!=='off'||['reverb','delay','saturation'].some(k=>masterEffectAmounts[k]>0);
 const masterMedia=new WeakMap();
 function routeMasterMedia(el){
  if(!masterFx||!el||masterMedia.has(el))return;
@@ -2345,12 +2345,57 @@ function saturationCurve(amount){
  }
  return curve;
 }
+// Single serial path: the clipper changes color without mixing in a delayed dry copy.
+const masterChainPresets={
+ off:{threshold:0,ratio:1,knee:0,attack:.01,release:.15,clipIn:1,clipOut:1,limit:-2,limRatio:12,limKnee:30,limAttack:.003,limRelease:.25},
+ tame:{threshold:-17,ratio:2,knee:16,attack:.014,release:.16,clipIn:1.13,clipOut:.70,limit:-2,limRatio:20,limKnee:2,limAttack:.002,limRelease:.12},
+ aggro:{threshold:-25,ratio:4.5,knee:12,attack:.005,release:.09,clipIn:2.20,clipOut:.62,limit:-2,limRatio:20,limKnee:2,limAttack:.002,limRelease:.08}
+};
+const masterPeakCeiling=Math.pow(10,-1/20);
+function makeMasterCurve(fn){
+ const v=new Float32Array(4097);
+ for(let i=0;i<v.length;i++)v[i]=fn(i*2/(v.length-1)-1);
+ return v;
+}
+const masterSoftCurve=makeMasterCurve(x=>{
+ const knee=.62,d=1-knee,a=Math.abs(x);
+ return a<=knee?x:Math.sign(x)*(knee+d*Math.tanh((a-knee)/d));
+});
+const masterGuardCurve=makeMasterCurve(x=>Math.max(-masterPeakCeiling,Math.min(masterPeakCeiling,x)));
+function buildMasterDynamics(c){
+ const bus=c.createGain(),comp=c.createDynamicsCompressor(),clipIn=c.createGain(),clip=c.createWaveShaper(),
+   clipOut=c.createGain(),safety=c.createDynamicsCompressor(),guard=c.createWaveShaper();
+ clip.curve=masterSoftCurve;clip.oversample='2x';
+ bus.connect(comp).connect(clipIn).connect(clip).connect(safety).connect(clipOut).connect(guard);
+ return {bus,comp,clipIn,clip,clipOut,safety,guard,mode:null};
+}
+function applyMasterDynamics(d,c,mode,immediate=false){
+ mode=Object.hasOwn(masterChainPresets,mode)?mode:'tame';
+ if(d.mode===mode&&!immediate)return;
+ d.mode=mode;const p=masterChainPresets[mode],time=c.currentTime;
+ const put=(param,value)=>{
+   param.cancelScheduledValues(time);
+   if(immediate)param.setValueAtTime(value,time);
+   else param.setTargetAtTime(value,time,.018);
+ };
+ for(const k of ['threshold','ratio','knee','attack','release'])put(d.comp[k],p[k]);
+ put(d.clipIn.gain,p.clipIn);put(d.clipOut.gain,p.clipOut);
+ for(const [k,v] of [['threshold',p.limit],['ratio',p.limRatio],['knee',p.limKnee],['attack',p.limAttack],['release',p.limRelease]])put(d.safety[k],v);
+ // Final sample-peak guard, not a standardized true-peak limiter.
+ d.clip.curve=mode==='off'?null:masterSoftCurve;
+ d.guard.curve=mode==='off'?null:masterGuardCurve;
+}
+const masterChainCopy={off:'New master chain bypassed. Existing reverb, delay and saturation are unchanged.',tame:'Gentle compression, soft clipping on peaks, and limiting. Leaves room for transients.',aggro:'Tighter compression and more drive into the soft clipper. Same −1 dBFS peak guard.'};
+function updateMasterChainMode(){
+ const sel=$('masterChainMode'),hint=$('masterChainHint');
+ if(sel)sel.value=masterEffectAmounts.masterChain;
+ if(hint)hint.textContent=masterChainCopy[masterEffectAmounts.masterChain];
+}
 function buildMasterFx(c){
  const input=c.createGain(), preDrive=c.createGain(), drive=c.createWaveShaper(), tone=c.createGain();
  preDrive.gain.value=1/driveHeadroom;tone.gain.value=driveHeadroom;
  const verb=c.createConvolver(), reverb=c.createGain(), echo=c.createDelay(2), feedback=c.createGain(), delay=c.createGain(), delayGate=c.createGain();
- const safety=c.createDynamicsCompressor();
- safety.threshold.value=-2;safety.ratio.value=12;
+ const dynamics=buildMasterDynamics(c);applyMasterDynamics(dynamics,c,masterEffectAmounts.masterChain,true);
  reverb.gain.value=0;delay.gain.value=0;delayGate.gain.value=1;feedback.gain.value=.29;
  drive.oversample='2x';
  const sat=masterEffectAmounts.saturation;
@@ -2370,10 +2415,10 @@ function buildMasterFx(c){
  // All audio takes the same oversampling path. Mixing it with a bypassed
  // dry copy would comb-filter the two as the saturation amount changes.
  input.connect(preDrive).connect(drive).connect(tone);
- tone.connect(safety);tone.connect(verb).connect(reverb).connect(safety);
- tone.connect(echo).connect(delay).connect(delayGate).connect(safety);echo.connect(feedback).connect(echo);
- safety.connect(c.destination);
- return {input,drive,sat,reverb,delay,delayGate,echo,delaySeconds};
+ tone.connect(dynamics.bus);tone.connect(verb).connect(reverb).connect(dynamics.bus);
+ tone.connect(echo).connect(delay).connect(delayGate).connect(dynamics.bus);echo.connect(feedback).connect(echo);
+ dynamics.guard.connect(c.destination);
+ return {input,drive,sat,reverb,delay,delayGate,echo,delaySeconds,dynamics};
 }
 function masterFxStatus(text){$('masterEffectStatus').textContent=text;}
 function applyMasterParameters(immediate=false){
@@ -2384,6 +2429,7 @@ function applyMasterParameters(immediate=false){
    if(immediate)param.setValueAtTime(value,time);
    else param.setTargetAtTime(value,time,.015);
  };
+ applyMasterDynamics(masterFx.dynamics,synthContext,masterEffectAmounts.masterChain,immediate);
  if(sat!==masterFx.sat){masterFx.drive.curve=saturationCurve(sat);masterFx.sat=sat;}
  ramp(masterFx.reverb.gain,masterEffectAmounts.reverb/100*.8);ramp(masterFx.delay.gain,masterEffectAmounts.delay/100*.68);
  setMasterDelayTempo();
@@ -2402,7 +2448,8 @@ function ensureMasterEffects(){
  masterFxStatus('Audio effects active on local and built-in media.');
 }
 function restoreSessionEffects(f){
- masterEffectAmounts=f?{...f.audio}:defaultMasterEffects();
+ masterEffectAmounts=f?{...defaultMasterEffects(),...f.audio,masterChain:f.audio.masterChain??'off'}:defaultMasterEffects();
+ updateMasterChainMode();
  for(const el of document.querySelectorAll('[data-master-effect]'))el.value=String(masterEffectAmounts[el.dataset.masterEffect]);
  masterFxStatus(hasMasterEffects()?'Audio effects loaded. Press Play to hear them.':'');
  applyMasterParameters(true);
@@ -2438,6 +2485,24 @@ function setMasterDelayTempo(){
  }
 }
 document.querySelectorAll('[data-master-effect]').forEach(el=>el.addEventListener('input',setMasterEffectControls));
+$('masterChainMode').addEventListener('change',e=>{
+ const mode=e.currentTarget.value;if(!Object.hasOwn(masterChainPresets,mode))return;
+ masterEffectAmounts.masterChain=mode;updateMasterChainMode();applyMasterParameters();
+ if(hasMasterEffects()){
+   if(!wakeSynth())masterFxStatus('Audio effects could not start in this browser.');
+ }else masterFxStatus('');
+});
+updateMasterChainMode();
+setInterval(()=>{
+ if(state.view!=='mixer')return;
+ const meter=$('masterChainReduction'),d=masterFx?.dynamics;
+ meter.hidden=!d||d.mode==='off'||synthContext?.state!=='running';
+ if(!meter.hidden){
+  const reduced=Math.max(0,-d.comp.reduction-d.safety.reduction);
+  const label=reduced.toFixed(1)+' dB gain reduction';
+  if(meter.textContent!==label)meter.textContent=label;
+ }
+},180);
 document.addEventListener('play',e=>{
  if(hasMasterEffects()&&e.target instanceof HTMLMediaElement)wakeSynth();
 },true);
