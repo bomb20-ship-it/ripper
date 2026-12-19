@@ -319,6 +319,9 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .bar-playing-label{display:block;color:var(--focus);text-transform:uppercase;margin-top:5px}
 .bar-now-playing{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bar-set-color,var(--focus));border-left:2px solid var(--bar-set-color,var(--focus))}
 .bar-playing-label[hidden],.bar-now-playing[hidden]{display:none}
+#seqBarPicker{max-width:min(36vw,230px);min-height:34px}
+#barNowPlaying{max-width:min(44vw,290px)}
+.bar-workflow{flex-wrap:wrap}
 #barChainStatus.is-playing{color:var(--focus);font-weight:750}
 @media(max-width:600px){.bar-now-playing{max-width:100px}}
 .bar-set-actions{gap:6px;flex-wrap:wrap;margin-bottom:10px}.bar-set-actions button{min-height:36px;font-weight:700}
@@ -368,7 +371,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="cue-detail-row" id="cuePanRow"><label for="cuePan">Pan view</label><input id="cuePan" type="range" min="0" max="0" step="any" value="0"><button type="button" id="cueZoomCenter" class="small">Center on cue</button></div>
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><select id="seqBarPicker" aria-label="Jump to bar set" title="While the arrangement plays, jump on the next step and keep the chain running. Otherwise loop a saved set."><option value="">Jump to bar set…</option></select><button type="button" class="primary" id="saveBarSet" title="Save a copy of the active play range">Save Bar Set</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
@@ -921,7 +924,7 @@ function renderMix(){
  renderTempoRates();
 }
 function arrangePositionLabel(entry,bar){
- return 'Slot '+String(entry.slot+1).padStart(2,'0')+' · Bar '+bar;
+ return (entry.slot==null?'Saved set '+String(entry.set.id).padStart(2,'0'):'Slot '+String(entry.slot+1).padStart(2,'0'))+' · Bar '+bar;
 }
 function setSequencePositionLabel(label,name){
  const node=$('patternName'),text=label+' · '+name;
@@ -3196,6 +3199,7 @@ function renderBarSets(){
  $('playBarChain').disabled=!arrangement.slots.some(Boolean);
  $('playBarChain').textContent=barRun&&!barRun.audition?'Stop arrangement':'Play arrangement';
  renderBarAudition();
+ renderSequenceBarPicker();
  updateBarRunDisplay();
 }
 function saveBarDialog(existing=null){
@@ -3419,6 +3423,30 @@ function auditionArrangeSlot(slot){
  }
  $('barChain').children[slot]?.querySelector('.bar-slot-trigger')?.focus({preventScroll:true});
 }
+function renderSequenceBarPicker(){
+ const picker=$('seqBarPicker'),slots=barAuditionChoices().filter(o=>o.bar===null);
+ const chain=barRun&&!barRun.audition;
+ const inChain=new Set(slots.map(o=>o.set.id));
+ picker.replaceChildren(new Option(chain?'Jump to Arrange slot…':'Select & loop bar set…',''));
+ for(const o of slots)picker.add(new Option('Slot '+String(o.slot+1).padStart(2,'0')+' · '+o.set.name,'slot:'+o.slot));
+ if(!chain)for(const set of arrangement.sets)if(!inChain.has(set.id))
+  picker.add(new Option('Saved '+String(set.id).padStart(2,'0')+' · '+set.name,'set:'+set.id));
+ picker.disabled=picker.options.length<2;
+ picker.onchange=()=>{
+  const [kind,key]=picker.value.split(':');picker.value='';
+  if(!kind)return;
+  const id=Number(key),run=barRun;
+  if(kind==='slot'&&run&&!run.audition){
+   if(run.entries.some(e=>e.slot===id))run.pendingSlot=id;
+   return;
+  }
+  if(kind==='slot'){auditionArrangeSlot(id);return}
+  const set=arrangement.sets.find(s=>s.id===id);if(!set)return;
+  const choice={id:'saved:'+id,slot:null,set,offset:0,span:set.length,bar:null};
+  if(run?.audition?.id===choice.id){stop();return}
+  startBarPlayback([choice],true,choice);
+ };
+}
 function loopSelectedBar(){
  const choice=barAuditionChoices().find(o=>o.id===barAuditionKey);
  if(!choice)return;
@@ -3430,11 +3458,13 @@ function updateBarRunDisplay(entry=barRun?.frame?.entry??null,repeat=barRun?.rep
  progress.classList.toggle('is-playing',!!entry);
  badge.hidden=!entry;
  if(entry){
-  markBarSetColor(badge,entry.set);
+  badge.classList.remove('bar-copy-colored');badge.style.removeProperty('--bar-copy-color');
+  markBarSetColor(badge,entry.set,arrangement.slotCopyColors?.[entry.slot]??entry.set.copyColor);
   const matrix=$('matrix');if(matrix)matrix.dataset.liveBar=String(bar);
   const position=arrangePositionLabel(entry,bar);
   setSequencePositionLabel(position,entry.set.name);
-  badge.textContent=barRun?.audition?'Slot loop · live preview':'Arrange · live preview';
+  const caption=(barRun?.audition?'Looping · ':'Playing · ')+(entry.slot==null?'Saved ':'Slot ')+String(entry.slot==null?entry.set.id:entry.slot+1).padStart(2,'0')+' · '+entry.set.name;
+  if(badge.textContent!==caption)badge.textContent=caption;
   badge.title='Showing the active bar set. Stop playback to edit your Sequence.';
  }else{badge.textContent='';renderSequencePosition();}
  for(const node of $('barChain').children){
@@ -3459,6 +3489,11 @@ function endBarRun(){
 function arrangementTick(missed){
  const run=barRun;
  run.step+=missed;
+ if(run.pendingSlot!=null){
+  let at=0;
+  for(const entry of run.entries){if(entry.slot===run.pendingSlot){run.step=at;break}at+=entry.span}
+  run.pendingSlot=null;
+ }
  if(!run.loop&&run.step>=run.total){
   stop();$('barChainStatus').textContent='Arrangement finished.';return;
  }
