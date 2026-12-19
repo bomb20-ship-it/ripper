@@ -301,7 +301,11 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .chain-slot .bar-slot-trigger{width:100%;margin-bottom:5px;min-height:28px;padding:4px 5px;text-align:left;color:var(--focus);font-weight:750}
 .chain-slot .bar-slot-trigger:disabled{color:var(--muted);background:transparent}
 .chain-slot .bar-slot-trigger[aria-pressed=true]{color:#1b2410;background:var(--focus);border-color:var(--focus)}
-.bar-chain-grid .chain-slot:not(.bar-slot-empty){cursor:pointer}
+.bar-chain-grid .chain-slot:not(.bar-slot-empty){cursor:grab;user-select:none;-webkit-user-select:none}
+.bar-chain-grid .chain-slot:not(.bar-slot-empty) .bar-slot-trigger{touch-action:none}
+.bar-chain-grid[data-slot-dragging] .chain-slot{cursor:grabbing}
+.bar-chain-grid[data-slot-copying="true"] .chain-slot{cursor:copy}
+.bar-chain-grid .chain-slot[data-slot-over]{outline:2px dashed var(--focus);outline-offset:-2px}
 .bar-save-tile.bar-set-colored,.bar-saved-row.bar-set-colored,.chain-slot.bar-set-colored{box-shadow:inset 3px 0 var(--bar-set-color)}
 .bar-save-tile.bar-set-colored strong,.bar-saved-row.bar-set-colored>span,.chain-slot.bar-set-colored .bar-slot-trigger:not([aria-pressed=true]){color:var(--bar-set-color)}
 .bar-save-tile.bar-set-colored[aria-pressed=true]{box-shadow:inset 3px 0 var(--bar-set-color),inset 0 0 0 1px var(--focus)}
@@ -2957,6 +2961,67 @@ function persistBarSets(a){
  catch{toast('Saved for this tab. Export everything to keep a copy.');}
  return true;
 }
+function transferArrangeSlot(from,to,copy){
+ if(barRun||from===to||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=arrangement.slots.length||to>=arrangement.slots.length)return false;
+ const slots=arrangement.slots.slice(),id=slots[from],other=slots[to];
+ if(id==null||id===other)return false;
+ slots[to]=id;
+ if(!copy)slots[from]=other;
+ if(!persistBarSets({...arrangement,slots}))return false;
+ $('barChain').querySelector('[data-bar-chain-slot="'+to+'"] .bar-slot-trigger')?.focus({preventScroll:true});
+ $('barChainStatus').textContent=copy?'Copied to slot '+(to+1)+'.':other==null?'Moved to slot '+(to+1)+'.':'Swapped slots '+(from+1)+' and '+(to+1)+'.';
+ return true;
+}
+function bindArrangeDrag(grid){
+ let drag=null,suppress=false;
+ const rowAt=e=>{
+  const row=grid.ownerDocument.elementFromPoint(e.clientX,e.clientY)?.closest('[data-bar-chain-slot]');
+  return row&&grid.contains(row)?row:null;
+ };
+ const clear=()=>{
+  const d=drag;drag=null;
+  delete grid.dataset.slotDragging;delete grid.dataset.slotCopying;
+  grid.querySelectorAll('[data-slot-over]').forEach(row=>delete row.dataset.slotOver);
+  if(d&&grid.hasPointerCapture(d.pointerId))grid.releasePointerCapture(d.pointerId);
+  return d;
+ };
+ grid.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  suppress=false;
+  if(barRun||e.target.closest('select'))return;
+  const row=e.target.closest('[data-bar-chain-slot]');
+  if(!row||!grid.contains(row))return;
+  const from=Number(row.dataset.barChainSlot);
+  if(arrangement.slots[from]==null)return;
+  drag={from,pointerId:e.pointerId,x:e.clientX,y:e.clientY,copy:e.altKey,active:false};
+ });
+ grid.addEventListener('pointermove',e=>{
+  if(drag?.pointerId!==e.pointerId)return;
+  if(!e.buttons||barRun){clear();return;}
+  if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+  if(!drag.active){drag.active=true;grid.dataset.slotDragging='true';try{grid.setPointerCapture(e.pointerId)}catch{}}
+  e.preventDefault();
+  grid.dataset.slotCopying=String(drag.copy||e.altKey);
+  grid.querySelectorAll('[data-slot-over]').forEach(row=>delete row.dataset.slotOver);
+  const target=rowAt(e);
+  if(target&&Number(target.dataset.barChainSlot)!==drag.from)target.dataset.slotOver='true';
+ });
+ grid.addEventListener('pointerup',e=>{
+  if(drag?.pointerId!==e.pointerId)return;
+  const target=rowAt(e),d=clear();
+  if(!d.active)return;
+  suppress=true;
+  if(target)transferArrangeSlot(d.from,Number(target.dataset.barChainSlot),d.copy||e.altKey);
+ });
+ for(const type of ['pointercancel','lostpointercapture','pointerleave'])grid.addEventListener(type,e=>{
+  if(drag?.pointerId===e.pointerId&&(type!=='pointerleave'||!drag.active))clear();
+ });
+ grid.addEventListener('click',e=>{
+  if(!suppress||!e.detail)return;
+  suppress=false;e.preventDefault();e.stopImmediatePropagation();
+ },true);
+}
+bindArrangeDrag($('barChain'));
 function renderBarSets(){
  const box=$('savedBarList'), slots=$('barChain');
  box.replaceChildren();slots.replaceChildren();
@@ -2979,7 +3044,7 @@ function renderBarSets(){
   const caption=String(i+1).padStart(2,'0');
   const label=document.createElement('button');label.type='button';label.className='num bar-slot-trigger';label.textContent=(id==null?'':'▶ ')+caption;label.disabled=id==null;
   label.setAttribute('aria-label',(id==null?'Empty slot ':'Play slot ')+caption);
-  label.title=id==null?'Assign a bar set first':'Click to loop this slot; click again to stop';
+  label.title=id==null?'Assign a bar set first':'Click to loop or stop. Drag to move; Alt-drag to copy while stopped.';
   label.onclick=()=>auditionArrangeSlot(i);
   row.onclick=e=>{if(id!=null&&!e.target.closest('button,select'))auditionArrangeSlot(i);};
   const sel=document.createElement('select');sel.setAttribute('aria-label','Bar set for slot '+(i+1));sel.add(new Option('— Empty —',''));
@@ -3246,7 +3311,7 @@ function updateBarRunDisplay(entry=null,repeat=null){
   }
  }
  if(entry)progress.textContent=barRun?.audition?'Looping '+entry.name+' · slot '+(entry.slot+1):'Playing '+entry.set.name+' · slot '+(entry.slot+1)+(arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
- else progress.textContent=arrangement.slots.some(Boolean)?'Click a filled slot to loop it, or Play arrangement to play the chain.':'Choose saved bar sets in the slots below.';
+ else progress.textContent=arrangement.slots.some(Boolean)?'Click a slot to loop it. When stopped, drag to move or Alt-drag to copy.':'Choose saved bar sets in the slots below.';
 }
 function endBarRun(){
  if(!barRun)return;
