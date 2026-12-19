@@ -1565,7 +1565,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
 })();
 
 
-$('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">Q W E R T U I O P A S D F G H J</span> Trigger the assigned video pads, including in Sequence. Pads audition cues without editing the grid.<br><span class="key">1–4</span> Select video source<br><span class="key">5–8</span> Select segment pencil 1–4<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
+$('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">1–9</span> Select video cue (0 selects cue 10)<br><span class="key">Q W E R</span> Trigger Video 1–4 with the selected cue<br><span class="key">A S D F G H</span> Trigger sounds A–F<br><span class="key">Z X</span> Start or stop Loops G and H<br><span class="key">Shift + lane letter</span> Audition an assigned lane; other unassigned letter keys keep their lane shortcuts<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
 $('mode').onclick=()=>{state.simple=!state.simple;$('app').classList.toggle('simple',state.simple);$('mode').textContent=state.simple?'Quick ▾':'Studio ▾';if(state.simple)switchView('perform');else switchView('sequence')};
 const liveVfx={enabled:false,blur:false,strobe:false,armed:false,lastPulse:-Infinity};
 const continuousVfx=new Map(), beatVfx=new Map();
@@ -1642,6 +1642,16 @@ function playRipperPad(lane){
   renderPalette();renderInspector();renderCue();
  }
 }
+const blVideoKeys='QWER',blSoundKeys='ASDFGH',blLoopKeys='ZX';
+function hitBeatLabLoop(i){
+ const item=loopDecks[i];
+ if(!item){toast('Load audio into Loop '+loopLetters[i]+' first.');return}
+ if(!item.el.paused){stopLoop(i);toast('Loop '+loopLetters[i]+' stopped.');return}
+ if(state.loopMix[i].mute||window.ripperBeatLab?.isGroupMuted?.('backing')){
+  toast('Unmute Loop '+loopLetters[i]+' and Drums + loops first.');return
+ }
+ triggerLoop(i,'',null,false);
+}
 function handleRipperKeys(e){
  if(e.defaultPrevented||e.isComposing||$('dialog').open||e.altKey)return;
  const target=e.target;
@@ -1652,11 +1662,25 @@ function handleRipperKeys(e){
   return;
  }
  const key=e.key.toUpperCase(),lane=laneKeys.indexOf(key);
+ if(!e.shiftKey&&/^[0-9]$/.test(key)){
+  e.preventDefault();if(!e.repeat)setPaint(key==='0'?'10':key);return;
+ }
+ if(!e.shiftKey&&key.length===1){
+  const v=blVideoKeys.indexOf(key),s=blSoundKeys.indexOf(key),l=blLoopKeys.indexOf(key);
+  if(v>=0||s>=0||l>=0){
+   e.preventDefault();
+   if(!e.repeat){
+    if(v>=0)playRipperPad(v);
+    else if(s>=0)triggerAudio(s,true,0);
+    else hitBeatLabLoop(l);
+   }
+   return;
+  }
+ }
  if(lane>=0){e.preventDefault();if(!e.repeat)playRipperPad(lane);return;}
  if(e.repeat)return;
  if(e.code==='Space'&&!target?.closest?.('button, a[href], [role="button"], [role="slider"], [role="separator"], video, audio')){e.preventDefault();togglePlay();return;}
- if(/^[1-4]$/.test(key)){e.preventDefault();selectSource(+key-1);return;}
- if(/^[5-8]$/.test(key)){e.preventDefault();setPaint(String(+key-4));}
+
 }
 window.addEventListener('keydown',handleRipperKeys);
 // Files stay in this browser session; object URLs never leave the device.
@@ -2201,7 +2225,7 @@ function triggerLane(lane,event,manual,barCue=null){
   cutVideoCues(index);
   syncMediaMix();
   applyVideoTempo(index);
-  const rolled=!barCue&&item.el.duration?window.ripperBeatLab?.nextCueFraction?.(index):null;
+  const rolled=!manual&&!barCue&&item.el.duration?window.ripperBeatLab?.nextCueFraction?.(index):null;
   const mediaCue=Number.isFinite(rolled)?Math.min(Math.max(0,item.el.duration-.08),rolled*item.el.duration):cueAt(cueLane,Number(event)||1,item.el.duration,0,barCue);
   playFrom(item.el,mediaCue,manual);
   window.ripperSpectrumCue?.(index,Number(event)||1);
@@ -2328,7 +2352,7 @@ function triggerYouTube(index,lane,event,manual,barCue){
   cutVideoCues(index,rec);
   syncMediaMix();
   const custom=(barCue?.[2]??state.cueOverrides[lane])?.[(Number(event)||1)-1];
-  const rolled=!barCue&&dur>0?window.ripperBeatLab?.nextCueFraction?.(index):null;
+  const rolled=!manual&&!barCue&&dur>0?window.ripperBeatLab?.nextCueFraction?.(index):null;
   const start=Number.isFinite(rolled)?Math.min(Math.max(0,dur-.08),rolled*dur):dur?cueAt(lane,Number(event)||1,dur,entry.start,barCue):Number.isFinite(custom)?custom:entry.start;
   if(dur>0||start>0){window.ripperRecorder?.markSeek(index);rec.player.seekTo(start,true);}
   applyVideoTempo(index,rec);
@@ -5164,4 +5188,4 @@ window.addEventListener('pagehide',()=>redockEditor());
 .bl-master-checks .bl-solo-row label{border-top-right-radius:0;border-bottom-right-radius:0}
 .bl-solo-row button{border-left:0;border-radius:0 4px 4px 0;padding-inline:8px;color:var(--bl-green);font-size:11px;white-space:nowrap}
 #blVideoSpeed{font:10px var(--mono);color:var(--bl-quiet);white-space:nowrap}
-</style><script src="beat-lab.js?v=shared-studio-1"></script></body></html>
+</style><script src="beat-lab.js?v=performance-keys-1"></script></body></html>
