@@ -1350,7 +1350,10 @@ const githubRemixPage='https://bomb20-ship-it.github.io/ripper/beat-lab.html';
 const originalGithubRemixPage='https://bomb20-ship-it.github.io/ripper/ux.html';
 const githubShortBase=githubRemixPage+'?v=gs'+shortFragment;
 const shortCode=/^[A-Za-z0-9_-]{16}$/;
-const hasRemixHash=h=>h.startsWith(fragment)||h.startsWith(shortFragment);
+const customKitHost='https://ripper-cloud-kits.davidskiba.chatgpt.site';
+const customKitFragment='#k=';
+const customKitId=hash=>/^#k=([a-f0-9]{32})$/.exec(hash)?.[1];
+const hasRemixHash=h=>h.startsWith(fragment)||h.startsWith(shortFragment)||h.startsWith(customKitFragment);
 const compactMarker='z1.';
 const maxSessionBytes=65536;
 const damagedLink='This remix link is incomplete or damaged. Ask for a fresh Share Remix link.';
@@ -1429,6 +1432,7 @@ async function shareRemix(){
   '<p>This link saves your remix, including its arrangement, mix and effects.</p>'+
   (local?'<p class="muted">Local files and My Cloud links aren’t included. Recipients can reload their own copies in the same slots.</p>':'')+
   '<p class="tiny muted">Anyone with the GitHub link can open this remix.</p>'+
+  '<p><a href="'+customKitHost+'/custom-kits" target="_blank" rel="noopener noreferrer">Share with custom sounds ↗</a><br><span class="tiny muted">Save a kit in My Kits, then attach it to the remix link you copy here.</span></p>'+
   '<div class="share-remix-actions">'+
   '<button class="primary" type="button" id="remixShareShort" disabled>Copy short link</button>'+
   '<button class="ghost small rgs-full" type="button" id="remixShareCopy" disabled>Copy full link</button></div>'+
@@ -1473,9 +1477,59 @@ async function shareRemix(){
 }
 $('shareRemix').onclick=shareRemix;
 let shareOpenToken=0;
+async function readCustomKitShare(input){
+ const u=new URL(input,location.href),id=customKitId(u.hash);
+ if(u.origin!==new URL(githubRemixPage).origin||u.pathname!==new URL(githubRemixPage).pathname||!id)throw Error('This custom-kit link is incomplete.');
+ const base=customKitHost+'/v2/kit-share/'+id;
+ const opts={credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10000)};
+ const response=await fetch(base,opts);
+ if(!response.ok)throw Error(response.status===404?'This custom-kit link is no longer available.':'Could not load the custom kit.');
+ const m=await response.json();
+ if(typeof m?.name!=='string'||!Array.isArray(m.slots)||!m.slots.length||m.slots.length>8||new Set(m.slots.map(p=>p?.slot)).size!==m.slots.length||!m.slots.every(p=>/^[A-H]$/.test(p.slot)&&typeof p.label==='string'))throw Error('Invalid custom-kit manifest.');
+ let raw;
+ if(m.remix==='demo'){
+  const d=JSON.parse(JSON.stringify(signalRelayDemo));delete d.arrangement;
+  d.grid[6][0]='G1';d.range=16;d.loopMix=[{bpm:120,volume:40,mute:false},{bpm:120,volume:40,mute:false}];raw=JSON.stringify(d);
+ }else raw=await readLink(m.remix);
+ const files=await Promise.all(m.slots.map(async p=>{
+  const r=await fetch(base+'/'+p.slot+'.wav',{...opts,signal:AbortSignal.timeout(15000)});
+  if(!r.ok||r.headers.get('Content-Type')?.split(';')[0]!=='audio/wav')throw Error('Could not load custom slot '+p.slot+'.');
+  const bytes=await r.blob();if(!bytes.size||bytes.size>4*1024*1024)throw Error('Invalid audio for slot '+p.slot+'.');
+  return {...p,bytes};
+ }));
+ return {raw,name:m.name,files};
+}
+async function prepareCustomSound(file){
+ const url=URL.createObjectURL(file.bytes),el=new Audio();
+ return new Promise((ok,bad)=>{
+  const finish=err=>{
+   clearTimeout(timer);el.onloadedmetadata=el.onerror=null;
+   if(err){el.removeAttribute('src');el.load();URL.revokeObjectURL(url);bad(Error('Could not decode custom slot '+file.slot+'.'));}
+   else ok({el,url,name:safeName(file.label),slot:file.slot});
+  };
+  const timer=setTimeout(()=>finish(true),8000);
+  el.preload='auto';
+  el.onloadedmetadata=()=>finish(!Number.isFinite(el.duration)||el.duration<=0);
+  el.onerror=()=>finish(true);el.src=url;
+ });
+}
+function installCustomShareSounds(sounds){
+ for(const {slot,el,url,name} of sounds){
+  const n=slot.charCodeAt(0)-65;
+  if(n<6){
+   disposeMedia(audioBank[n]);audioBank[n]={kind:'file',el,url};samples[n]=name;missingLocalAudio.delete(n);
+  }else{
+   const i=n-6;loopLoadVersion[i]++;pendingClassic[i]=null;
+   stopLoop(i);disposeMedia(loopDecks[i]);el.loop=true;el.hidden=true;el.dataset.ripperLoop=loopLetters[i];document.body.append(el);
+   loopDecks[i]={el,url,name,classicId:null,owner:null};missingLoops.delete(i);
+  }
+ }
+ syncAudioBank();syncLoopMix();syncRelinkSlots();renderSamples();
+}
 async function openSharedRemix(url,guard=()=>true){
  const turn=++shareOpenToken;
- const raw=await readLink(url);
+ const custom=new URL(url,location.href).hash.startsWith(customKitFragment)?await readCustomKitShare(url):null;
+ const raw=custom?custom.raw:await readLink(url);
  if(turn!==shareOpenToken||!guard())return false;
  let data;
  try{data=JSON.parse(raw);}catch{throw Error(damagedLink);}
@@ -1484,7 +1538,18 @@ async function openSharedRemix(url,guard=()=>true){
    const local=videoDecks.some(v=>v?.kind==='file')||audioBank.some(a=>a?.kind==='file')||loopDecks.some(v=>v&&!v.classicId);
    if((local||projectComparable(capture())!==projectComparable(cleanSession))&&!confirm('Replace current remix? Unsaved changes and local files may be lost.'))return false;
  }
- apply(d,'Shared remix loaded');
+ if(custom){
+  const results=await Promise.allSettled(custom.files.map(prepareCustomSound));
+  const ready=results.filter(x=>x.status==='fulfilled').map(x=>x.value);
+  const failure=results.find(x=>x.status==='rejected');
+  if(failure||turn!==shareOpenToken||!guard()){
+   ready.forEach(disposeMedia);if(failure)throw failure.reason;return false;
+  }
+  apply(d,'Shared remix loaded');
+  installCustomShareSounds(ready);
+  cleanSession=capture();
+  toast('Shared remix loaded · '+safeName(custom.name));
+ }else apply(d,'Shared remix loaded');
  return true;
 }
 window.addEventListener('hashchange',async e=>{
@@ -1574,7 +1639,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
  try{
   if(hasRemixHash(location.hash)){
    const initialURL=location.href;
-   if(location.hash.startsWith(shortFragment))toast('Opening shared remix…');
+   if(location.hash.startsWith(shortFragment)||location.hash.startsWith(customKitFragment))toast('Opening shared remix…');
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
   if(new URLSearchParams(location.search).get('song')==='signal-relay'){
@@ -3766,7 +3831,7 @@ if(!shell||q('rqMode'))return;
 const key='ripper.beat-lab.mode.v1';
 let mode='studio',studioView=state.view==='perform'?'sequence':state.view, busy=false;
 try{if(localStorage.getItem(key)==='studio')mode='studio'}catch{}
-if(new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s)=/.test(location.hash))mode='studio';
+if(new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s|k)=/.test(location.hash))mode='studio';
 const switcher=document.createElement('div');switcher.id='rqMode';switcher.setAttribute('role','group');switcher.setAttribute('aria-label','Ripper mode');
 switcher.innerHTML='<button id="rqQuick" type="button">Quick</button><button id="rqStudio" type="button">Studio</button>';
 app.querySelector('.header').append(switcher);
@@ -4155,7 +4220,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script><script defer src="record-loop.js?v=output-brand"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
- const shared=()=>/^#(?:ripper|s)=/.test(location.hash);
+ const shared=()=>/^#(?:ripper|s|k)=/.test(location.hash);
  if(!button||shared())return;
  let observer,timer,finished=false;
  const finish=()=>{
@@ -5372,4 +5437,4 @@ window.addEventListener('pagehide',()=>redockEditor());
 @media(pointer:coarse){
  .monitor-view.solo .monitor-tile.ripper-mobile-yt:not(.active){display:block;position:absolute;inset:0;opacity:0;pointer-events:none}
 }
-</style><script src="beat-lab.js?v=no-cutoff-1"></script></body></html>
+</style><script src="beat-lab.js?v=custom-kits-1"></script></body></html>

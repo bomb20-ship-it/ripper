@@ -397,12 +397,12 @@ $('blCueFocus').onclick=e=>{
 $('blCuts').onclick=()=>{if(barRun)return change({});cut=(cut+1)%3;change({cuts:true})};
 $('blMotion').onclick=()=>{motion=(motion+1)%3;render()};
 $('blDecks').onclick=e=>{const b=e.target.closest('[data-bl-deck]');if(!b)return;playBeatLabVideoSlot(+b.dataset.blDeck);render()};
-const fresh=()=>!/^#(?:ripper|s)=/.test(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
+const fresh=()=>!/^#(?:ripper|s|k)=/.test(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
 window.addEventListener('DOMContentLoaded',()=>{
  let initialize=false;try{initialize=fresh()}catch{initialize=true}
  if(initialize){commit({beat:true,kit:true,cuts:true,tempo:true,swing:true},true);void loadClips('published',0)}
  void getCatalog().catch(()=>{});
- const demo=new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s)=/.test(location.hash);
+ const demo=new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s|k)=/.test(location.hash);
  mode(!new URLSearchParams(location.search).has('song'));
  if(demo&&arrangement.slots.some(Boolean))switchView('arrange',true);
 });
