@@ -139,9 +139,10 @@ function playPad(i,item,cue){
 function decode(str){const [name,...patterns]=str.split('|');return {name,patterns:patterns.map(x=>[...x].map(n=>parseInt(n,16)))}}
 function writeDrums(grid,beat,variant){
  const {patterns}=decode(beats[beat][4][variant]);
- for(let i=4;i<8;i++)grid[i]=Array(32).fill('');
- patterns.forEach((hits,pad)=>{for(let bar=0;bar<2;bar++)for(const n of hits)grid[pad+4][bar*16+n]='ABC'[pad]});
- if(variant%3===2)grid[7][30]='D';if(variant%4===3)grid[7][15]='E';
+ const rows=Array.from({length:4},()=>Array(32).fill(''));
+ patterns.forEach((hits,pad)=>{for(let bar=0;bar<2;bar++)for(const n of hits)rows[pad][bar*16+n]='ABC'[pad]});
+ if(variant%3===2)rows[3][30]='D';if(variant%4===3)rows[3][15]='E';
+ rows.forEach((row,i)=>setGeneratedLane(grid,i+4,row));
 }
 // Each style chooses different roles on its own drum grid, with room for the sampled audio.
 const cutProfiles=[
@@ -153,16 +154,17 @@ const cutProfiles=[
  {kicks:[1,1],answer:[0,1],texture:[[6,10,2],[9,13,5]],ends:[15,14,13]}
 ];
 function writeCuts(grid,pattern,beat){
- for(let lane=0;lane<4;lane++)grid[lane]=Array(32).fill('');
- const profile=cutProfiles[beat],used=new Set();
+ for(let lane=0;lane<4;lane++)if(!lanePresetLocked(lane))grid[lane]=Array(32).fill('');
+ const profile=cutProfiles[beat],used=lockedCutSteps(grid);
  const pick=(lane,bar,order,strict=false)=>{
+  if(lanePresetLocked(lane))return;
   const fallback=strict?[]:Array.from({length:16},(_,i)=>i);
   const t=[...order,...fallback].find(n=>n!=null&&!used.has(bar*16+n));
   if(t==null)return;const at=bar*16+t;used.add(at);grid[lane][at]='1';
  };
  for(let bar=0;bar<2;bar++){
-  const kicks=grid[4].flatMap((v,i)=>v&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
-  const snares=grid[5].flatMap((v,i)=>v&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
+  const kicks=grid[4].flatMap((v,i)=>/^A/.test(v)&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
+  const snares=grid[5].flatMap((v,i)=>/^B/.test(v)&&i>=bar*16&&i<(bar+1)*16?[i%16]:[]);
   if(pattern!==2||bar===0)pick(0,bar,kicks);
   const answer=snares.at(pattern===1?-1:pattern===2?0:profile.answer[bar]);
   pick(1,bar,[answer,...snares]);
@@ -228,14 +230,24 @@ const patternStyles=[
  const [group,name,bpm,feel,k0,s0,h0,k1,s1,h1,t0,t1]=row.split('|');
  const steps=mask=>Array.from(mask,s=>parseInt(s,16));
  return {group,name,bpm:+bpm,feel:+feel,drums:[[k0,s0,h0],[k1,s1,h1]].map(bar=>bar.map(steps)),details:[steps(t0),steps(t1)]};
+ for(let lane=0;lane<4;lane++)setGeneratedLane(grid,lane,grid[lane]);
 });
-function compilePattern(profile){
+function lockedCutSteps(grid){
+ const steps=new Set();
+ grid.forEach((row,lane)=>{
+  if(!lanePresetLocked(lane)||state.mutes[lane])return;
+  row.forEach((v,i)=>{if(/^(?:[1-9]|10)$/.test(v))steps.add(i);});
+ });
+ return steps;
+}
+function compilePattern(profile,blocked=new Set(),locked=()=>false){
  const video=Array.from({length:4},()=>Array(32).fill(''));
  const drums=Array.from({length:3},()=>Array(32).fill(''));
  profile.drums.forEach(([kick,snare,hat],bar)=>{
-  const offset=bar*16, occupied=new Set();
+  const offset=bar*16, occupied=new Set([...blocked].filter(i=>i>=offset&&i<offset+16).map(i=>i-offset));
   [kick,snare,hat].forEach((steps,pad)=>steps.forEach(step=>{drums[pad][offset+step]='ABC'[pad]}));
   const place=(deck, choices, fallback=false)=>{
+   if(locked(deck))return;
    const step=choices.find(n=>Number.isInteger(n)&&!occupied.has(n))
     ??(fallback?Array.from({length:16},(_,i)=>i).find(n=>!occupied.has(n)):undefined);
    if(step===undefined)return;
@@ -255,13 +267,14 @@ function compilePattern(profile){
 }
 function loadBeatPattern(request){
  const profile=patternStyles[request.index];if(!profile)return;
- const {video,drums}=compilePattern(profile);
+ const {video,drums}=compilePattern(profile,lockedCutSteps(state.grid),lanePresetLocked);
  checkpoint();
  const cueCopies=video.map((_,slot)=>{
   const key=cueSourceKey(slot),lane=sourceCueLane(slot);
   return lane>=0?getLaneCues(lane,key):null;
  });
  for(let lane=0;lane<4;lane++){
+  if(lanePresetLocked(lane))continue;
   const slot=lane,key=cueSourceKey(slot),saved=cueCopies[slot];
   if(state.assign[lane]!==slot&&saved&&state.cueBanks[lane]?.[slot]?.[0]!==key){
    state.cueBanks[lane][slot]=saved;
@@ -269,14 +282,15 @@ function loadBeatPattern(request){
   reassignLaneVideo(lane,slot,false);
  }
  // Own the first two bars of the four cut lanes. Don't change loaded media/kit.
- for(let lane=0;lane<4;lane++)state.grid[lane].splice(0,32,...video[lane]);
+ for(let lane=0;lane<4;lane++)setGeneratedLane(state.grid,lane,video[lane]);
  for(let lane=4;lane<state.grid.length;lane++){
+  if(lanePresetLocked(lane))continue;
   for(let step=0;step<32;step++)if(/^(?:[1-9]|10)$/.test(state.grid[lane][step]))state.grid[lane][step]='';
  }
  if(request.backing){
-  for(let pad=0;pad<3;pad++)state.grid[4+pad].splice(0,32,...drums[pad]);
+  for(let pad=0;pad<3;pad++)setGeneratedLane(state.grid,4+pad,drums[pad]);
   // Row 8 is Beat Lab's old generated fill lane; keep any user loops there.
-  for(let step=0;step<32;step++)if(/^[DEF]$/.test(state.grid[7][step]))state.grid[7][step]='';
+  for(let step=0;!lanePresetLocked(7)&&step<32;step++)if(/^[DEF]$/.test(state.grid[7][step]))state.grid[7][step]='';
   swing=profile.feel;window.ripperBeatLab.swing=swing;
   setMasterBpm(profile.bpm);
  }
@@ -420,7 +434,7 @@ monitor.before(anchor);
 const panel=document.createElement('main');panel.id='beatLabPanel';
 panel.innerHTML='<p class="tiny muted" id="blKeyLegend" aria-label="Beat Lab keyboard shortcuts"><strong id="blActiveCue">Cue 1</strong> · 1–9 pick cue (0 = 10) · Q W E R video · A S D F G H sounds · Z X loops</p><header class="bl-top"><div><div class="bl-kicker">RIPPER / PERFORMANCE LAB</div><h1>Beat Lab</h1></div><div class="bl-transport"><button type="button" class="primary" id="blPlay">▶ Play</button><button type="button" id="blStop">Stop</button><button type="button" id="blShare">Share Remix</button><button type="button" id="blStudio">Full Studio ↗</button></div></header>'+
  '<section class="bl-master-bar" aria-label="Master Shuffle"><button type="button" class="primary" id="blMaster">↻ Master Shuffle</button><span id="blMasterScope"></span><details id="blMasterDetails"><summary>Shuffle options</summary><div id="blMasterOptions"><div class="bl-master-presets"><button type="button" data-bl-master-preset="all">All</button><button type="button" data-bl-master-preset="video">Keep the beat</button><button type="button" data-bl-master-preset="beat">Beat only</button><button type="button" data-bl-master-preset="none">Clear selection</button></div><div class="bl-master-checks">'+shuffleParts.map(([id,label])=>'<span class="bl-solo-row"><label><input type="checkbox" data-bl-part="'+id+'"> '+label+'</label><button type="button" data-bl-solo="'+id+'" aria-label="Shuffle only '+label+'" title="Shuffle only '+label+'">↻ Only</button></span>').join('')+'</div><small>Unchecked settings stay as they are. While playing, changes land on the next bar.</small></div></details></section>'+
- '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><details id="blPatternMode"><summary>Pattern mode · 50 styles</summary><div class="bl-actions"><label class="bl-bank">Style <select id="blPatternStyle" aria-label="Pattern style"></select></label><button type="button" class="primary" id="blPatternGenerate">Generate pattern</button><button type="button" id="blPatternRandom">↻ Random style</button><label class="bl-bank"><input type="checkbox" id="blPatternBacking" checked> Include drums &amp; tempo</label></div><small>Replaces two bars of video cuts across V1–V4. Keeps your clips, cues and sample kit.</small></details><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
+ '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><details id="blPatternMode"><summary>Pattern mode · 50 styles</summary><div class="bl-actions"><label class="bl-bank">Style <select id="blPatternStyle" aria-label="Pattern style"></select></label><button type="button" class="primary" id="blPatternGenerate">Generate pattern</button><button type="button" id="blPatternRandom">↻ Random style</button><label class="bl-bank"><input type="checkbox" id="blPatternBacking" checked> Include drums &amp; tempo</label></div><small>Replaces two bars of video cuts across V1–V4. Keeps your clips, cues, kit and any locked lanes.</small></details><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
  '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong><span id="blVideoSpeed">Original speed · 1×</span></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Clip pool <select id="blBank"><option value="catalog" selected>Full chart catalog</option><option value="published">Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blMotion"></button></div><div class="bl-actions" aria-label="Cue performance"><button type="button" class="primary" id="blCueRoll">↻ Roll cues</button><label class="bl-bank">Cue count <select id="blCueMode"><option value="auto">Random 1–4</option><option value="1">1 cue</option><option value="2">2 cues</option><option value="3">3 cues</option><option value="4">4 cues</option></select></label><button type="button" id="blCueReset" disabled>Reset cues</button><small id="blCueLock" role="status">35–65% of each clip</small></div><div class="bl-actions" id="blAudioGroups" role="group" aria-label="Audio mute groups"><strong>Mute</strong><button type="button" data-bl-audio-group="video" aria-pressed="false">Video audio</button><button type="button" data-bl-audio-group="backing" aria-pressed="false">Drums + loops</button></div><div class="bl-actions" id="blCueFocus" role="group" aria-label="Video focus"><strong>Video focus</strong>'+[-1,0,1,2,3].map(i=>'<button type="button" data-bl-video-focus="'+i+'" aria-pressed="'+(i===-1)+'">'+(i===-1?'All':'V'+(i+1))+'</button>').join('')+'</div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
 app.querySelector('.shell').before(panel);
 const back=document.createElement('button');back.id='blReturn';back.type='button';back.textContent='← Beat Lab';app.querySelector('.header').append(back);
