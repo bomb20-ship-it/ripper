@@ -173,6 +173,120 @@ function writeCuts(grid,pattern,beat){
   }
  }
 }
+const patternStyles=[
+ "Latin / Caribbean|Dembow|100|50|068e|4c|02468ace|068b|4c|024689acef|7be|3b7",
+ "Latin / Caribbean|Classic Reggaetón|94|52|068|3bc|02468ace|068e|3bc|02468adf|56e|257",
+ "Latin / Caribbean|Moombahton|108|53|048e|37bf|02468ace|048b|37bf|02468bdf|269|59e",
+ "Latin / Caribbean|Dancehall|98|54|057a|4c|02678ace|057e|4b|0269acef|679|36e",
+ "Latin / Caribbean|Soca|150|50|048c|37bf|02468ace|048c|37be|0268adf|169|125",
+ "Latin / Caribbean|Baile Funk|130|52|0368be|4ad|02579cef|037abe|4ad|025789cf|125|37e",
+ "Latin / Caribbean|Cumbia|94|56|048c|6ae|0123456789abcdef|048e|6ae|0123456789abcdef|29b|037",
+ "Latin / Caribbean|Salsa Clave|106|50|068e|37ac|02468ace|068a|48ef|02468ace|259|567",
+ "Latin / Caribbean|Merengue|155|50|02468ace|37bf|0123456789abcdef|02468ace|37be|0123456789abcdef|159|37b",
+ "Latin / Caribbean|Bachata|126|52|048e|37cf|02468ace|048c|37cf|02468ace|26a|15b",
+ "Hip-Hop / Bass|Trap|142|50|0378be|8|024689abcdf|0268bdf|8e|0246789abdef|56a|29f",
+ "Hip-Hop / Bass|Drill|144|54|0369bf|7d|024579bcdf|028bef|7c|02467abdef|25c|14d",
+ "Hip-Hop / Bass|Boom Bap|91|59|0368ab|4c|02468ace|038be|4c|02689ace|27e|13d",
+ "Hip-Hop / Bass|Lo-Fi Hip-Hop|77|64|028b|4c|0268ace|038b|4c|02468aef|56e|359",
+ "Hip-Hop / Bass|G-Funk|96|55|0358be|4c|02468ace|038ade|4c|02468adf|269|13f",
+ "Hip-Hop / Bass|West Coast Bounce|103|53|0268be|4ac|024678ace|0379be|4c|025689acef|57a|136",
+ "Hip-Hop / Bass|Crunk|148|50|0478bef|8|02468ace|047adf|8f|02468abcef|26c|39e",
+ "Hip-Hop / Bass|Miami Bass|129|51|038abe|4c|02468ace|0378bef|4ac|02468acdef|259|137",
+ "Hip-Hop / Bass|Jersey Club|140|50|034679bce|4c|02468ace|034679bdf|4ce|02468acef|258|125",
+ "Hip-Hop / Bass|Baltimore Club|130|53|0368abe|4c|02468ace|0368bef|4ce|024689acef|27d|159",
+ "House / Techno|Deep House|122|56|048c|4c|26ae|048c|4c|26aef|137|35b",
+ "House / Techno|Chicago House|124|57|048c|4c|02468ace|048c|4bc|0268acef|36a|279",
+ "House / Techno|Acid House|126|54|048c|4c|26ae|048c|4c|2469acef|259|16b",
+ "House / Techno|French House|125|52|048c|4c|246ace|048c|4c|026acef|26b|359",
+ "House / Techno|Afro House|120|58|048c|4c|2367abe|048c|4c|2367ade|27b|59f",
+ "House / Techno|Tech House|128|53|048c|4c|26ae|048c|4c|126aef|15a|37e",
+ "House / Techno|Disco|116|51|048c|4c|02468ace|048c|4c|02468acef|26e|15f",
+ "House / Techno|Detroit Techno|132|50|048c|4c|26ae|048c|4c|026acef|139|279",
+ "House / Techno|Peak-Time Techno|138|50|048c|4c|2367abef|048c|4ce|2367abef|27e|37f",
+ "House / Techno|Dub Techno|118|55|048c|4c|26ae|048c|4|269ae|159|37b",
+ "Breakbeats / Fast|UK Garage|132|62|06a|4c|0269acef|078e|4c|0267ace|259|15b",
+ "Breakbeats / Fast|Speed Garage|137|58|0468ce|4c|26ae|048ace|4bc|269aef|259|37f",
+ "Breakbeats / Fast|2-Step Garage|130|62|06b|4c|0269ace|039e|4c|0267acef|15b|27f",
+ "Breakbeats / Fast|Breakbeat|126|55|038b|4c|02468ace|067be|4c|02468abef|27a|269",
+ "Breakbeats / Fast|Big Beat|113|55|038ae|4c|02468ace|028be|47c|02468bcef|26b|39f",
+ "Breakbeats / Fast|Old-School Jungle|165|52|0368ab|47ce|024579acef|0279be|4bd|024678adf|269|35f",
+ "Breakbeats / Fast|Liquid DnB|174|50|0a|4c|02468ace|0ae|4c|024678acef|26b|15d",
+ "Breakbeats / Fast|Jump-Up DnB|176|50|0ab|4c|26ae|07ae|4cf|246abef|13a|17e",
+ "Breakbeats / Fast|Breakcore|185|50|02679be|34acdf|0123456789abcdef|0378abf|2469ce|0123456789abcdef|159|157",
+ "Breakbeats / Fast|Chicago Footwork|160|50|0368be|48c|0268ace|027abe|47cf|02469bef|27e|13d",
+ "Global / Low-End|Amapiano|113|58|048c|4c|0267ace|048c|4c|0269aef|36a|137",
+ "Global / Low-End|Afrobeats|104|56|068b|37c|0268ace|057b|37c|0269acef|29e|17d",
+ "Global / Low-End|Afro-Funk|112|55|0368ae|4c|02468ace|0258be|4ac|02468abef|27b|36f",
+ "Global / Low-End|Kuduro|138|53|0368be|47ac|0268ace|0358bf|47ce|0269acef|269|259",
+ "Global / Low-End|Gqom|123|52|0369c|7e|26ae|039cf|7d|0269ae|259|26e",
+ "Global / Low-End|Dub One-Drop|74|58|8|8|26ae|8e|8|0269ae|369|24f",
+ "Global / Low-End|Rocksteady|82|56|08a|4c|26ae|068a|4c|26abe|15a|36d",
+ "Global / Low-End|Half-Time Dubstep|140|52|067a|8|026ace|037be|8e|0267acef|25c|19f",
+ "Global / Low-End|Electro|124|52|0368ae|4c|26ae|038be|4bc|026abef|27f|159",
+ "Global / Low-End|EBM|126|50|048c|4c|02468ace|048c|4c|02468ace|37b|16e"
+].map(row=>{
+ const [group,name,bpm,feel,k0,s0,h0,k1,s1,h1,t0,t1]=row.split('|');
+ const steps=mask=>Array.from(mask,s=>parseInt(s,16));
+ return {group,name,bpm:+bpm,feel:+feel,drums:[[k0,s0,h0],[k1,s1,h1]].map(bar=>bar.map(steps)),details:[steps(t0),steps(t1)]};
+});
+function compilePattern(profile){
+ const video=Array.from({length:4},()=>Array(32).fill(''));
+ const drums=Array.from({length:3},()=>Array(32).fill(''));
+ profile.drums.forEach(([kick,snare,hat],bar)=>{
+  const offset=bar*16, occupied=new Set();
+  [kick,snare,hat].forEach((steps,pad)=>steps.forEach(step=>{drums[pad][offset+step]='ABC'[pad]}));
+  const place=(deck, choices, fallback=false)=>{
+   const step=choices.find(n=>Number.isInteger(n)&&!occupied.has(n))
+    ??(fallback?Array.from({length:16},(_,i)=>i).find(n=>!occupied.has(n)):undefined);
+   if(step===undefined)return;
+   occupied.add(step);video[deck][offset+step]='1';
+  };
+  // Strong hits, answers, two syncopated textures, then a late turnaround.
+  place(0,kick);
+  place(1,snare,true);
+  place(1,snare.slice(1));
+  place(0,kick.slice(1));
+  const [detail,answer,ending]=profile.details[bar];
+  place(3,[ending,...(bar?[15,14,13,12]:[14,15,12,13])],true);
+  place(2,[detail,...hat.filter(n=>n>1&&n<14)],true);
+  place(2,[answer,...hat.filter(n=>n>4&&n<14)],true);
+ });
+ return {video,drums};
+}
+function loadBeatPattern(request){
+ const profile=patternStyles[request.index];if(!profile)return;
+ const {video,drums}=compilePattern(profile);
+ checkpoint();
+ const cueCopies=video.map((_,slot)=>{
+  const key=cueSourceKey(slot),lane=sourceCueLane(slot);
+  return lane>=0?getLaneCues(lane,key):null;
+ });
+ for(let lane=0;lane<4;lane++){
+  const slot=lane,key=cueSourceKey(slot),saved=cueCopies[slot];
+  if(state.assign[lane]!==slot&&saved&&state.cueBanks[lane]?.[slot]?.[0]!==key){
+   state.cueBanks[lane][slot]=saved;
+  }
+  reassignLaneVideo(lane,slot,false);
+ }
+ // Own the first two bars of the four cut lanes. Don't change loaded media/kit.
+ for(let lane=0;lane<4;lane++)state.grid[lane].splice(0,32,...video[lane]);
+ for(let lane=4;lane<state.grid.length;lane++){
+  for(let step=0;step<32;step++)if(/^(?:[1-9]|10)$/.test(state.grid[lane][step]))state.grid[lane][step]='';
+ }
+ if(request.backing){
+  for(let pad=0;pad<3;pad++)state.grid[4+pad].splice(0,32,...drums[pad]);
+  // Row 8 is Beat Lab's old generated fill lane; keep any user loops there.
+  for(let step=0;step<32;step++)if(/^[DEF]$/.test(state.grid[7][step]))state.grid[7][step]='';
+  swing=profile.feel;window.ripperBeatLab.swing=swing;
+  setMasterBpm(profile.bpm);
+ }
+ cueFocus=-1;state.pattern=profile.name+' · Pattern mode';state.rangeStart=0;state.range=32;
+ if(!state.playing||state.playhead<0||state.playhead>=32)state.playhead=0;
+ const missing=videoDecks.slice(0,4).flatMap((clip,i)=>clip?[]:['V'+(i+1)]);
+ note=profile.name+' · 2 bars · '+(request.backing?'Video cuts + drums':'Video cuts only')+(missing.length?' · Load '+missing.join(', ')+' to hear all four slots.':'.');
+ renderAll();render();
+}
+
 let catalogPromise;
 function catalogRows(data){
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid video catalog');
@@ -244,6 +358,7 @@ async function loadClips(which,seed,preserve=false){
  }
 }
 function commit(p,first=false){
+ if(p.patternMode){loadBeatPattern(p.patternMode);return;}
  const master=p.master;
  if(master){
   const n=master.next;
@@ -265,7 +380,7 @@ function commit(p,first=false){
 }
 function change(p){
  if(barRun){note='Stop the arrangement before changing its sequencer groove.';render();return}
- if(!p.master&&pending.master)pending={};
+ if(p.patternMode||pending.patternMode||!p.master&&pending.master)pending={};
  Object.assign(pending,p);
  if(state.playing){note=p.master?'Master Shuffle queued for the next bar':'Queued for the next bar';render()}
  else {const todo=pending;pending={};note='Ready';commit(todo);render()}
@@ -296,6 +411,8 @@ window.ripperBeatLab={swing,kitCount:6,installPad,playPad,boundary,fillStep,anim
   const guess=d?.pads?.find(x=>x!=null);if(guess!=null)kit=guess;
   const st=beats.findIndex(b=>String(state.pattern).startsWith(b[0]+' · '));
   if(st>=0){style=st;const n=beats[st][4].findIndex(x=>String(state.pattern).endsWith(' · '+decode(x).name));if(n>=0)variation=n}
+  const savedPattern=patternStyles.findIndex(p=>state.pattern===p.name+' · Pattern mode');
+  if(savedPattern>=0&&$('blPatternStyle'))$('blPatternStyle').value=String(savedPattern);
   render();
  }};
 const app=$('app'),monitor=$('monitor').closest('.monitor'),anchor=document.createComment('Beat Lab monitor dock');
@@ -303,7 +420,7 @@ monitor.before(anchor);
 const panel=document.createElement('main');panel.id='beatLabPanel';
 panel.innerHTML='<p class="tiny muted" id="blKeyLegend" aria-label="Beat Lab keyboard shortcuts"><strong id="blActiveCue">Cue 1</strong> · 1–9 pick cue (0 = 10) · Q W E R video · A S D F G H sounds · Z X loops</p><header class="bl-top"><div><div class="bl-kicker">RIPPER / PERFORMANCE LAB</div><h1>Beat Lab</h1></div><div class="bl-transport"><button type="button" class="primary" id="blPlay">▶ Play</button><button type="button" id="blStop">Stop</button><button type="button" id="blShare">Share Remix</button><button type="button" id="blStudio">Full Studio ↗</button></div></header>'+
  '<section class="bl-master-bar" aria-label="Master Shuffle"><button type="button" class="primary" id="blMaster">↻ Master Shuffle</button><span id="blMasterScope"></span><details id="blMasterDetails"><summary>Shuffle options</summary><div id="blMasterOptions"><div class="bl-master-presets"><button type="button" data-bl-master-preset="all">All</button><button type="button" data-bl-master-preset="video">Keep the beat</button><button type="button" data-bl-master-preset="beat">Beat only</button><button type="button" data-bl-master-preset="none">Clear selection</button></div><div class="bl-master-checks">'+shuffleParts.map(([id,label])=>'<span class="bl-solo-row"><label><input type="checkbox" data-bl-part="'+id+'"> '+label+'</label><button type="button" data-bl-solo="'+id+'" aria-label="Shuffle only '+label+'" title="Shuffle only '+label+'">↻ Only</button></span>').join('')+'</div><small>Unchecked settings stay as they are. While playing, changes land on the next bar.</small></div></details></section>'+
- '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
+ '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><details id="blPatternMode"><summary>Pattern mode · 50 styles</summary><div class="bl-actions"><label class="bl-bank">Style <select id="blPatternStyle" aria-label="Pattern style"></select></label><button type="button" class="primary" id="blPatternGenerate">Generate pattern</button><button type="button" id="blPatternRandom">↻ Random style</button><label class="bl-bank"><input type="checkbox" id="blPatternBacking" checked> Include drums &amp; tempo</label></div><small>Replaces two bars of video cuts across V1–V4. Keeps your clips, cues and sample kit.</small></details><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
  '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong><span id="blVideoSpeed">Original speed · 1×</span></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Clip pool <select id="blBank"><option value="catalog" selected>Full chart catalog</option><option value="published">Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blMotion"></button></div><div class="bl-actions" aria-label="Cue performance"><button type="button" class="primary" id="blCueRoll">↻ Roll cues</button><label class="bl-bank">Cue count <select id="blCueMode"><option value="auto">Random 1–4</option><option value="1">1 cue</option><option value="2">2 cues</option><option value="3">3 cues</option><option value="4">4 cues</option></select></label><button type="button" id="blCueReset" disabled>Reset cues</button><small id="blCueLock" role="status">35–65% of each clip</small></div><div class="bl-actions" id="blAudioGroups" role="group" aria-label="Audio mute groups"><strong>Mute</strong><button type="button" data-bl-audio-group="video" aria-pressed="false">Video audio</button><button type="button" data-bl-audio-group="backing" aria-pressed="false">Drums + loops</button></div><div class="bl-actions" id="blCueFocus" role="group" aria-label="Video focus"><strong>Video focus</strong>'+[-1,0,1,2,3].map(i=>'<button type="button" data-bl-video-focus="'+i+'" aria-pressed="'+(i===-1)+'">'+(i===-1?'All':'V'+(i+1))+'</button>').join('')+'</div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
 app.querySelector('.shell').before(panel);
 const back=document.createElement('button');back.id='blReturn';back.type='button';back.textContent='← Beat Lab';app.querySelector('.header').append(back);
@@ -323,7 +440,8 @@ const actionsBox=$('blStyles');
 function render(){
  if(!$('blNow'))return;
  const title=decode(beats[style][4][variation]).name;
- $('blNow').textContent=beats[style][0]+' · '+title;
+ const livePattern=String(state.pattern).endsWith(' · Pattern mode')?String(state.pattern):null;
+ $('blNow').textContent=livePattern||beats[style][0]+' · '+title;
  $('blClock').textContent=getMasterBpm()+' BPM · '+(Math.floor(displayed/16)+1)+'.'+(Math.floor(displayed%16/4)+1);
  $('blPlay').textContent=state.playing?'❚❚ Pause':'▶ Play';
  $('blVariation').innerHTML='Variation <small>'+(variation+1)+' / 10</small>';
@@ -349,6 +467,22 @@ function render(){
   return '<button type="button" class="bl-deck" data-bl-deck="'+i+'" style="--bl-accent:'+colors[i]+'" aria-current="'+playing+'"><span>'+blVideoKeys[i]+' · '+String(i+1).padStart(2,'0')+' / '+name+'</span><strong>'+escape(src.duration||x?src.name:'No clip loaded')+'</strong><small>'+(x?cueRoll&&videoDecks[i]?cueRoll[i].points.map(v=>(v*100).toFixed(1)+'%').join(' / '):x.kind==='agent'?'Authored cue':x.fraction===.5?'Midpoint · 50%':x.cue+' s · Published cue':'Current deck')+'</small></button>';
  }).join('');
 }
+const styleSelect=$('blPatternStyle');
+for(const [i,p] of patternStyles.entries()){
+ let group=[...styleSelect.children].find(el=>el.label===p.group);
+ if(!group){group=document.createElement('optgroup');group.label=p.group;styleSelect.append(group)}
+ group.append(new Option(p.name+' · '+p.bpm+' BPM',String(i)));
+}
+function generatePattern(random=false){
+ if(barRun){note='Stop the arrangement before generating a pattern.';render();return}
+ if(random){
+  const n=patternStyles.length, current=+styleSelect.value;
+  styleSelect.value=String((current+1+Math.floor(Math.random()*(n-1)))%n);
+ }
+ change({patternMode:{index:+styleSelect.value,backing:$('blPatternBacking').checked}});
+}
+$('blPatternGenerate').onclick=()=>generatePattern();
+$('blPatternRandom').onclick=()=>generatePattern(true);
 beats.forEach((b,i)=>{
  const el=document.createElement('button');el.type='button';el.dataset.style=i;
  el.innerHTML=escape(b[0])+'<small>'+b[1]+' BPM</small>';
