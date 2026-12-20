@@ -1284,6 +1284,26 @@ function projectComparable(json){
  if(saved.output)delete saved.output.source;
  return JSON.stringify(saved);
 }
+function restoreSessionPads(d,missing){
+ missingLocalAudio.clear();
+ d.audio.forEach((audio,i)=>{
+    const prior=audioBank[i], breakcore=d.breakcorePads?.[i];
+    if(d.beatLab?.pads?.[i]!=null&&window.ripperBeatLab){window.ripperBeatLab.installPad(i,d.beatLab.pads[i]);}
+    else if(d.cloudPads?.[i]){
+      if(prior?.cloudAsset!==d.cloudPads[i])window.ripperCloudKits.restore(i,d.cloudPads[i]);
+    }else if(d.amenBuiltIn?.[i]){
+      if(prior?.kind!=='amen-175')installAmenPad(i,makeAmenPublicPad(i));
+    }else if(breakcore){
+      if(prior?.breakcoreSound!==breakcore)installBreakcoreSound(i,makeBreakcoreSound(breakcore));
+    }else if(audio===SIGNAL_FORGE_REF){
+      if(prior?.kind!==SIGNAL_FORGE_REF)installSignalForgeSound(i,makeSignalForgeSound(i));
+    }else if(!audio){disposeMedia(prior);audioBank[i]=null;samples[i]=synthNames[i]}
+    else if(prior?.kind!=='file'){
+      disposeMedia(prior);audioBank[i]=null;samples[i]=synthNames[i];
+      missingLocalAudio.add(i);missing.push('sample '+String.fromCharCode(65+i));
+    }
+   });
+}
 function apply(d,label){
  const full=d.type==='session',missing=[];
  stop(); undo=[];redo=[];
@@ -1315,23 +1335,7 @@ function apply(d,label){
    // Only restore levels explicitly saved with the adjustable faders, not legacy mix values.
    Object.assign(s,{bpm:m.bpm,mute:m.mute,solo:m.solo,volume:d.videoVolume?.[i]??DEFAULT_VIDEO_VOLUME});
   });
-   d.audio.forEach((audio,i)=>{
-    const prior=audioBank[i], breakcore=d.breakcorePads?.[i];
-    if(d.beatLab?.pads?.[i]!=null&&window.ripperBeatLab){window.ripperBeatLab.installPad(i,d.beatLab.pads[i]);}
-    else if(d.cloudPads?.[i]){
-      if(prior?.cloudAsset!==d.cloudPads[i])window.ripperCloudKits.restore(i,d.cloudPads[i]);
-    }else if(d.amenBuiltIn?.[i]){
-      if(prior?.kind!=='amen-175')installAmenPad(i,makeAmenPublicPad(i));
-    }else if(breakcore){
-      if(prior?.breakcoreSound!==breakcore)installBreakcoreSound(i,makeBreakcoreSound(breakcore));
-    }else if(audio===SIGNAL_FORGE_REF){
-      if(prior?.kind!==SIGNAL_FORGE_REF)installSignalForgeSound(i,makeSignalForgeSound(i));
-    }else if(!audio){disposeMedia(prior);audioBank[i]=null;samples[i]=synthNames[i]}
-    else if(prior?.kind!=='file'){
-      disposeMedia(prior);audioBank[i]=null;samples[i]=synthNames[i];
-      missingLocalAudio.add(i);missing.push('sample '+String.fromCharCode(65+i));
-    }
-   });
+  restoreSessionPads(d,missing);
   legacyChains=d.chains.map(r=>r.slice());
   arrangement=d.arrangement||emptyArrangement();
   const selected=typeof d.selectedBarSet==='string'&&/^(?:slot|set):[0-9]{1,2}$/.test(d.selectedBarSet)?d.selectedBarSet:'';
@@ -1585,8 +1589,166 @@ window.addEventListener('hashchange',async e=>{
  catch(err){if(current())report(err);}
  if(current())history.replaceState(null,'',e.oldURL);
 });
+const archiveMax=256*1024*1024,archiveHeaderMax=512*1024,archiveMagic='RIPPER1\n';
+const archiveKitKeys=['audio','cloudPads','amenBuiltIn','breakcorePads','loopFiles','loopMix','audioCues','sampleVolume','sampleSolo','sampleMute'];
+const archiveSlots='ABCDEFGH',archiveVideoSlots=['V1','V2','V3','V4'];
+const archiveType=(slot,type)=>typeof type==='string'&&type.length<=100&&(!type||type==='application/octet-stream'||(slot.length===2?/^video\/[\w.+-]+$/:/^audio\/[\w.+-]+$|^video\/mp4$/).test(type));
+function archiveKit(session){
+ const kit=Object.fromEntries(archiveKitKeys.filter(k=>Object.hasOwn(session,k)).map(k=>[k,session[k]]));
+ kit.pads=session.beatLab?.pads??Array(6).fill(null);
+ return kit;
+}
+function archiveSong(session){
+ const song={...session};
+ archiveKitKeys.forEach(k=>delete song[k]);
+ if(song.beatLab){song.beatLab={...song.beatLab};delete song.beatLab.pads;}
+ return song;
+}
+function archiveSession(kit,song){
+ const fields=Object.fromEntries(archiveKitKeys.filter(k=>Object.hasOwn(kit,k)).map(k=>[k,kit[k]]));
+ const base=archiveSong(song||JSON.parse(capture()));
+ return check({...base,...fields,beatLab:{...base.beatLab,pads:kit.pads}},'session');
+}
+function needArchiveSlots(kit,song){
+ return [...archiveSlots].filter((_,i)=>i<6?kit.audio[i]===true:kit.loopFiles?.[i-6]===true)
+  .concat(song?archiveVideoSlots.filter((_,i)=>song.video[i]==='file'):[]);
+}
+async function archiveBlob(entry,slot){
+ if(!entry)throw Error('Relink '+slot+' before exporting this archive.');
+ const src=entry.url||entry.el?.currentSrc||entry.el?.src;
+ if(!src||!src.startsWith('blob:'))throw Error('Relink '+slot+' before exporting this archive.');
+ const response=await fetch(src);
+ if(!response.ok)throw Error('Could not read the file in '+slot+'.');
+ return response.blob();
+}
+async function buildArchive(includeSong){
+ const session=JSON.parse(capture()),kit=archiveKit(session),song=includeSong?archiveSong(session):null;
+ const requested=needArchiveSlots(kit,song).map(slot=>{
+  const i=slot.length===2?Number(slot[1])-1:archiveSlots.indexOf(slot);
+  const entry=slot.length===2?videoDecks[i]:i<6?audioBank[i]:loopDecks[i-6];
+  const name=safeName(slot.length===2?sources[i].name:i<6?samples[i]:entry?.name||slot).slice(0,100);
+  return {slot,entry,name};
+ });
+ const assets=await Promise.all(requested.map(async a=>({...a,blob:await archiveBlob(a.entry,a.slot)})));
+ const files=assets.map(({slot,name,blob})=>({slot,name,size:blob.size,type:archiveType(slot,blob.type)?blob.type:''}));
+ const json=new TextEncoder().encode(JSON.stringify({version:1,kit,song,files}));
+ if(json.length>archiveHeaderMax)throw Error('The song settings are too large for this archive.');
+ if(files.some(f=>!f.size)||files.reduce((n,f)=>n+f.size,12+json.length)>archiveMax)throw Error('Archives can be up to 256 MiB.');
+ const header=new Uint8Array(12);
+ header.set(new TextEncoder().encode(archiveMagic));
+ new DataView(header.buffer).setUint32(8,json.length,true);
+ return new Blob([header,json,...assets.map(a=>a.blob)],{type:'application/octet-stream'});
+}
+async function readArchive(blob){
+ if(blob.size<13||blob.size>archiveMax)throw Error('Choose a Ripper archive under 256 MiB.');
+ const header=await blob.slice(0,12).arrayBuffer(),decoder=new TextDecoder('utf-8',{fatal:true});
+ if(decoder.decode(header.slice(0,8))!==archiveMagic)throw Error('This is not a Ripper archive.');
+ const len=new DataView(header).getUint32(8,true);
+ if(!len||len>archiveHeaderMax||12+len>blob.size)throw Error('The archive header is incomplete.');
+ let m;
+ try{m=JSON.parse(decoder.decode(await blob.slice(12,12+len).arrayBuffer()));}catch{throw Error('The archive header is damaged.');}
+ if(m?.version!==1||!m.kit||!list(m.kit.pads,6,v=>v===null||int(v,0,5))||!(m.song===null||(m.song?.version===1&&m.song?.type==='session'))||!Array.isArray(m.files)||m.files.length>12)throw Error('Unsupported or damaged Ripper archive.');
+ const session=archiveSession(m.kit,m.song); // Validate before allocating media or replacing state.
+ const wanted=new Set(needArchiveSlots(m.kit,m.song)),assets=[];
+ let cursor=12+len;
+ for(const f of m.files){
+  if(!f||!wanted.delete(f.slot)||typeof f.name!=='string'||!f.name||f.name.length>100||!archiveType(f.slot,f.type)||!Number.isSafeInteger(f.size)||f.size<1||f.size>blob.size-cursor)throw Error('The archive has invalid or duplicate media entries.');
+  assets.push({slot:f.slot,label:f.name,bytes:blob.slice(cursor,cursor+f.size,f.type)});
+  cursor+=f.size;
+ }
+ if(wanted.size||cursor!==blob.size)throw Error('The archive is missing media or has extra data.');
+ return {session,kit:m.kit,song:m.song,assets};
+}
+function stageArchiveVideo(file){
+ const url=URL.createObjectURL(file.bytes),el=document.createElement('video');
+ el.preload='metadata';el.playsInline=true;el.controls=true;
+ return new Promise((ok,bad)=>{
+  const finish=err=>{
+   clearTimeout(timer);el.onloadedmetadata=el.onerror=null;
+   if(err){disposeMedia({el,url});bad(Error('Could not open archived '+file.slot+'. No changes made.'));}
+   else ok({kind:'file',el,url,slot:file.slot,name:safeName(file.label)});
+  };
+  const timer=setTimeout(()=>finish(true),12000);
+  el.onloadedmetadata=()=>finish(!Number.isFinite(el.duration)||el.duration<=0||!el.videoWidth||!el.videoHeight);
+  el.onerror=()=>finish(true);el.src=url;
+ });
+}
+async function installArchive(data,includeSong,guard){
+ const d=data.session;
+ const results=await Promise.allSettled(data.assets.filter(a=>includeSong||a.slot.length===1).map(a=>a.slot.length===1?prepareCustomSound(a):stageArchiveVideo(a)));
+ const ready=results.filter(a=>a.status==='fulfilled').map(a=>a.value);
+ const failed=results.find(a=>a.status==='rejected');
+ if(failed||!guard()){
+  ready.forEach(disposeMedia);
+  if(failed)throw failed.reason;
+  return false;
+ }
+ stop();
+ for(let i=0;i<6;i++)pendingSlotLoads.delete("audio"+i);
+ if(includeSong)for(let i=0;i<4;i++)pendingSlotLoads.delete("video"+i);
+ // Stage all files first, then replace only the requested parts.
+ installCustomShareSounds(ready.filter(a=>a.slot.length===1));
+ if(includeSong){
+  for(const a of ready.filter(a=>a.slot.length===2)){
+   const i=Number(a.slot[1])-1;
+   disposeMedia(videoDecks[i]);videoDecks[i]=a;
+   Object.assign(sources[i],{name:a.name,detail:'Local video',duration:a.el.duration,thumb:''});
+  }
+  apply(d,'Kit and song imported');
+  sources.forEach((_,i)=>applyVideoTempo(i));
+ }else{
+  restoreLoopFiles(d.loopFiles);
+  state.sampleVolume=d.sampleVolume;state.sampleSolo=d.sampleSolo;state.sampleMute=d.sampleMute;
+  state.loopMix=d.loopMix||defaultLoopMix();state.audioCues=d.audioCues||defaultAudioCues();
+  restoreSessionPads(d,[]);
+  syncAudioBank();syncLoopMix();syncRelinkSlots();renderAll();
+  if(state.view==='mixer')renderMix();
+  close();toast('Kit imported · song unchanged');
+ }
+ return true;
+}
+function setupArchiveControls(){
+ const input=$('archiveFile'),note=$('archiveNote'),buttons=[$('archiveExport'),$('archiveImport'),$('archiveKitLoad'),$('archiveSongLoad')];
+ const alive=()=>$('archiveFile')===input&&$('dialog').open;
+ let data=null;
+ const busy=v=>buttons.forEach(b=>b.disabled=v);
+ const say=s=>{if(alive())note.textContent=s;};
+ const fail=e=>say(e.message||'Could not open this archive.');
+ buttons[0].onclick=async()=>{
+  busy(true);say('Packing archive…');
+  const song=$('archiveWithSong').checked;
+  try{
+   const blob=await buildArchive(song);
+   if(!alive())return;
+   const a=document.createElement('a'),url=URL.createObjectURL(blob);
+   a.href=url;a.download=song?'Beat Lab - Kit and Song.ripper':'Beat Lab - Kit.ripper';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   say('Archive downloaded.');
+  }catch(e){fail(e);}finally{busy(false);}
+ };
+ buttons[1].onclick=()=>{input.value='';input.click();};
+ input.onchange=async()=>{
+  if(!input.files[0])return;
+  data=null;busy(true);$('archivePreview').hidden=true;say('Reading archive…');
+  try{
+   const next=await readArchive(input.files[0]);
+   if(!alive())return;
+   data=next;$('archivePreview').hidden=false;buttons[3].hidden=!data.song;
+   const audio=data.assets.filter(a=>a.slot.length===1).length;
+   say(input.files[0].name+' · '+audio+' included audio '+(audio===1?'file':'files')+(data.song?' · Song: '+data.session.pattern:' · Kit only')+'. Choose what to replace.');
+  }catch(e){fail(e);}finally{busy(false);}
+ };
+ const run=includeSong=>async()=>{
+  if(!data||includeSong&&!data.song)return;
+  busy(true);say('Opening archive media…');
+  try{await installArchive(data,includeSong,alive);}catch(e){fail(e);}finally{busy(false);}
+ };
+ buttons[2].onclick=run(false);buttons[3].onclick=run(true);
+}
+
 function project(){
- dialog('Project and session tools','<div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
+ dialog('Project and session tools','<section aria-label="Kit and song archive"><strong>Kit &amp; Song Archive</strong><p class="tiny muted">One local .ripper file. Includes your local samples and loops. Built-in sounds and YouTube clips keep their references.</p><div class="project-actions"><button type="button" id="archiveExport">Export archive</button><button type="button" id="archiveImport">Import archive…</button><label><input id="archiveWithSong" type="checkbox"> Include song</label></div><input hidden id="archiveFile" type="file" accept=".ripper,application/octet-stream"><p id="archiveNote" class="muted" role="status"></p><div id="archivePreview" hidden><button type="button" id="archiveKitLoad">Replace kit only</button> <button type="button" id="archiveSongLoad">Replace kit and song</button></div></section><hr><div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
+ setupArchiveControls();
  $('openWhoSampled').onclick=()=>window.open('whosampled.html','_blank','noopener');
  const file=$('sessionFile'),field=$('sessionLink'),action=$('sessionDo');
  for(const [suffix,type] of [['Pat','pattern'],['Cfg','session']]){
@@ -5632,4 +5794,13 @@ window.addEventListener('pagehide',()=>redockEditor());
 #blPatternMode .bl-actions{margin-top:.65rem;flex-wrap:wrap}
 #blPatternMode small{display:block;margin-top:.4rem;color:#c5c6cb}
 #blPatternMode select{max-width:100%}
-</style><script src="beat-lab.js?v=preset-lock-1"></script></body></html>
+</style><script src="beat-lab.js?v=preset-lock-1"></script><script>
+{
+ const share=document.getElementById("blShare");
+ if(share){
+  const archive=document.createElement("button");archive.type="button";archive.textContent="Kit / Song";
+  archive.onclick=()=>{project();document.getElementById("archiveExport").focus();};
+  share.before(archive);
+ }
+}
+</script></body></html>
