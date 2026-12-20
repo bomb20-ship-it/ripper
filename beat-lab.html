@@ -5366,11 +5366,9 @@ window.addEventListener('pagehide',()=>redockEditor());
 .bl-solo-row button{border-left:0;border-radius:0 4px 4px 0;padding-inline:8px;color:var(--bl-green);font-size:11px;white-space:nowrap}
 #blVideoSpeed{font:10px var(--mono);color:var(--bl-quiet);white-space:nowrap}
 
-/* Leave room for rows even when the controls wrap on smaller laptop displays. */
-@media(max-width:1150px),(max-height:780px){
- #app.rl-ready:not(.rl-custom-gridheight)[data-rl-grid=on] #rlSequencer:not(:fullscreen){flex:1 0 auto}
- #app.rl-ready[data-rl-grid=on] #rlSequencer:not(:fullscreen) .grid-wrap{min-height:180px;flex-shrink:0}
-}
+/* Scroll the surrounding studio instead of shrinking the rows below the dock. */
+#app.rl-ready:not(.rl-custom-gridheight)[data-rl-grid=on] #rlSequencer:not(:fullscreen){flex:1 0 auto}
+#app.rl-ready[data-rl-grid=on] #rlSequencer:not(:fullscreen) .grid-wrap{min-height:180px;flex-shrink:0}
 @media(pointer:coarse){
  .monitor-view.solo .monitor-tile.ripper-mobile-yt:not(.active){display:block;position:absolute;inset:0;opacity:0;pointer-events:none}
 }
