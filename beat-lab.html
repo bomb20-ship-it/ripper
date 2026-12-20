@@ -223,6 +223,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #rdGridTip{font-size:11px;color:var(--muted)}
 .grid-wrap.rd-paint-mode #matrix,.grid-wrap.rd-paint-mode .step,.grid-wrap.rstep-box-mode #matrix,.grid-wrap.rstep-box-mode .step{touch-action:none}
 #matrix .step.rstep-box{outline:2px solid #70d7ff;outline-offset:-2px;background-image:linear-gradient(#70d7ff24,#70d7ff24)}
+#matrix .step.rstep-box-replace{outline:2px dashed var(--amber);outline-offset:-2px;background-image:linear-gradient(#ffc57032,#ffc57032)}
 #stepBoxMode[aria-pressed="true"]{border-color:#70d7ff;color:#70d7ff}
 #stepSelectionStatus:empty{display:none}
 #matrix,#timeline,#cueDetailTrack{user-select:none}
@@ -375,7 +376,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
  <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or the current Arrange slot. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
- <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><button type="button" class="small" id="stepBoxMode" aria-pressed="false" title="Drag to box-select steps, or hold Shift while dragging">Box Select</button><span id="stepSelectionStatus" class="tiny muted" aria-live="polite"></span><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
+ <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><button type="button" class="small" id="stepBoxMode" aria-pressed="false" title="Shift-drag to select. Alt-drag inside the selection to replace the destination, including empty steps.">Box Select</button><span id="stepSelectionStatus" class="tiny muted" aria-live="polite"></span><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
  </section></div>
@@ -4859,9 +4860,23 @@ document.addEventListener('DOMContentLoaded',()=>{
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const recorderBusy=()=>by('recOut')?.classList.contains('rec-active')||/cancel armed/i.test(by('recOut')?.textContent||'');
  const mayEdit=()=>!barRun&&!recorderBusy();
+ function overwriteStepBlock(rows,r0,c0){
+  if(!mayEdit()||r0<0||c0<0||r0+rows.length>state.grid.length||rows.some(row=>c0+row.length>32))return false;
+  const differs=rows.some((row,r)=>row.some((v,c)=>state.grid[r0+r][c0+c]!==v));
+  if(differs){
+   checkpoint();
+   rows.forEach((row,r)=>row.forEach((v,c)=>{state.grid[r0+r][c0+c]=v;}));
+  }
+  return true;
+ }
  function copyRulerSteps(from,to,count,move=false){
   if(!mayEdit()||from===to||from<0||to<0||count<1||Math.max(from,to)+count>32)return false;
   const rows=state.grid.map(row=>row.slice(from,from+count));
+  if(!move){
+   if(!overwriteStepBlock(rows,0,to))return false;
+   toast(count===1?'Replaced step '+(to+1)+' across all lanes.':'Replaced '+count+' loop steps across all lanes.');
+   return true;
+  }
   if(!rows.some(row=>row.some(Boolean))){toast('There are no hits to copy in that selection.');return false;}
 
   checkpoint();
@@ -4977,6 +4992,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const find=(r,c)=>matrix.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');
  let stroke=null,tap=null;
  let transfer=null, clipboardStep='';
+ let blockCopy=null;
  const moveButton=by('stepMoveMode'), copyButton=by('stepCopy'), pasteButton=by('stepPaste');
  const moving=()=>moveButton.getAttribute('aria-pressed')==='true';
  const selectButton=by('stepBoxMode'), selectionStatus=by('stepSelectionStatus');
@@ -4995,7 +5011,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(on)el.setAttribute('aria-describedby',selectionStatus.id);else el.removeAttribute('aria-describedby');
   }
   const count=b?(b.r1-b.r0+1)*(b.c1-b.c0+1):0;
-  const text=count?count+' steps selected':'';
+  const text=count?(count+' '+(count===1?'step selected':'steps selected · Alt-drag to replace')):'';
   if(selectionStatus.textContent!==text)selectionStatus.textContent=text;
   copyButton.textContent=count?'Copy Selection':'Copy Step';
   copyButton.hidden=pasteButton.hidden=!(moving()||selectMode()||count);
@@ -5017,6 +5033,39 @@ document.addEventListener('DOMContentLoaded',()=>{
   for(let r=b.r0;r<=b.r1;r++)for(let c=b.c0;c<=b.c1;c++)if(state.grid[r][c])hits.push([r-b.r0,c-b.c0,state.grid[r][c]]);
   return hits;
  }
+ function blockDestination(d,p){
+  if(!p)return null;
+  const r0=p.r-d.rowOffset,c0=p.c-d.colOffset;
+  const r1=r0+d.rows.length-1,c1=c0+d.rows[0].length-1;
+  return r0>=0&&c0>=0&&r1<16&&c1<32?{r0,c0,r1,c1}:null;
+ }
+ function showBlockDestination(b){
+  for(const el of matrix.querySelectorAll('.step[data-r][data-c]')){
+   el.classList.toggle('rstep-box-replace',Boolean(cellIn(b,+el.dataset.r,+el.dataset.c)));
+  }
+ }
+ matrix.addEventListener('pointermove',e=>{
+  if(blockCopy?.id!==e.pointerId||blockCopy.grid!==state.grid)return;
+  const point=cell(matrix.ownerDocument.elementFromPoint(e.clientX,e.clientY));
+  showBlockDestination(blockDestination(blockCopy,point));
+ });
+ function endBlockCopy(e){
+  if(!blockCopy||e&&blockCopy.id!==e.pointerId)return;
+  const d=blockCopy;blockCopy=null;showBlockDestination(null);
+  if(matrix.hasPointerCapture(d.id))matrix.releasePointerCapture(d.id);
+  if(e?.type!=='pointerup'||state.grid!==d.grid||!mayEdit())return;
+  const point=cell(matrix.ownerDocument.elementFromPoint(e.clientX,e.clientY));
+  if(!point)return;
+  const b=blockDestination(d,point);
+  if(!b){toast('That selection won’t fit here.');return;}
+  if(b.r0===d.source.r0&&b.c0===d.source.c0)return;
+  if(overwriteStepBlock(d.rows,b.r0,b.c0)){
+   selectBox({r:b.r0,c:b.c0},{r:b.r1,c:b.c1});renderMatrix();
+   find(point.r,point.c)?.focus({preventScroll:true});toast('Replaced the destination block, including empty steps.');
+  }
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])matrix.addEventListener(type,endBlockCopy);
+ window.addEventListener('blur',()=>endBlockCopy());
  function copyCells(p){
   const b=selectedBounds();
   if(!b){clipboardBox=null;captureStep(p);return;}
@@ -5145,8 +5194,17 @@ document.addEventListener('DOMContentLoaded',()=>{
  matrix.addEventListener('pointerdown',e=>{
   if(e.button!==0||!e.isPrimary||stroke)return;
   const p=cell(e.target);if(!p)return;
-  if(transfer||box)return;
+  if(transfer||box||blockCopy)return;
   suppressBoxClick=false;
+  const bounds=selectedBounds();
+  if(e.altKey&&cellIn(bounds,p.r,p.c)){
+   if(!mayEdit())return;
+   e.preventDefault();suppressBoxClick=true;tap=null;
+   blockCopy={id:e.pointerId,grid:state.grid,source:bounds,rowOffset:p.r-bounds.r0,colOffset:p.c-bounds.c0,
+    rows:state.grid.slice(bounds.r0,bounds.r1+1).map(row=>row.slice(bounds.c0,bounds.c1+1))};
+   try{matrix.setPointerCapture(e.pointerId)}catch{}
+   return;
+  }
   if((e.shiftKey||selectMode())&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
    if(!mayEdit())return;
    e.preventDefault();suppressBoxClick=true;tap=null;
