@@ -784,6 +784,7 @@ function renderMonitor(){
      const i=+tile.dataset.monitor;
      tile.classList.toggle('active',state.source===i);
      tile.classList.toggle('ripper-shuffle-warm',!!videoDecks[i]?.shuffleWarm);
+     tile.classList.toggle('ripper-mobile-yt',videoDecks[i]?.kind==='youtube'&&mobileYtHandoffEnabled());
      tile.querySelector('span').textContent=slotLabel('video',i)+' · '+sources[i].name;
    }
    window.ripperOutputBrand?.mount(m);
@@ -1000,6 +1001,7 @@ function pauseStarterVideos(except=-1){
 
 // Video cues can cut across media types without affecting the separate audio bank.
 function cutVideoCues(index,keepPlayer=null){
+ if(ytHandoff&&ytHandoff.rec!==keepPlayer)cancelYtHandoff();
  const incoming=videoDecks[index];
  for(const [i,d] of videoDecks.entries()){
   if(!d)continue;
@@ -1852,7 +1854,7 @@ function mountVideos(){
     if(entry){
       tile.querySelector('.video-empty')?.remove();
       if(entry.kind==='youtube'){
-        if(!state.blackout&&!tile.hidden&&(entry.shuffleWarm||!(target.classList.contains('solo')&&i!==state.source)))mountYouTube(entry,i,tile,target.id);
+        if(!state.blackout&&!tile.hidden&&(entry.shuffleWarm||mobileYtHandoffEnabled()||!(target.classList.contains('solo')&&i!==state.source)))mountYouTube(entry,i,tile,target.id);
       }else if(entry.el.parentNode!==tile){tile.prepend(entry.el)}
     }else if(!tile.querySelector('.video-empty')){
       const blank=document.createElement('div');blank.className='video-empty';
@@ -2051,7 +2053,7 @@ function syncMediaMix(){
     const muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('video')||startupMuted||sources[i].mute||(solo&&!sources[i].solo));
     const level=getVideoVolume(i);
     if(item.kind==='youtube'){
-      for(const p of item.players.values())if(p.ready){p.player.setVolume(level);muted?p.player.mute():p.player.unMute()}
+      for(const p of item.players.values())if(p.ready){p.player.setVolume(level);(muted||p===ytHandoff?.rec)?p.player.mute():p.player.unMute()}
     }else{item.el.volume=level/100;item.el.muted=muted}
   }
 }
@@ -2257,7 +2259,7 @@ const chokeDescriptions={
 };
 try{const saved=localStorage.getItem(chokeKey);if(Object.hasOwn(chokeDescriptions,saved))chokeSelect.value=saved}catch{}
 function renderChokeStatus(){$('chokeStatus').textContent=chokeDescriptions[chokeSelect.value]??chokeDescriptions.layer}
-chokeSelect.onchange=()=>{try{localStorage.setItem(chokeKey,chokeSelect.value)}catch{}renderChokeStatus()};
+chokeSelect.onchange=()=>{cancelYtHandoff();try{localStorage.setItem(chokeKey,chokeSelect.value)}catch{}renderChokeStatus()};
 renderChokeStatus();
 function applyCrossChoke(group,index){
  const mode=chokeSelect.value;
@@ -2313,11 +2315,7 @@ function triggerLane(lane,event,manual,barCue=null){
   playFrom(item.el,mediaCue,manual);
   window.ripperSpectrumCue?.(index,Number(event)||1);
   window.ripperBeatLab?.animateCut();
-  if(item.agentRef&&!window.ripperBeatLab?.isPerformanceMode?.()){
-    clearTimeout(item.agentTail);
-    const length=item.agentRef.id.startsWith('flood-')?1.38:item.agentRef.id.startsWith('fault-')?.26:.42;
-    item.agentTail=setTimeout(()=>item.el.pause(),1000*length/Math.max(.25,item.el.playbackRate));
-  }
+  // Beat Lab lets the next cue or Stop end built-in clips in either workspace.
 
   if(manual)toast('Triggered '+laneKeys[lane]+' · '+sources[index].name);
 }
@@ -2364,6 +2362,7 @@ function ensureYouTube(){
 }
 function disposeMedia(item){
   if(!item)return;
+  if(ytHandoff?.entry===item)cancelYtHandoff();
   if(cuePreview?.entry===item)stopCuePreview();
   clearTimeout(item.agentTail);
   if(item.kind==='youtube'){
@@ -2377,6 +2376,7 @@ function disposeMedia(item){
   }
 }
 function pauseYouTube(keepMonitor){
+  if(ytHandoff&&ytHandoff.target.id!==keepMonitor)cancelYtHandoff();
   for(const entry of videoDecks)if(entry?.kind==='youtube'){
     for(const [where,p] of entry.players)if(where!==keepMonitor&&p.ready)p.player.pauseVideo();
   }
@@ -2412,35 +2412,74 @@ function mountYouTube(entry,index,tile,monitorID){
   rec.player=new realm.YT.Player(frame,{events:{
     onReady:e=>{if(!isCurrent())return;rec.ready=true;window.ripperPopout?.resumeYT(entry,index,rec,monitorID);const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();renderTempoRates(index);if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(!state.blackout&&activeMonitor()?.id===monitorID&&(entry.catalogFollowTransport?state.playing:!state.playing)){cutVideoCues(index,rec);e.target.playVideo?.()}}},
     onPlaybackRateChange:()=>{if(isCurrent())renderTempoRates(index)},
-    onStateChange:e=>{if(!isCurrent())return;if(e.data===1&&entry.shuffleWarm)entry.shufflePlayed=true;if(e.data===1||e.data===5)applyVideoTempo(index,rec);renderTempoRates(index);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
-    onError:e=>{if(!isCurrent())return;window.ripperPopout?.embedError(monitorID,e.data);const message={100:'Video unavailable or private.',101:'This video does not allow embedding.',150:'This video does not allow embedding.',153:'YouTube could not verify the embed. Try the full browser tab.'}[e.data]||'YouTube could not play this clip.';
+    onStateChange:e=>{if(!isCurrent())return;if(e.data===1){if(entry.shuffleWarm)entry.shufflePlayed=true;completeYtHandoff(rec);}if(e.data===1||e.data===5)applyVideoTempo(index,rec);renderTempoRates(index);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
+    onError:e=>{if(!isCurrent())return;if(ytHandoff?.rec===rec)cancelYtHandoff();window.ripperPopout?.embedError(monitorID,e.data);const message={100:'Video unavailable or private.',101:'This video does not allow embedding.',150:'This video does not allow embedding.',153:'YouTube could not verify the embed. Try the full browser tab.'}[e.data]||'YouTube could not play this clip.';
       toast('Source '+slotLabel('video',index)+': '+message+' Try another URL or a local file.')},
-    onAutoplayBlocked:()=>{if(isCurrent())toast('Click ▶ in the YouTube player first to enable playback.')}
+    onAutoplayBlocked:()=>{if(!isCurrent())return;if(ytHandoff?.rec===rec)cancelYtHandoff();toast('Click ▶ in the YouTube player first to enable playback.')}
   }});
+}
+// A phone may take longer to seek than the gap between sequencer hits.
+ // Hold the outgoing embed while the next distinct deck starts silently; never stall the beat clock.
+var ytHandoff=null;
+function mobileYtHandoffEnabled(){
+  return typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches;
+}
+function cancelYtHandoff(){
+  const p=ytHandoff;if(!p)return;
+  ytHandoff=null;clearTimeout(p.timer);p.rec.player.pauseVideo();
+}
+function completeYtHandoff(rec){
+  const p=ytHandoff;if(!p||p.rec!==rec)return;
+  if(!state.playing||state.blackout||activeMonitor()!==p.target||videoDecks[p.index]!==p.entry){cancelYtHandoff();return;}
+  ytHandoff=null;clearTimeout(p.timer);
+  activateYtCut(p.index,p.rec,p.target);
+  signalYtCut(p.index,p.event);
+}
+function activateYtCut(index,rec,target){
+  if(target.classList.contains('solo')&&state.source!==index){
+    state.source=index;renderMonitor();renderDecks();
+  }
+  applyCrossChoke('video',index);
+  cutVideoCues(index,rec);
+  syncMediaMix();
+}
+function signalYtCut(index,event){
+  window.ripperBeatLab?.animateCut();
+  window.ripperSpectrumCue?.(index,Number(event)||1);
 }
 function triggerYouTube(index,lane,event,manual,barCue){
   const target=activeMonitor(),entry=videoDecks[index];
   if(!target||state.blackout)return;
-  if(target.classList.contains('solo')&&state.source!==index){
+  const smooth=mobileYtHandoffEnabled()&&!manual&&state.playing&&chokeSelect.value==='layer';
+  if(smooth&&ytHandoff?.target===target)return; // Let this seek finish instead of restarting buffering.
+  if(ytHandoff)cancelYtHandoff();
+  if(!smooth&&target.classList.contains('solo')&&state.source!==index){
     state.source=index;renderMonitor();renderDecks();
   }
-  const rec=entry.players.get(target.id);
+  let rec=entry.players.get(target.id);
+  if(!rec?.ready&&smooth){
+    const tile=target.querySelector('[data-monitor="'+index+'"]');
+    if(tile&&!tile.hidden)mountYouTube(entry,index,tile,target.id);
+    rec=entry.players.get(target.id);
+  }
   if(!rec?.ready){if(manual)toast('Wait for the YouTube player or press ▶ in its preview.');return}
   const dur=rec.player.getDuration()||sources[index].duration;
   window.ripperPopout?.cancelResume(entry,index,target.id);
-  // A ready embed can report zero duration until playback starts. Play it unseeked first.
   if(dur<=0&&!manual&&!entry.shuffleWarm&&(isVideoStarter()||Number.isFinite((barCue?barCue[3]:state.cueFractions[lane])?.[(Number(event)||1)-1])))return;
-  applyCrossChoke('video',index);
-  cutVideoCues(index,rec);
-  syncMediaMix();
   const custom=(barCue?.[2]??state.cueOverrides[lane])?.[(Number(event)||1)-1];
   const rolled=!manual&&!barCue&&dur>0?window.ripperBeatLab?.nextCueFraction?.(index):null;
   const start=Number.isFinite(rolled)?Math.min(Math.max(0,dur-.08),rolled*dur):dur?cueAt(lane,Number(event)||1,dur,entry.start,barCue):Number.isFinite(custom)?custom:entry.start;
+  const outgoing=smooth&&videoDecks.some((d,i)=>i!==index&&d?.kind==='youtube'&&d.players.get(target.id)?.player.getPlayerState?.()===1);
+  if(outgoing){
+    const p={entry,index,rec,target,event,timer:null};
+    ytHandoff=p;
+    p.timer=setTimeout(()=>{if(ytHandoff===p)cancelYtHandoff();},950);
+    rec.player.mute();
+  }else activateYtCut(index,rec,target);
   if(dur>0||start>0){window.ripperRecorder?.markSeek(index);rec.player.seekTo(start,true);}
   applyVideoTempo(index,rec);
   rec.player.playVideo();
-  window.ripperBeatLab?.animateCut();
-  window.ripperSpectrumCue?.(index,Number(event)||1);
+  if(!outgoing)signalYtCut(index,event);
 }
 
 const musicRecipes={"Four on the Floor":{"q":[0,4,8,12],"w":[4,12],"e":[2,6,10,14],"r":[0,8]},"Rock Backbeat":{"q":[0,8],"w":[4,12],"e":[0,2,4,6,8,10,12,14],"r":[10]},"Boom Bap":{"q":[0,6,10],"w":[4,12],"e":[2,7,14],"r":[9]},"Trap Half-Time":{"q":[0,10],"w":[8],"e":[0,2,3,4,6,8,9,10,12,14,15],"r":[6]},"Reggae One Drop":{"q":[8],"w":[8],"e":[2,6,10,14],"r":[12]},"House Groove":{"q":[0,4,8,12],"w":[4,12],"e":[2,6,10,14],"r":[0]},"Breakbeat / DnB":{"q":[0,10],"w":[4,12],"e":[0,2,3,5,7,9,11,13,15],"r":[6,14]},"Afrobeat Swing":{"q":[0,7,10],"w":[4,12],"e":[2,5,8,11,14],"r":[3,13]},"Reggaeton Dembow":{"q":[0,3,6,8,11,14],"w":[4,12],"e":[2,10],"r":[6]},"Motorik Drive":{"q":[0,8],"w":[4,12],"e":[2,6,10,14],"r":[15]},"Dubstep Halftime":{"q":[0],"w":[10],"e":[4,12],"r":[6,7,14,15]},"Samba Bounce":{"q":[0,3,6,9,12,15],"w":[2,10],"e":[4,8,11,14],"r":[7]},"Drill Shuffle":{"q":[0,10],"w":[3,13],"e":[6,9],"r":[12,15]},"Techno Pulse":{"q":[0,4,8,12],"w":[2,10],"e":[6,14],"r":[1,9]},"Amapiano Log Drum":{"q":[0],"w":[7],"e":[10],"r":[3,13]},"UK Garage Skip":{"q":[0,9],"w":[3,12],"e":[6,14],"r":[2,11]},"Dancehall Riddim":{"q":[0,7],"w":[3,10],"e":[12,15],"r":[5]},"Baile Funk":{"q":[0,2,4,6,8,10,12,14],"w":[1,9],"e":[5,13],"r":[3,11]},"Jungle Chop":{"q":[0,3,7,10,14],"w":[5,12],"e":[2,9],"r":[6,13]},"Post-Punk Drive":{"q":[0,4,8,12],"w":[2,6,10,14],"e":[1,9],"r":[3,11]},"Shoegaze Wash":{"q":[0],"w":[8],"e":[4,12],"r":[2,6,10,14]},"Math Rock Odd":{"q":[0,3,6,9,12],"w":[1,7,13],"e":[4,10],"r":[2,8,14]},"Highlife Guitar":{"q":[0,6,10],"w":[3,13],"e":[8],"r":[1,5,11,15]},"Gqom Rumble":{"q":[0],"w":[6,7],"e":[10,11],"r":[3]},"Footwork 160":{"q":[0,5,10],"w":[2,7,12],"e":[4,9,14],"r":[1,6,11]},"Vaporwave Slowmo":{"q":[0],"w":[8],"e":[4],"r":[12]},"Industrial Stomp":{"q":[0,4,8,12],"w":[2,10],"e":[6,14],"r":[1,3,5,7,9,11,13,15]},"Ambient Sparse":{"q":[0],"w":[12],"e":[8]},"Big Room Drop":{"q":[0,8],"w":[4,12],"e":[2,6,10,14],"r":[1,15]}};
@@ -5326,4 +5365,13 @@ window.addEventListener('pagehide',()=>redockEditor());
 .bl-master-checks .bl-solo-row label{border-top-right-radius:0;border-bottom-right-radius:0}
 .bl-solo-row button{border-left:0;border-radius:0 4px 4px 0;padding-inline:8px;color:var(--bl-green);font-size:11px;white-space:nowrap}
 #blVideoSpeed{font:10px var(--mono);color:var(--bl-quiet);white-space:nowrap}
+
+/* Leave room for rows even when the controls wrap on smaller laptop displays. */
+@media(max-width:1150px),(max-height:780px){
+ #app.rl-ready:not(.rl-custom-gridheight)[data-rl-grid=on] #rlSequencer:not(:fullscreen){flex:1 0 auto}
+ #app.rl-ready[data-rl-grid=on] #rlSequencer:not(:fullscreen) .grid-wrap{min-height:180px;flex-shrink:0}
+}
+@media(pointer:coarse){
+ .monitor-view.solo .monitor-tile.ripper-mobile-yt:not(.active){display:block;position:absolute;inset:0;opacity:0;pointer-events:none}
+}
 </style><script src="beat-lab.js?v=no-cutoff-1"></script></body></html>
