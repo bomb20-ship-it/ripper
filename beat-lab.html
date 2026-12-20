@@ -221,7 +221,10 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #rdGridPaint{min-height:32px;white-space:nowrap}
 #rdGridPaint[aria-pressed=true]{border-color:var(--focus);color:var(--focus)}
 #rdGridTip{font-size:11px;color:var(--muted)}
-.grid-wrap.rd-paint-mode #matrix,.grid-wrap.rd-paint-mode .step{touch-action:none}
+.grid-wrap.rd-paint-mode #matrix,.grid-wrap.rd-paint-mode .step,.grid-wrap.rstep-box-mode #matrix,.grid-wrap.rstep-box-mode .step{touch-action:none}
+#matrix .step.rstep-box{outline:2px solid #70d7ff;outline-offset:-2px;background-image:linear-gradient(#70d7ff24,#70d7ff24)}
+#stepBoxMode[aria-pressed="true"]{border-color:#70d7ff;color:#70d7ff}
+#stepSelectionStatus:empty{display:none}
 #matrix,#timeline,#cueDetailTrack{user-select:none}
 #timeline,#cueDetailTrack{touch-action:pan-y}
 #timeline #marker,#cueDetailTickLayer .cue-detail-mark.current{pointer-events:auto;cursor:grab;touch-action:none}
@@ -372,7 +375,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
  <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or the current Arrange slot. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
- <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
+ <div class="tools"><span class="label">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><button type="button" class="small" id="stepBoxMode" aria-pressed="false" title="Drag to box-select steps, or hold Shift while dragging">Box Select</button><span id="stepSelectionStatus" class="tiny muted" aria-live="polite"></span><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
  </section></div>
@@ -911,7 +914,7 @@ function renderMatrix(){
  matrix.setAttribute('aria-readonly',String(!!frame));
  let h=sequenceBarHeadings()+(frame?'':loopBracketMarkup())+'<div class="matrix-heading label" style="padding-top:5px">Lane / source</div>'+stepRulerMarkup(frame,current);for(let r=0;r<16;r++){let slot=frame?.entry.set.cues[r]?.[0]??state.assign[r],c=color(slot),sample=!frame&&oneShotEvent(savedLaneBrush(r))?savedLaneBrush(r)[0]:'',sourceLabel=sample?'Sample '+sample:'Video '+(slot+1),locked=!frame&&lanePresetLocked(r);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneShortcut(r)+'">▷</button><button type="button" class="lane-key" data-lane-key="'+r+'" aria-label="Remap lane '+(r+1)+' shortcut: '+laneShortcut(r)+'" title="Click to remap '+laneShortcut(r)+'">'+laneKeyLabel(r)+'</button><button type="button" class="lane-source '+(locked?'preset-locked':'')+'" data-lane-source="'+r+'" aria-label="Assign source for lane '+(r+1)+', current '+sourceLabel+(locked?', locked across beat presets':'')+'" title="'+(locked?'Locked across beat presets. Click to change source or unlock.':'Assign video or sample')+'" '+(barRun?'disabled':'')+'>'+(sample||'0'+(slot+1))+(locked?'<span class="lane-lock-dot" aria-hidden="true"></span>':'')+'</button><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+Array.from({length:32},(_,i)=>sourceGrid[r][i]||'').map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(!frame&&r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===current?'current ':'')+(!inRange(i)?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;$('matrix').querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;focusPaintLane(r);state.source=state.assign[r];state.ins='lane';renderAll()});$('matrix').querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();playRipperPad(+el.dataset.laud)});
  $('matrix').querySelectorAll('[data-lane-key]').forEach(el=>el.onclick=e=>{e.stopPropagation();openLaneKey(+el.dataset.laneKey)});
- $('matrix').querySelectorAll('[data-lane-source]').forEach(el=>el.onclick=e=>{e.stopPropagation();openLaneSource(+el.dataset.laneSource)});$('matrix').querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});$('matrix').querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}})}
+ $('matrix').querySelectorAll('[data-lane-source]').forEach(el=>el.onclick=e=>{e.stopPropagation();openLaneSource(+el.dataset.laneSource)});$('matrix').querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});$('matrix').querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}});window.ripperStepSelection?.render()}
 function focusStepCue(event){if(/^([1-9]|10)$/.test(event))state.segment=Number(event)}
 function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;focusPaintLane(r);state.source=state.assign[r];state.step=c;state.ins='step';focusStepCue(state.grid[r][c]);renderPalette();b.textContent=state.grid[r][c];b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));$('matrix').querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
 
@@ -4976,6 +4979,89 @@ document.addEventListener('DOMContentLoaded',()=>{
  let transfer=null, clipboardStep='';
  const moveButton=by('stepMoveMode'), copyButton=by('stepCopy'), pasteButton=by('stepPaste');
  const moving=()=>moveButton.getAttribute('aria-pressed')==='true';
+ const selectButton=by('stepBoxMode'), selectionStatus=by('stepSelectionStatus');
+ const selectMode=()=>selectButton.getAttribute('aria-pressed')==='true';
+ let selection=null,selectionGrid=null,box=null,clipboardBox=null,suppressBoxClick=false;
+ function boxBounds(a,b){
+  return {r0:Math.min(a.r,b.r),r1:Math.max(a.r,b.r),c0:Math.min(a.c,b.c),c1:Math.max(a.c,b.c)};
+ }
+ function cellIn(bounds,r,c){return bounds&&r>=bounds.r0&&r<=bounds.r1&&c>=bounds.c0&&c<=bounds.c1;}
+ function showSelection(){
+  if(selectionGrid!==state.grid||barRun){selection=null;selectionGrid=null;}
+  const b=selection&&boxBounds(selection.a,selection.b);
+  for(const el of matrix.querySelectorAll('.step[data-r][data-c]')){
+   const r=+el.dataset.r,c=+el.dataset.c,on=Boolean(cellIn(b,r,c));
+   el.classList.toggle('rstep-box',on);
+   if(on)el.setAttribute('aria-describedby',selectionStatus.id);else el.removeAttribute('aria-describedby');
+  }
+  const count=b?(b.r1-b.r0+1)*(b.c1-b.c0+1):0;
+  const text=count?count+' steps selected':'';
+  if(selectionStatus.textContent!==text)selectionStatus.textContent=text;
+  copyButton.textContent=count?'Copy Selection':'Copy Step';
+  copyButton.hidden=pasteButton.hidden=!(moving()||selectMode()||count);
+ }
+ function selectBox(a,b){
+  selection={a:{r:a.r,c:a.c},b:{r:b.r,c:b.c}};selectionGrid=state.grid;showSelection();
+ }
+ function clearBox(){if(!selection)return;selection=null;showSelection();}
+ window.ripperStepSelection={render:showSelection};
+ selectButton.onclick=()=>{
+  const on=!selectMode();selectButton.setAttribute('aria-pressed',String(on));
+  wrap.classList.toggle('rstep-box-mode',on);
+  if(!on)clearBox();
+  showSelection();
+ };
+ function selectedBounds(){return selection&&selectionGrid===state.grid?boxBounds(selection.a,selection.b):null}
+ function boxHits(b){
+  const hits=[];
+  for(let r=b.r0;r<=b.r1;r++)for(let c=b.c0;c<=b.c1;c++)if(state.grid[r][c])hits.push([r-b.r0,c-b.c0,state.grid[r][c]]);
+  return hits;
+ }
+ function copyCells(p){
+  const b=selectedBounds();
+  if(!b){clipboardBox=null;captureStep(p);return;}
+  const hits=boxHits(b);if(!hits.length){toast('No hits in that selection.');return;}
+  clipboardBox={hits,rows:b.r1-b.r0+1,cols:b.c1-b.c0+1};
+  pasteButton.disabled=false;toast(hits.length+' hits copied. Focus the top-left destination step, then paste.');
+ }
+ function pasteCells(p){
+  if(!clipboardBox){if(clipboardStep)putStep(p,clipboardStep);return;}
+  if(p.r+clipboardBox.rows>16||p.c+clipboardBox.cols>32){toast('That selection won’t fit here.');return;}
+  const changed=clipboardBox.hits.filter(([r,c,v])=>state.grid[p.r+r][p.c+c]!==v);
+  if(changed.length){checkpoint();for(const [r,c,v] of changed)state.grid[p.r+r][p.c+c]=v;}
+  selectBox(p,{r:p.r+clipboardBox.rows-1,c:p.c+clipboardBox.cols-1});renderMatrix();
+  find(p.r,p.c)?.focus({preventScroll:true});
+  if(changed.length)toast(changed.length+' hits pasted.');
+ }
+ function eraseCells(p){
+  const b=selectedBounds();if(!b)return;
+  const hits=boxHits(b);if(!hits.length)return;
+  checkpoint();for(const [r,c] of hits)state.grid[b.r0+r][b.c0+c]='';
+  renderMatrix();find(p.r,p.c)?.focus({preventScroll:true});toast(hits.length+' hits cleared.');
+ }
+ const updateBoxPointer=e=>{
+  const p=cell(matrix.ownerDocument.elementFromPoint(e.clientX,e.clientY));
+  if(!p||p.r===box.end.r&&p.c===box.end.c)return;
+  box.end=p;
+  selectBox(box.start,p);
+ };
+ function endBox(e){
+  if(!box||e&&box.id!==e.pointerId)return;
+  const d=box;
+  if(e?.type==='pointerup'&&d.grid===state.grid&&mayEdit())updateBoxPointer(e);
+  box=null;
+  if(matrix.hasPointerCapture(d.id))matrix.releasePointerCapture(d.id);
+  if(e?.type!=='pointerup'||d.grid!==state.grid||!mayEdit()){clearBox();suppressBoxClick=false;return;}
+  find(d.end.r,d.end.c)?.focus({preventScroll:true});
+ }
+ matrix.addEventListener('pointermove',e=>{if(box?.id===e.pointerId&&box.grid===state.grid)updateBoxPointer(e);});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])matrix.addEventListener(type,endBox);
+ window.addEventListener('blur',()=>endBox());
+ matrix.addEventListener('click',e=>{
+  if(!suppressBoxClick)return;
+  suppressBoxClick=false;e.preventDefault();e.stopImmediatePropagation();
+ },true);
+
  const captureStep=p=>{const value=state.grid[p.r][p.c];if(!value){toast('Choose a filled step to copy.');return}clipboardStep=value;pasteButton.disabled=false;toast('Step copied. Choose a step to paste.');};
  function setStepTarget(p,value){editStep(p.b,value||'erase');renderMatrix();find(p.r,p.c)?.focus({preventScroll:true});}
  function putStep(p,value,from){
@@ -4986,13 +5072,24 @@ document.addEventListener('DOMContentLoaded',()=>{
   checkpoint();if(from&&!from.copy)state.grid[from.r][from.c]=old;setStepTarget(p,value);
  }
  const selectedCell=()=>cell(matrix.querySelector('.step.selected'));
- moveButton.onclick=()=>{const on=!moving();moveButton.setAttribute('aria-pressed',String(on));moveButton.textContent=on?'✓ Move / Copy':'Move / Copy';matrix.classList.toggle('rstep-move',on);copyButton.hidden=pasteButton.hidden=!on;};
- copyButton.onclick=()=>{const p=selectedCell();if(p)captureStep(p);else toast('Select a filled step first.');};
- pasteButton.onclick=()=>{const p=selectedCell();if(p)putStep(p,clipboardStep);else toast('Select a destination step first.');};
+ moveButton.onclick=()=>{const on=!moving();moveButton.setAttribute('aria-pressed',String(on));moveButton.textContent=on?'✓ Move / Copy':'Move / Copy';matrix.classList.toggle('rstep-move',on);showSelection();};
+ copyButton.onclick=()=>{const p=selection?.b||selectedCell();if(p&&mayEdit())copyCells(p);else toast('Select a step first.');};
+ pasteButton.onclick=()=>{const p=selection?find(selection.b.r,selection.b.c):null;const dest=cell(p)||selectedCell();if(dest&&mayEdit())pasteCells(dest);else toast('Select a destination step first.');};
  matrix.addEventListener('keydown',e=>{
   const p=cell(e.target);if(!p)return;
   const command=(e.ctrlKey||e.metaKey)&&!e.altKey?e.key.toLowerCase():'';
-  if(command==='c'||command==='v'){e.preventDefault();e.stopImmediatePropagation();if(command==='c')captureStep(p);else if(clipboardStep)putStep(p,clipboardStep);return;}
+  const swallow=()=>{e.preventDefault();e.stopImmediatePropagation();};
+  if(!mayEdit())return;
+  if(command==='c'||command==='v'){swallow();if(command==='c')copyCells(p);else pasteCells(p);return;}
+  if(e.key==='Escape'&&selection){swallow();clearBox();return;}
+  if(['Delete','Backspace'].includes(e.key)&&selection){swallow();eraseCells(p);return;}
+  if(e.key.startsWith('Arrow')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   swallow();const q={r:Math.max(0,Math.min(15,p.r+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0))),
+    c:Math.max(0,Math.min(31,p.c+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)))};
+   if(e.shiftKey)selectBox(selection?.a||p,q);else if(selectMode())selectBox(q,q);else clearBox();
+   find(q.r,q.c)?.focus();return;
+  }
+  if(selectMode()&&(e.key===' '||e.key==='Enter')){swallow();selectBox(p,p);return;}
   if(moving()&&(e.key===' '||e.key==='Enter')){e.preventDefault();e.stopImmediatePropagation();setStepTarget(p,state.grid[p.r][p.c]);}
  },true);
  matrix.addEventListener('pointermove',e=>{
@@ -5048,7 +5145,17 @@ document.addEventListener('DOMContentLoaded',()=>{
  matrix.addEventListener('pointerdown',e=>{
   if(e.button!==0||!e.isPrimary||stroke)return;
   const p=cell(e.target);if(!p)return;
-  if(transfer)return;
+  if(transfer||box)return;
+  suppressBoxClick=false;
+  if((e.shiftKey||selectMode())&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+   if(!mayEdit())return;
+   e.preventDefault();suppressBoxClick=true;tap=null;
+   box={id:e.pointerId,start:p,end:p,grid:state.grid};
+   selectBox(p,p);
+   try{matrix.setPointerCapture(e.pointerId)}catch{}
+   return;
+  }
+  clearBox();
   if(moving()||e.altKey||e.ctrlKey){
    if(e.pointerType==='touch'&&!wrap.classList.contains('rd-paint-mode')){tap={r:p.r,c:p.c,id:e.pointerId,x:e.clientX,y:e.clientY};return;}
    tap=null;e.preventDefault();transfer={id:e.pointerId,r:p.r,c:p.c,grid:state.grid,value:state.grid[p.r][p.c],copy:e.altKey,mark:null};try{matrix.setPointerCapture(e.pointerId)}catch{} return;
