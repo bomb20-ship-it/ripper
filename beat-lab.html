@@ -5799,7 +5799,7 @@ window.addEventListener('pagehide',()=>redockEditor());
  const share=document.getElementById("blShare");
  if(share){
   const archive=document.createElement("button");archive.type="button";archive.textContent="Kit / Song";
-  archive.onclick=()=>{project();document.getElementById("archiveExport").focus();};
+  archive.onclick=()=>{document.getElementById("project").click();document.getElementById("archiveExport")?.focus();};
   share.before(archive);
  }
 }
