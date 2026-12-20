@@ -2313,10 +2313,9 @@ function triggerLane(lane,event,manual,barCue=null){
   playFrom(item.el,mediaCue,manual);
   window.ripperSpectrumCue?.(index,Number(event)||1);
   window.ripperBeatLab?.animateCut();
-  if(item.agentRef){
+  if(item.agentRef&&!window.ripperBeatLab?.isPerformanceMode?.()){
     clearTimeout(item.agentTail);
-    const labLength=window.ripperBeatLab?.cutSeconds?.();
-    const length=labLength??(item.agentRef.id.startsWith('flood-')?1.38:item.agentRef.id.startsWith('fault-')?.26:.42);
+    const length=item.agentRef.id.startsWith('flood-')?1.38:item.agentRef.id.startsWith('fault-')?.26:.42;
     item.agentTail=setTimeout(()=>item.el.pause(),1000*length/Math.max(.25,item.el.playbackRate));
   }
 
@@ -2440,10 +2439,6 @@ function triggerYouTube(index,lane,event,manual,barCue){
   if(dur>0||start>0){window.ripperRecorder?.markSeek(index);rec.player.seekTo(start,true);}
   applyVideoTempo(index,rec);
   rec.player.playVideo();
-  if(window.ripperBeatLab?.cutSeconds?.()){
-   clearTimeout(entry.agentTail);
-   entry.agentTail=setTimeout(()=>{if(videoDecks[index]===entry&&rec.ready)try{rec.player.pauseVideo()}catch{}},window.ripperBeatLab.cutSeconds()*1000);
-  }
   window.ripperBeatLab?.animateCut();
   window.ripperSpectrumCue?.(index,Number(event)||1);
 }
@@ -5331,4 +5326,4 @@ window.addEventListener('pagehide',()=>redockEditor());
 .bl-master-checks .bl-solo-row label{border-top-right-radius:0;border-bottom-right-radius:0}
 .bl-solo-row button{border-left:0;border-radius:0 4px 4px 0;padding-inline:8px;color:var(--bl-green);font-size:11px;white-space:nowrap}
 #blVideoSpeed{font:10px var(--mono);color:var(--bl-quiet);white-space:nowrap}
-</style><script src="beat-lab.js?v=lane-controls-1"></script></body></html>
+</style><script src="beat-lab.js?v=no-cutoff-1"></script></body></html>

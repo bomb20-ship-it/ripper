@@ -52,10 +52,10 @@ function wave(k,p){
  let plain='';for(let i=0;i<b.length;i+=8192)plain+=String.fromCharCode(...b.subarray(i,i+8192));
  const url='data:audio/wav;base64,'+btoa(plain);waveCache.set(key,url);return url;
 }
-let style=0,variation=0,kit=0,swing=58,cut=0,length=1,motion=0,bank='catalog',shuffle=0;
+let style=0,variation=0,kit=0,swing=58,cut=0,motion=0,bank='catalog',shuffle=0;
 let pending={},fillQueued=false,fillBar=-1,displayed=0,sourceSeq=0;
-const shuffleParts=[['groove','Groove + tempo'],['kit','Drum kit'],['swing','Swing'],['clips','Video clips'],['cuts','Cut pattern'],['length','Cut length'],['motion','Motion']];
-const masterKey='ripper.beat-lab.master-options.v1',videoParts=['clips','cuts','length'],beatParts=['groove','kit','swing'];
+const shuffleParts=[['groove','Groove + tempo'],['kit','Drum kit'],['swing','Swing'],['clips','Video clips'],['cuts','Cut pattern'],['motion','Motion']];
+const masterKey='ripper.beat-lab.master-options.v1',videoParts=['clips','cuts'],beatParts=['groove','kit','swing'];
 let masterParts=new Set(videoParts);
 try{const saved=JSON.parse(localStorage.getItem(masterKey)||'null');if(Array.isArray(saved))masterParts=new Set(saved.filter(x=>shuffleParts.some(([id])=>id===x)));}catch{}
 function masterPlan(parts,current,random=Math.random){
@@ -73,7 +73,6 @@ function masterPlan(parts,current,random=Math.random){
  }
  if(has('swing')){next.swing=different([50,54,58,63,66],current.swing);patch.swing=true}
  if(has('cuts')){next.cut=different([0,1,2],current.cut);patch.cuts=true}
- if(has('length'))next.length=different([0,1,2],current.length);
  if(has('motion'))next.motion=different([0,1,2],current.motion);
  if(has('clips'))patch.clips={bank:current.bank,seed:current.shuffle+1};
  return {next,patch};
@@ -81,7 +80,7 @@ function masterPlan(parts,current,random=Math.random){
 function masterShuffle(parts=masterParts){
  if(!parts.size)return;
  if(barRun){note='Stop the arrangement before shuffling its sequencer groove.';render();return}
- const plan=masterPlan(parts,{style,variation,kit,swing,cut,length,motion,bank,shuffle});
+ const plan=masterPlan(parts,{style,variation,kit,swing,cut,motion,bank,shuffle});
  if(plan.patch.clips)shuffle=plan.patch.clips.seed;
  pending={};change({master:plan});
 }
@@ -93,7 +92,7 @@ function updateMasterUI(){
  const main=$('blMaster');if(!main)return;
  main.disabled=masterParts.size===0;
  const same=list=>masterParts.size===list.length&&list.every(x=>masterParts.has(x));
- $('blMasterScope').textContent=masterParts.size===shuffleParts.length?'Everything':same(videoParts)?'Keep the beat · 3 changes':same(beatParts)?'Beat only · 3 changes':masterParts.size?masterParts.size+' selected':'Select what to change';
+ $('blMasterScope').textContent=masterParts.size===shuffleParts.length?'Everything':same(videoParts)?'Keep the beat · 2 changes':same(beatParts)?'Beat only · 3 changes':masterParts.size?masterParts.size+' selected':'Select what to change';
  for(const c of $('blMasterOptions').querySelectorAll('[data-bl-part]'))c.checked=masterParts.has(c.dataset.blPart);
 }
 const groupMutes={video:false,backing:false};
@@ -120,7 +119,7 @@ function startCueRoll(){
  note='Cue roll '+cueRun+' · '+count+' locked '+(count===1?'point':'points')+' per clip · next video hit.';render();
 }
 let deckSpec=[],note='60 grooves · six kits · four clip roles';
-const lengths=['Short','Medium','Long'],cutNames=['Style match','Pocket','Sparse'],motions=['Off','Punch','Drift'];
+const cutNames=['Style match','Pocket','Sparse'],motions=['Off','Punch','Drift'];
 function installPad(i,k){
  const prior=audioBank[i];if(prior?.labKit===k)return;
  disposeMedia(prior);
@@ -248,7 +247,7 @@ function commit(p,first=false){
  const master=p.master;
  if(master){
   const n=master.next;
-  style=n.style??style;variation=n.variation??variation;kit=n.kit??kit;swing=n.swing??swing;cut=n.cut??cut;length=n.length??length;motion=n.motion??motion;
+  style=n.style??style;variation=n.variation??variation;kit=n.kit??kit;swing=n.swing??swing;cut=n.cut??cut;motion=n.motion??motion;
   p=master.patch;note='Selected settings shuffled.';
  }
  if(!first&&(p.beat||p.cuts))checkpoint();
@@ -286,14 +285,14 @@ function animateCut(){
  for(const a of node.getAnimations())if(a.id==='beat-lab-motion')a.cancel();
  const a=node.animate(motion===1?[{transform:'scale(1.09)'},{transform:'scale(1)'}]:[{transform:'scale(1.08) translateX(-1.5%)'},{transform:'scale(1.02) translateX(1%)'}],{duration:motion===1?170:550,easing:'ease-out'});a.id='beat-lab-motion';
 }
-window.ripperBeatLab={swing,kitCount:6,installPad,playPad,boundary,fillStep,animateCut,cutSeconds:()=>panel.hidden?null:[.24,.42,.76][length],
+window.ripperBeatLab={swing,kitCount:6,installPad,playPad,boundary,fillStep,animateCut,isPerformanceMode:()=>!panel.hidden,
  cueFocusIndex:()=>cueFocus,
  isGroupMuted:group=>groupMutes[group]===true,
  nextCueFraction:index=>takeRolledCue(cueRoll?.[index]),
- snapshot(){return {swing:this.swing,pads:audioBank.map(a=>a?.labKit??null),cut,length,motion}},
+ snapshot(){return {swing:this.swing,pads:audioBank.map(a=>a?.labKit??null),cut,motion}},
  restore(d){
   pending={};fillQueued=false;fillBar=-1;cueRoll=null;cueFocus=-1;
-  this.swing=d?.swing??50;swing=this.swing;cut=d?.cut??0;length=d?.length??1;motion=d?.motion??0;
+  this.swing=d?.swing??50;swing=this.swing;cut=d?.cut??0;motion=d?.motion??0;
   const guess=d?.pads?.find(x=>x!=null);if(guess!=null)kit=guess;
   const st=beats.findIndex(b=>String(state.pattern).startsWith(b[0]+' · '));
   if(st>=0){style=st;const n=beats[st][4].findIndex(x=>String(state.pattern).endsWith(' · '+decode(x).name));if(n>=0)variation=n}
@@ -305,16 +304,16 @@ const panel=document.createElement('main');panel.id='beatLabPanel';
 panel.innerHTML='<p class="tiny muted" id="blKeyLegend" aria-label="Beat Lab keyboard shortcuts"><strong id="blActiveCue">Cue 1</strong> · 1–9 pick cue (0 = 10) · Q W E R video · A S D F G H sounds · Z X loops</p><header class="bl-top"><div><div class="bl-kicker">RIPPER / PERFORMANCE LAB</div><h1>Beat Lab</h1></div><div class="bl-transport"><button type="button" class="primary" id="blPlay">▶ Play</button><button type="button" id="blStop">Stop</button><button type="button" id="blShare">Share Remix</button><button type="button" id="blStudio">Full Studio ↗</button></div></header>'+
  '<section class="bl-master-bar" aria-label="Master Shuffle"><button type="button" class="primary" id="blMaster">↻ Master Shuffle</button><span id="blMasterScope"></span><details id="blMasterDetails"><summary>Shuffle options</summary><div id="blMasterOptions"><div class="bl-master-presets"><button type="button" data-bl-master-preset="all">All</button><button type="button" data-bl-master-preset="video">Keep the beat</button><button type="button" data-bl-master-preset="beat">Beat only</button><button type="button" data-bl-master-preset="none">Clear selection</button></div><div class="bl-master-checks">'+shuffleParts.map(([id,label])=>'<span class="bl-solo-row"><label><input type="checkbox" data-bl-part="'+id+'"> '+label+'</label><button type="button" data-bl-solo="'+id+'" aria-label="Shuffle only '+label+'" title="Shuffle only '+label+'">↻ Only</button></span>').join('')+'</div><small>Unchecked settings stay as they are. While playing, changes land on the next bar.</small></div></details></section>'+
  '<div class="bl-card bl-beat"><div class="bl-head"><div class="bl-kicker">01 / BEAT</div><strong id="blNow"></strong><span id="blClock" class="bl-pill"></span></div><div id="blStyles" class="bl-styles"></div><div class="bl-actions"><button type="button" id="blVariation"></button><button type="button" id="blKit"></button><button type="button" id="blSwing"></button><button type="button" id="blFill">Fill <small>one bar</small></button></div></div>'+
- '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong><span id="blVideoSpeed">Original speed · 1×</span></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Clip pool <select id="blBank"><option value="catalog" selected>Full chart catalog</option><option value="published">Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blLength"></button><button type="button" id="blMotion"></button></div><div class="bl-actions" aria-label="Cue performance"><button type="button" class="primary" id="blCueRoll">↻ Roll cues</button><label class="bl-bank">Cue count <select id="blCueMode"><option value="auto">Random 1–4</option><option value="1">1 cue</option><option value="2">2 cues</option><option value="3">3 cues</option><option value="4">4 cues</option></select></label><button type="button" id="blCueReset" disabled>Reset cues</button><small id="blCueLock" role="status">35–65% of each clip</small></div><div class="bl-actions" id="blAudioGroups" role="group" aria-label="Audio mute groups"><strong>Mute</strong><button type="button" data-bl-audio-group="video" aria-pressed="false">Video audio</button><button type="button" data-bl-audio-group="backing" aria-pressed="false">Drums + loops</button></div><div class="bl-actions" id="blCueFocus" role="group" aria-label="Video focus"><strong>Video focus</strong>'+[-1,0,1,2,3].map(i=>'<button type="button" data-bl-video-focus="'+i+'" aria-pressed="'+(i===-1)+'">'+(i===-1?'All':'V'+(i+1))+'</button>').join('')+'</div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
+ '<div class="bl-video"><div class="bl-card"><div class="bl-head"><div class="bl-kicker">02 / VIDEO</div><strong>Four cuts, one groove</strong><span id="blVideoSpeed">Original speed · 1×</span></div><div id="blDecks"></div><div class="bl-actions"><button type="button" class="primary" id="blShuffle">Shuffle clips</button><label class="bl-bank">Clip pool <select id="blBank"><option value="catalog" selected>Full chart catalog</option><option value="published">Published sample cues</option><option value="originals">Original clips</option></select></label><button type="button" id="blCuts"></button><button type="button" id="blMotion"></button></div><div class="bl-actions" aria-label="Cue performance"><button type="button" class="primary" id="blCueRoll">↻ Roll cues</button><label class="bl-bank">Cue count <select id="blCueMode"><option value="auto">Random 1–4</option><option value="1">1 cue</option><option value="2">2 cues</option><option value="3">3 cues</option><option value="4">4 cues</option></select></label><button type="button" id="blCueReset" disabled>Reset cues</button><small id="blCueLock" role="status">35–65% of each clip</small></div><div class="bl-actions" id="blAudioGroups" role="group" aria-label="Audio mute groups"><strong>Mute</strong><button type="button" data-bl-audio-group="video" aria-pressed="false">Video audio</button><button type="button" data-bl-audio-group="backing" aria-pressed="false">Drums + loops</button></div><div class="bl-actions" id="blCueFocus" role="group" aria-label="Video focus"><strong>Video focus</strong>'+[-1,0,1,2,3].map(i=>'<button type="button" data-bl-video-focus="'+i+'" aria-pressed="'+(i===-1)+'">'+(i===-1?'All':'V'+(i+1))+'</button>').join('')+'</div><p id="blNote" role="status"></p></div><div id="blMonitorHost"></div></div>';
 app.querySelector('.shell').before(panel);
 const back=document.createElement('button');back.id='blReturn';back.type='button';back.textContent='← Beat Lab';app.querySelector('.header').append(back);
 function mode(lab){
  if(lab){
+  for(const d of videoDecks)if(d)clearTimeout(d.agentTail);
   if(typeof editorPop!=='undefined'&&editorPop)redockEditor();
   if(app.classList.contains('ripper-quick'))$('rqStudio')?.click();
   switchView('sequence',true);monitor.inert=false;$('blMonitorHost').append(monitor);app.classList.add('bl-mode');panel.hidden=false;
  }else{
-  if(!panel.hidden)for(const d of videoDecks)if(d)clearTimeout(d.agentTail);
   app.classList.remove('bl-mode');anchor.after(monitor);monitor.inert=app.dataset.rlOutput==='off';panel.hidden=true;
   $('rqStudio')?.click();switchView('sequence',true);
  }
@@ -331,7 +330,6 @@ function render(){
  $('blKit').innerHTML='Kit <small>'+escape(beats[kit][3])+'</small>';
  $('blSwing').innerHTML='Swing <small>'+swing+'%</small>';
  $('blCuts').innerHTML='Cut pattern <small>'+cutNames[cut]+'</small>';
- $('blLength').innerHTML='Cut length <small>'+lengths[length]+'</small>';
  $('blMotion').innerHTML='Motion <small>'+motions[motion]+'</small>';
  $('blFill').setAttribute('aria-pressed',String(fillQueued||fillBar>=0));
  $('blFill').innerHTML='Fill <small>'+(fillQueued?'queued':fillBar>=0?'playing':'one bar')+'</small>';
@@ -397,7 +395,6 @@ $('blCueFocus').onclick=e=>{
  render();
 };
 $('blCuts').onclick=()=>{if(barRun)return change({});cut=(cut+1)%3;change({cuts:true})};
-$('blLength').onclick=()=>{length=(length+1)%3;render()};
 $('blMotion').onclick=()=>{motion=(motion+1)%3;render()};
 $('blDecks').onclick=e=>{const b=e.target.closest('[data-bl-deck]');if(!b)return;playBeatLabVideoSlot(+b.dataset.blDeck);render()};
 const fresh=()=>!/^#(?:ripper|s)=/.test(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');
