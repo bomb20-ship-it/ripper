@@ -849,9 +849,9 @@ function reassignLaneVideo(lane,next,record=true){
  state.cueOverrides[lane]=saved?saved[2].slice():Array(10).fill(null);
  state.cueFractions[lane]=saved?saved[3].slice():Array(10).fill(null);
 }
-function checkpoint(){undo.push(JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,cueFractions:state.cueFractions,cueBanks:state.cueBanks,lanePaints:state.lanePaints,lanePresetLocks:state.lanePresetLocks,range:state.range,rangeStart:state.rangeStart,audioCues:state.audioCues,loopMix:state.loopMix,soundModes:state.soundModes,videoLoopBars:state.videoLoopBars,pattern:state.pattern}));if(undo.length>40)undo.shift();redo=[];updateUndo()}
+function checkpoint(){undo.push(JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,cueFractions:state.cueFractions,cueBanks:state.cueBanks,lanePaints:state.lanePaints,lanePresetLocks:state.lanePresetLocks,range:state.range,rangeStart:state.rangeStart,audioCues:state.audioCues,loopMix:state.loopMix,soundModes:state.soundModes,videoLoopBars:state.videoLoopBars,masterSteps:state.masterSteps,pattern:state.pattern}));if(undo.length>40)undo.shift();redo=[];updateUndo()}
 function restore(j){Object.assign(state,JSON.parse(j));if(state.paint!=='erase')state.paint=savedLaneBrush(state.lane);if(state.ins==='step')focusStepCue(state.grid[state.lane]?.[state.step]);state.playhead=Math.max(state.rangeStart,Math.min(state.rangeStart+state.range-1,state.playhead));seqJumpTarget=null;syncLoopMix();syncAudioBank();syncVideoTempo();renderAll()}
-function snapshot(){return JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,cueFractions:state.cueFractions,cueBanks:state.cueBanks,lanePaints:state.lanePaints,lanePresetLocks:state.lanePresetLocks,range:state.range,rangeStart:state.rangeStart,audioCues:state.audioCues,loopMix:state.loopMix,soundModes:state.soundModes,videoLoopBars:state.videoLoopBars,pattern:state.pattern})}
+function snapshot(){return JSON.stringify({grid:state.grid,assign:state.assign,pos:state.pos,cueOverrides:state.cueOverrides,cueFractions:state.cueFractions,cueBanks:state.cueBanks,lanePaints:state.lanePaints,lanePresetLocks:state.lanePresetLocks,range:state.range,rangeStart:state.rangeStart,audioCues:state.audioCues,loopMix:state.loopMix,soundModes:state.soundModes,videoLoopBars:state.videoLoopBars,masterSteps:state.masterSteps,pattern:state.pattern})}
 function updateUndo(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
 function undoAction(){if(undo.length){redo.push(snapshot());restore(undo.pop());updateUndo();toast('Undone')}}
 function redoAction(){if(redo.length){undo.push(snapshot());restore(redo.pop());updateUndo();toast('Restored')}}
@@ -1032,10 +1032,11 @@ function jumpToSequenceStep(i){
 function stepRulerMarkup(frame,current){
  const target=frame?null:seqJumpTarget===state.playhead&&stepInLoop(seqJumpTarget)?seqJumpTarget:null;
  const tab=frame?current:(stepInLoop(state.playhead)?state.playhead:state.rangeStart);
+ const fx=frame?frame.entry.set.masterSteps:state.masterSteps;
  return '<div class="steps-head" role="group" aria-label="Click or drag to jump playback. Alt-drag to copy a column; Ctrl-drag to move it.">'+Array.from({length:32},(_,i)=>
   '<button type="button" class="step-label '+(i%4===0?'beat ':'')+(state.playing&&current===i?'playing ':'')+
-  (target===i?'jump-target':'')+'" data-label="'+i+'" tabindex="'+(tab===i?0:-1)+'" aria-disabled="'+(!stepInLoop(i))+
-  '" aria-label="Jump to '+rulerStepText(i)+'" title="Jump to '+rulerStepText(i)+'">'+
+  (target===i?'jump-target ':'')+(fx?.[i]?'master-step-on':'')+'" data-label="'+i+'" tabindex="'+(tab===i?0:-1)+'" aria-disabled="'+(!stepInLoop(i))+
+  '" aria-label="Jump to '+rulerStepText(i)+(fx?.[i]?' · Master Stutter':'')+'" title="Jump to '+rulerStepText(i)+'">'+
   (i%4===0?String(Math.floor(i%16/4)+1):'·')+'</button>').join('')+'</div>';
 }
 function sequenceBarHeadings(){return '<div class="matrix-heading rseq-map-label">Beat grid</div><div class="steps-head rseq-bars" aria-hidden="true"><div>Bar 1</div><div>Bar 2</div></div>'}
@@ -1061,7 +1062,7 @@ let cs=color(state.assign[r]);let srcButtons='<div class="source-select">'+sourc
 if(state.ins==='step'){let v=dryStep(state.grid[r][c]);$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses either a numbered segment of the lane’s video source or an independent sample or loop.</div>';$('eventType').onchange=e=>{checkpoint();const old=readStutter(state.grid[r][c]),next=e.target.value;state.grid[r][c]=old&&/^[A-P](?:10|[1-9])?$/.test(next)?encodeStutter(next,old[2],old[3],old[4]):next;focusStepCue(next);renderMatrix();renderInspector();renderCue()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
 else{$('inspector').innerHTML='<div class="detail-title" style="color:'+cs+'">Pad '+laneKeys[r]+'</div><div class="detail-sub">Lane '+String(r+1).padStart(2,'0')+' · '+catalogEscape(sources[state.assign[r]].name)+'</div>'+field('Assigned video source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'"><div class="readouts"><div class="readout"><small>POSITION</small><strong id="posRead">'+state.pos[r].toFixed(2)+'%</strong></div><div class="readout"><small>TIMECODE</small><strong id="timeRead">'+fmt(state.pos[r]/100*sources[state.assign[r]].duration)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.audition()">▷ Audition</button><button onclick="actions.capture()">Capture cue</button><button onclick="actions.randomCue()">⤨ Random cue</button><button onclick="actions.resetCue()">Reset cue</button></div><div class="inspect-section"><h4>Lane controls</h4>'+field('Keyboard / MIDI trigger','<div class="readouts"><div class="readout"><small>PAD</small><strong>'+laneKeys[r]+'</strong></div><div class="readout"><small>MIDI</small><strong>Note '+(60+r)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.remap()">Remap</button><button onclick="actions.muteLane()">'+(state.mutes[r]?'Unmute':'Mute lane')+'</button></div></div>'}
 if(state.ins==='step'&&audioStep(state.grid[r][c])){const event=dryStep(state.grid[r][c]),button=document.createElement('button');button.type='button';button.textContent='Edit '+event[0]+' sound cues';button.onclick=()=>audioSetup(audioLetters.indexOf(event[0]),Number(event.slice(1))||1);$('inspector').querySelector('.field-actions')?.prepend(button);}
-if(state.ins==='step')renderStutterInspector(r,c);
+if(state.ins==='step'){renderMasterStepInspector(c);if(readStutter(state.grid[r][c]))renderStutterInspector(r,c);}
 document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{reassignLaneVideo(r,+b.dataset.assign);state.source=state.assign[r];renderAll()});$('cuePos').oninput=e=>{state.pos[r]=+e.target.value;if($('posRead'))$('posRead').textContent=state.pos[r].toFixed(2)+'%';if($('timeRead'))$('timeRead').textContent=fmt(state.pos[r]/100*sources[state.assign[r]].duration);renderCue()}}
 function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,32-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
@@ -1273,7 +1274,7 @@ function runClock(){
  renderSequencePosition(state.playhead);
  clickBeat();
  pulseLiveVfx(state.playhead);
- paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerStepWithChoke(state.grid,state.playhead);state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
+ paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerMasterStep(state.masterSteps[state.playhead]);triggerStepWithChoke(state.grid,state.playhead);state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true){setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();}wakeSynth();}
@@ -1283,7 +1284,7 @@ function togglePlay(automatic=false){
  window.ripperBeatNav?.reset();
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
- if(state.playing){primeStutters(state.grid);for(const entry of barRun?.entries||[])primeStutters(entry.set.grid);clockDue=performance.now();runClock()}
+ if(state.playing){if(masterStepsUsed())loadMasterBuffer();primeStutters(state.grid);for(const entry of barRun?.entries||[])primeStutters(entry.set.grid);clockDue=performance.now();runClock()}
  else{endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
@@ -1350,7 +1351,7 @@ function check(d,kind){
  !int(d.range,1,32)||!int(d.rangeStart,0,32-d.range)||
  !list(d.assign,16,n=>int(n,0,3))||!list(d.pos,16,n=>num(n,0,100))||
  !list(d.cueOverrides,16,r=>list(r,10,n=>n===null||num(n,0,1e8)))||(d.cueFractions!=null&&!list(d.cueFractions,16,r=>list(r,10,n=>n===null||num(n,0,1))))||
- !list(d.mutes,16,bool)||(d.laneSolos!=null&&!list(d.laneSolos,16,bool))||!list(d.sampleMute,6,bool)||
+ !list(d.mutes,16,bool)||(d.laneSolos!=null&&!list(d.laneSolos,16,bool))||(d.masterSteps!=null&&!list(d.masterSteps,32,masterStepValid))||!list(d.sampleMute,6,bool)||
  (d.lanePaints!=null&&!list(d.lanePaints,16,v=>v===null||Boolean(v)&&cell(v)))||
  (d.lanePresetLocks!=null&&!list(d.lanePresetLocks,16,bool))||
  (d.audioCues!=null&&(![legacySoundCount,audioLetters.length].includes(d.audioCues.length)||!list(d.audioCues,d.audioCues.length,row=>(row?.length===4||row?.length===audioCueCount)&&list(row,row.length,v=>num(v,0,43200)))))||
@@ -1375,6 +1376,7 @@ function capture(type='session'){
  const d={version:1,type,bpm:typeof getMasterBpm==='function'?getMasterBpm():+$('bpm').value,pattern:String(state.pattern).slice(0,100)};
  for(const k of ['grid','range','rangeStart','assign','pos','cueOverrides','cueFractions','mutes','sampleMute'])d[k]=state[k];
  if(state.laneSolos.some(Boolean))d.laneSolos=state.laneSolos;
+ if(state.masterSteps.some(Boolean))d.masterSteps=state.masterSteps;
  if(state.lanePaints.some(Boolean))d.lanePaints=state.lanePaints;
  if(state.lanePresetLocks.some(Boolean))d.lanePresetLocks=state.lanePresetLocks;
  if(state.audioCues.some(row=>row.some(Boolean)))d.audioCues=savedAudioCues(state.audioCues);
@@ -1486,6 +1488,7 @@ function apply(d,label){
  }
  for(const k of ['pattern','grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])state[k]=d[k];
  state.laneSolos=d.laneSolos?.slice()||Array(16).fill(false);
+ state.masterSteps=d.masterSteps?.slice()||defaultMasterSteps();
  state.cueFractions=d.cueFractions||emptyCueFractions();state.cueBanks=full&&d.cueBanks?d.cueBanks:freshCueBanks();
  state.audioCues=normalizeAudioCues(d.audioCues);state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes);
  state.lanePaints=d.lanePaints?.slice()||Array(16).fill(null);
@@ -2638,6 +2641,7 @@ function syncMediaMix(){
   }
 }
 function pauseMedia(){
+  stopMasterBuffer();
   stopCuePreview();stopSynth();stopAudioPeek();loopDecks.forEach((_,i)=>stopLoop(i));
   for(const entry of [...videoDecks,...audioBank]){clearTimeout(entry?.agentTail);entry?.el?.pause();}
   for(const entry of videoDecks)if(entry?.kind==='youtube')entry.catalogAutoStart=false;
@@ -2856,6 +2860,107 @@ function applyCrossChoke(group,index){
  }
 }
 // Store the effect with the note so drag, copy, bar sets and archives carry both.
+const defaultMasterSteps=()=>Array(32).fill(null);
+state.masterSteps=defaultMasterSteps();
+const masterStepValid=v=>v===null||(Array.isArray(v)&&v.length===3&&[8,16,32,64].includes(v[0])&&Number.isInteger(v[1])&&v[1]>=1&&v[1]<=4&&Number.isInteger(v[2])&&v[2]>=0&&v[2]<=100);
+let masterOutput=null,masterBuffer=null,masterBufferJob=null,masterBufferError=false;
+const masterBufferProcessor=`
+class RipperMasterBuffer extends AudioWorkletProcessor {
+ constructor(){
+  super();
+  this.capacity=Math.ceil(sampleRate*2);
+  this.ring=Array.from({length:2},()=>new Float32Array(this.capacity));
+  this.slice=Array.from({length:2},()=>new Float32Array(this.capacity));
+  this.write=0;this.seen=0;this.pending=null;this.fx=null;
+  this.port.onmessage=e=>{
+   const d=e.data;
+   if(d==='stop'){this.pending=null;this.fx=null;return;}
+   if(d.pulse>0&&d.pulse<=this.capacity&&d.length>0&&d.mix>0)this.pending=d;
+  };
+ }
+ start(d,frame){
+  if(this.seen<d.pulse)return;
+  const from=(this.write-d.pulse+this.capacity)%this.capacity;
+  for(let ch=0;ch<2;ch++){
+   const take=this.slice[ch],ring=this.ring[ch],tail=Math.min(this.capacity-from,d.pulse);
+   take.set(ring.subarray(from,from+tail));if(tail<d.pulse)take.set(ring.subarray(0,d.pulse-tail),tail);
+  }
+  this.fx={from:frame,end:frame+d.length,pulse:d.pulse,mix:d.mix,fade:Math.max(1,Math.min(Math.round(sampleRate*.003),Math.floor(d.pulse/8)))};
+ }
+ process(inputs,outputs){
+  const input=inputs[0],output=outputs[0];if(!output?.length)return true;
+  for(let i=0;i<output[0].length;i++){
+   const frame=currentFrame+i,queued=this.pending;
+   if(queued&&frame>=queued.frame){this.pending=null;this.start(queued,frame);}
+   let fx=this.fx;
+   if(fx&&frame>=fx.end){this.fx=null;fx=null;}
+   const pos=fx?(frame-fx.from)%fx.pulse:0;
+   // Complementary fades keep a hard seam from clicking without doubling the bus.
+   const edge=fx?Math.min(1,(frame-fx.from)/fx.fade,(fx.end-frame)/fx.fade):0;
+   const mix=fx?fx.mix*edge:0;
+   for(let ch=0;ch<output.length;ch++){
+    const dry=(input[ch]||input[0])?.[i]??0;
+    const clip=this.slice[ch];
+    const blend=fx&&pos<fx.fade?pos/fx.fade:1;
+    const wet=blend<1?clip[fx.pulse-fx.fade+pos]*(1-blend)+clip[pos]*blend:clip[pos];
+    this.ring[ch][this.write]=dry;output[ch][i]=dry*(1-mix)+wet*mix;
+   }
+   this.write=(this.write+1)%this.capacity;this.seen=Math.min(this.seen+1,this.capacity);
+  }
+  return true;
+ }
+}
+registerProcessor('ripper-master-buffer',RipperMasterBuffer);`;
+function masterStepsUsed(){return state.masterSteps.some(Boolean)||!!barRun?.entries.some(x=>x.set.masterSteps?.some(Boolean));}
+function loadMasterBuffer(){
+ const ctx=synthContext;
+ if(!ctx||!masterOutput||masterBufferJob)return;
+ if(!ctx.audioWorklet){masterBufferError=true;return;}
+ const url=URL.createObjectURL(new Blob([masterBufferProcessor],{type:'text/javascript'}));
+ masterBufferJob=ctx.audioWorklet.addModule(url).then(()=>{
+  const n=new AudioWorkletNode(ctx,'ripper-master-buffer',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'});
+  n.connect(ctx.destination);
+  masterOutput.disconnect(ctx.destination);masterOutput.connect(n);masterBuffer=n;
+  n.onprocessorerror=()=>{masterBufferError=true;masterBuffer=null;masterOutput.disconnect(n);n.disconnect();masterOutput.connect(ctx.destination);};
+ }).catch(()=>{masterBufferError=true;}).finally(()=>URL.revokeObjectURL(url));
+}
+function masterStepTiming(config,bpm,rate){
+ return {pulse:Math.round(240/(bpm*config[0])*rate),length:Math.round(15/bpm*config[1]*rate),mix:config[2]/100};
+}
+function triggerMasterStep(config){
+ if(!config?.[2])return false;
+ if(!masterBuffer){loadMasterBuffer();return false;}
+ const d=masterStepTiming(config,getMasterBpm(),synthContext.sampleRate);
+ masterBuffer.port.postMessage({...d,frame:Math.round((synthContext.currentTime+.004)*synthContext.sampleRate)});
+ return true;
+}
+function stopMasterBuffer(){masterBuffer?.port.postMessage('stop');}
+function renderMasterStepInspector(index){
+ const config=state.masterSteps[index];
+ const section=document.createElement('section');section.className='inspect-section stutter-step';
+ section.innerHTML='<h4>Master Step FX</h4><label><input id="masterStepOn" type="checkbox" '+(config?'checked':'')+'> Master Stutter</label>'+
+ '<div id="masterStepParams" '+(config?'':'hidden')+'><label>Repeat rate <select id="masterStepRate">'+[8,16,32,64].map(n=>'<option value="'+n+'">1/'+n+'</option>').join('')+'</select></label>'+
+ '<label>Length <select id="masterStepLen">'+[1,2,3,4].map(n=>'<option value="'+n+'">'+n+(n===1?' step':' steps')+'</option>').join('')+'</select></label>'+
+ '<label>Mix <input id="masterStepMix" type="range" min="0" max="100" step="1"><output id="masterStepPercent"></output></label>'+
+ '<button type="button" class="small" id="masterStepHear">Try on playing mix</button><p class="tiny muted" id="masterStepNote" role="status">Loops the audio just before this step. Applies to all lanes going through the master bus, not YouTube embeds.</p></div>';
+ $('inspector').append(section);
+ const on=$('masterStepOn'),rate=$('masterStepRate'),len=$('masterStepLen'),mix=$('masterStepMix'),percent=$('masterStepPercent');
+ rate.value=config?.[0]??32;len.value=config?.[1]??2;mix.value=config?.[2]??100;
+ const label=()=>percent.textContent=mix.value+'%';label();mix.oninput=label;
+ const save=()=>{
+  const next=on.checked?[+rate.value,+len.value,+mix.value]:null;
+  if(JSON.stringify(next)!==JSON.stringify(state.masterSteps[index])){checkpoint();state.masterSteps[index]=next;renderMatrix();}
+  $('masterStepParams').hidden=!on.checked;
+  if(on.checked&&synthContext){ensureMasterEffects();loadMasterBuffer();}
+ };
+ on.onchange=rate.onchange=len.onchange=mix.onchange=save;
+ $('masterStepHear').onclick=async()=>{
+  if(!state.playing){$('masterStepNote').textContent='Press Play first so there’s audio in the buffer.';return;}
+  loadMasterBuffer();await masterBufferJob;if(!section.isConnected||!state.playing)return;
+  $('masterStepNote').textContent=triggerMasterStep(state.masterSteps[index])?'Looping the master at '+getMasterBpm()+' BPM.':masterBufferError?'Master Stutter is unavailable in this browser.':'Master Stutter needs a mix above 0%.';
+ };
+}
+
 const stutterPattern=/^([A-P](?:10|[1-9])?)~(8|16|32|64)\.([1-4])\.(0|[1-9][0-9]?|100)$/;
 const stutterSteps=[8,16,32,64];
 const readStutter=value=>typeof value==='string'?stutterPattern.exec(value):null;
@@ -2938,7 +3043,7 @@ function renderStutterInspector(r,c){
  if(!/^[A-P](?:10|[1-9])?$/.test(note))return;
  const previous=readStutter(value);
  const div=document.createElement('section');div.className='inspect-section stutter-step';
- div.innerHTML='<h4>Step FX</h4><label><input id="stepStutter" type="checkbox" '+(previous?'checked':'')+'> Stutter</label>'+
+ div.innerHTML='<h4>Legacy Sample Stutter</h4><label><input id="stepStutter" type="checkbox" '+(previous?'checked':'')+'> Stutter</label>'+
   '<div id="stepStutterValues" '+(previous?'':'hidden')+'><label>Repeat rate <select id="stepStutterRate">'+stutterSteps.map(n=>'<option value="'+n+'">1/'+n+'</option>').join('')+'</select></label>'+
   '<label>Length <select id="stepStutterLen">'+[1,2,3,4].map(n=>'<option value="'+n+'">'+n+(n===1?' step':' steps')+'</option>').join('')+'</select></label>'+
   '<label>Mix <input id="stepStutterMix" type="range" min="0" max="100" step="1"><output id="stepStutterPercent"></output></label>'+
@@ -3297,7 +3402,7 @@ function buildMasterFx(c){
  input.connect(preDrive).connect(drive).connect(tone);
  tone.connect(dynamics.bus);tone.connect(verb).connect(reverb).connect(dynamics.bus);
  tone.connect(echo).connect(delay).connect(delayGate).connect(dynamics.bus);echo.connect(feedback).connect(echo);
- dynamics.guard.connect(c.destination);
+ dynamics.guard.connect(masterOutput);
  return {input,drive,sat,reverb,delay,delayGate,echo,delaySeconds,dynamics};
 }
 function masterFxStatus(text){$('masterEffectStatus').textContent=text;}
@@ -3316,10 +3421,10 @@ function applyMasterParameters(immediate=false){
 }
 function ensureMasterEffects(){
  const c=synthContext;
- if(!hasMasterEffects()||c?.state!=='running')return;
+ if((!hasMasterEffects()&&!masterStepsUsed())||c?.state!=='running')return;
  if(!masterFx){
    masterFx=buildMasterFx(c);
-   synthAnalyser.disconnect(c.destination);
+   synthAnalyser.disconnect(masterOutput);
    synthAnalyser.connect(masterFx.input);
    for(const item of [...videoDecks,...audioBank,...loopDecks])if(item?.el)routeMasterMedia(item.el);
    if(audioPeek)routeMasterMedia(audioPeek);
@@ -3424,14 +3529,16 @@ function wakeSynth(){
      synthMix=synthContext.createGain();synthMix.gain.value=.62;
      const limiter=synthContext.createDynamicsCompressor();limiter.threshold.value=-11;limiter.ratio.value=8;
      synthAnalyser=synthContext.createAnalyser();synthAnalyser.fftSize=256;
-     synthMix.connect(limiter).connect(synthAnalyser).connect(synthContext.destination);
+     masterOutput=synthContext.createGain();masterOutput.connect(synthContext.destination);
+     synthMix.connect(limiter).connect(synthAnalyser).connect(masterOutput);
      synthMeterData=new Float32Array(synthAnalyser.fftSize);
      synthSamples=synthNames.map((_,i)=>synthesize(i,synthContext));
      for(let i=0;i<6;i++){synthChannels[i]=synthContext.createGain();synthChannels[i].connect(synthMix)}syncAudioBank();
    }
    if(synthContext.state==='suspended'){
      void synthContext.resume().then(ensureMasterEffects).catch(()=>{if(hasMasterEffects())masterFxStatus('Audio effects could not start in this browser.');});
-   }else if(hasMasterEffects())ensureMasterEffects();
+   }else if(hasMasterEffects()||masterStepsUsed())ensureMasterEffects();
+   if(masterStepsUsed())loadMasterBuffer();
    return true;
  }catch(e){return false}
 }
@@ -3956,7 +4063,7 @@ function validArrangement(a){
  const ids=new Set();
  for(const x of a.sets){
   if(!x||!barInt(x.id,1,16)||ids.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>48||
-     (x.color!=null&&!barInt(x.color,0,15))||(x.copyColor!=null&&!barInt(x.copyColor,0,15))||!barInt(x.length,1,32)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||
+     (x.color!=null&&!barInt(x.color,0,15))||(x.copyColor!=null&&!barInt(x.copyColor,0,15))||!barInt(x.length,1,32)||!barArray(x.grid,16,r=>barArray(r,x.length,savedBarCell))||(x.masterSteps!=null&&!barArray(x.masterSteps,x.length,masterStepValid))||
      !barArray(x.cues,16,c=>c===null||(Array.isArray(c)&&c.length===4&&barInt(c[0],0,3)&&barNumber(c[1],0,100)&&
        (c[2]===null||barArray(c[2],10,v=>v===null||barNumber(v,0,1e8)))&&(c[3]===null||barArray(c[3],10,v=>v===null||barNumber(v,0,1))))))return false;
   ids.add(x.id);
@@ -4122,7 +4229,7 @@ function saveBarDialog(existing=null,initialMode="new",initialId=null){
    state.cueOverrides[i].some(Number.isFinite)?state.cueOverrides[i].slice():null,
    state.cueFractions[i].some(Number.isFinite)?state.cueFractions[i].slice():null,
   ]:null);
-  snapshot={length,grid,cues};
+  const fx=state.masterSteps.slice(start,start+length);snapshot={length,grid,cues,...(fx.some(Boolean)?{masterSteps:fx}:{})};
  }
  let selected=Array.from({length:16},(_,i)=>i+1).find(id=>!arrangement.sets.some(s=>s.id===id))||null;
  let page=selected>8?1:0;
@@ -4380,6 +4487,7 @@ function loadSequenceBarSet(){
  checkpoint();stopCuePreview();
  const set=choice.set;
  state.grid=set.grid.map(row=>Array.from({length:32},(_,i)=>row[i]||''));
+ state.masterSteps=defaultMasterSteps().map((_,i)=>set.masterSteps?.[i]??null);
  set.cues.forEach((cue,lane)=>{
   if(!cue)return;
   if(cue[0]!==state.assign[lane])reassignLaneVideo(lane,cue[0],false);
@@ -4455,7 +4563,7 @@ function arrangementTick(missed){
  clickBeat(offset);pulseLiveVfx(offset);
  $('clockPos').textContent=String(Math.floor(run.step/16)+1).padStart(2,'0')+'.'+String(Math.floor(run.step%16/4)+1).padStart(2,'0');
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&laneSilent(item.owner))stopLoop(i)});
- triggerStepWithChoke(entry.set.grid,offset,entry.set.cues);
+ triggerMasterStep(entry.set.masterSteps?.[offset]);triggerStepWithChoke(entry.set.grid,offset,entry.set.cues);
  run.step++;
 }
 function startBarPlayback(entries,loop,audition=null){
@@ -5519,15 +5627,21 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  function copyRulerSteps(from,to,count,move=false){
   if(!mayEdit()||from===to||from<0||to<0||count<1||Math.max(from,to)+count>32)return false;
-  const rows=state.grid.map(row=>row.slice(from,from+count));
+  const rows=state.grid.map(row=>row.slice(from,from+count)),fx=state.masterSteps.slice(from,from+count);
   if(!move){
-   if(!overwriteStepBlock(rows,0,to))return false;
+   const changed=fx.some((v,i)=>JSON.stringify(v)!==JSON.stringify(state.masterSteps[to+i]));
+   const notes=overwriteStepBlock(rows,0,to);if(!notes&&!changed)return false;
+   if(!notes)checkpoint();
+   fx.forEach((v,i)=>state.masterSteps[to+i]=v);
    toast(count===1?'Replaced step '+(to+1)+' across all lanes.':'Replaced '+count+' loop steps across all lanes.');
    return true;
   }
-  if(!rows.some(row=>row.some(Boolean))){toast('There are no hits to copy in that selection.');return false;}
+  if(!rows.some(row=>row.some(Boolean))&&!fx.some(Boolean)){toast('No hits or effects in that selection.');return false;}
 
   checkpoint();
+  const dest=state.masterSteps.slice(to,to+count);
+  fx.forEach((v,i)=>{if(v)state.masterSteps[from+i]=dest[i];});
+  fx.forEach((v,i)=>{if(v)state.masterSteps[to+i]=v;});
   rows.forEach((row,r)=>row.forEach((v,i)=>{if(v){if(move)state.grid[r][from+i]=state.grid[r][to+i];state.grid[r][to+i]=v;}}));
   toast(count===1?(move?'Moved step ':'Copied step ')+(from+1)+' to '+(to+1)+' across all lanes.':'Copied '+count+' loop steps across all lanes. Undo is available.');
   return true;
@@ -6302,6 +6416,7 @@ window.addEventListener('pagehide',()=>redockEditor());
 .rack-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px;margin:10px 0}.rack-tile{min-width:0;display:grid;gap:3px;text-align:left;padding:6px;min-height:60px}.rack-tile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rack-tile small{opacity:.7}.rack-tile[aria-pressed=true]{border-color:#f6bf58;outline:1px solid #f6bf58}.rack-tile.slot-drop-hover{outline:2px solid #fff}#rackURL{flex:1;min-width:120px}
 .stutter-step label{display:flex;align-items:center;gap:7px;min-height:30px}.stutter-step select{min-width:100px}.stutter-step .muted{margin:5px 0}.step.stutter-on::after{content:'·';position:absolute;top:0;right:2px;color:#ffe485;font-weight:900;line-height:1}.step.stutter-on{box-shadow:inset 0 -2px #e8ba5b}
 .seq .matrix{grid-template-columns:99px minmax(0,1fr)}.lane .lane-solo{padding:0 2px;flex:none;color:#a6bbc4}.lane .lane-solo.active{background:#f2d375;color:#1b1913;border-radius:3px}.lane.lane-inaudible .lane-key,.lane.lane-inaudible .lane-source{opacity:.55}
+.step-label.master-step-on{color:#ffdc7f;box-shadow:inset 0 -2px #e8ba5b}
 </style><script src="beat-lab.js?v=preset-lock-1"></script><script>
 {
  const share=document.getElementById("blShare");
