@@ -549,10 +549,11 @@ const classicLoops=Object.freeze({
 const validClassic=id=>typeof id==='string'&&Object.hasOwn(classicLoops,id);
 const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i]&&!loopDecks[i].remote)||missingLoops.has(i);
 let audioPeek=null,audioPeekTimer=null;
-const loopStep=v=>/^[G-P](?:10|[0-9])?$/.test(v)||/^[A-F]0$/.test(v);
-const audioStep=v=>/^[A-P](?:10|[0-9])?$/.test(v);
+const loopStep=v=>/^[G-P](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
+const audioStep=v=>/^[A-P](?:10|[0-9])?$/.test(v)||Boolean(readStutter(v));
 const audioEvents=[...audioLetters].flatMap(a=>[a,...Array.from({length:audioCueCount},(_,n)=>a+(n+1)),a+'0']);
 function audioEventLabel(event){
+ event=dryStep(event);
  const letter=event[0],cue=event.slice(1),loop=state.soundModes[audioLetters.indexOf(letter)]?.loop;
  return (loop?'Loop ':'Sample ')+letter+(cue==='0'?' · Stop':cue?' · Cue '+cue:loop?' · Start':'');
 }
@@ -569,6 +570,7 @@ function stopLoop(i){
  if(item){item.owner=null;item.el.pause();}
 }
 function syncLoopMix(){
+ syncStutterVolumes();
  for(const [i,item] of loopDecks.entries())if(item){
   if(masterFx)routeMasterMedia(item.el);
   const cfg=state.loopMix[i];
@@ -954,7 +956,7 @@ function setGeneratedLane(grid,lane,row){
  if(lanePresetLocked(lane))return;
  grid[lane]=row;
  if(!row.some(Boolean))return;
- state.lanePaints[lane]=row.find(Boolean);
+ state.lanePaints[lane]=dryStep(row.find(Boolean));
  if(lane===state.lane&&state.paint!=='erase')state.paint=savedLaneBrush(lane);
 }
 function retargetLaneSteps(row,kind,target,videoCue){
@@ -1027,19 +1029,20 @@ function renderMatrix(){
  const inRange=frame?(i=>i>=frame.start&&i<frame.end):stepInLoop;
  matrix.inert=!!frame;
  matrix.setAttribute('aria-readonly',String(!!frame));
- let h=sequenceBarHeadings()+(frame?'':loopBracketMarkup())+'<div class="matrix-heading label" style="padding-top:5px">Lane / source</div>'+stepRulerMarkup(frame,current);for(let r=0;r<16;r++){let slot=frame?.entry.set.cues[r]?.[0]??state.assign[r],c=color(slot),sample=!frame&&oneShotEvent(savedLaneBrush(r))?savedLaneBrush(r)[0]:'',sourceLabel=sample?'Sample '+sample:'Video '+(slot+1),locked=!frame&&lanePresetLocked(r);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneShortcut(r)+'">▷</button><button type="button" class="lane-key" data-lane-key="'+r+'" aria-label="Remap lane '+(r+1)+' shortcut: '+laneShortcut(r)+'" title="Click to remap '+laneShortcut(r)+'">'+laneKeyLabel(r)+'</button><button type="button" class="lane-source '+(locked?'preset-locked':'')+'" data-lane-source="'+r+'" aria-label="Assign source for lane '+(r+1)+', current '+sourceLabel+(locked?', locked across beat presets':'')+'" title="'+(locked?'Locked across beat presets. Click to change source or unlock.':'Assign video or sample')+'" '+(barRun?'disabled':'')+'>'+(sample||'0'+(slot+1))+(locked?'<span class="lane-lock-dot" aria-hidden="true"></span>':'')+'</button><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+Array.from({length:32},(_,i)=>sourceGrid[r][i]||'').map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(!frame&&r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===current?'current ':'')+(!inRange(i)?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+'">'+v+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;$('matrix').querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;focusPaintLane(r);state.source=state.assign[r];state.ins='lane';renderAll()});$('matrix').querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();playRipperPad(+el.dataset.laud)});
+ let h=sequenceBarHeadings()+(frame?'':loopBracketMarkup())+'<div class="matrix-heading label" style="padding-top:5px">Lane / source</div>'+stepRulerMarkup(frame,current);for(let r=0;r<16;r++){let slot=frame?.entry.set.cues[r]?.[0]??state.assign[r],c=color(slot),sample=!frame&&oneShotEvent(savedLaneBrush(r))?savedLaneBrush(r)[0]:'',sourceLabel=sample?'Sample '+sample:'Video '+(slot+1),locked=!frame&&lanePresetLocked(r);h+='<div class="lane '+(state.lane===r?'selected':'')+'" style="--deck:'+c+'" data-lane="'+r+'"><button class="lane-audition" data-laud="'+r+'" title="Audition pad '+laneKeys[r]+'" aria-keyshortcuts="'+laneShortcut(r)+'">▷</button><button type="button" class="lane-key" data-lane-key="'+r+'" aria-label="Remap lane '+(r+1)+' shortcut: '+laneShortcut(r)+'" title="Click to remap '+laneShortcut(r)+'">'+laneKeyLabel(r)+'</button><button type="button" class="lane-source '+(locked?'preset-locked':'')+'" data-lane-source="'+r+'" aria-label="Assign source for lane '+(r+1)+', current '+sourceLabel+(locked?', locked across beat presets':'')+'" title="'+(locked?'Locked across beat presets. Click to change source or unlock.':'Assign video or sample')+'" '+(barRun?'disabled':'')+'>'+(sample||'0'+(slot+1))+(locked?'<span class="lane-lock-dot" aria-hidden="true"></span>':'')+'</button><button class="lane-mute '+(state.mutes[r]?'active':'')+'" data-lmute="'+r+'" title="Mute lane">M</button></div><div class="steps" style="--deck:'+c+'">'+Array.from({length:32},(_,i)=>sourceGrid[r][i]||'').map((v,i)=>'<button class="step '+(v?'filled ':'')+(audioStep(v)?'audio-event ':'')+(readStutter(v)?'stutter-on ':'')+(!frame&&r===state.lane&&i===state.step&&state.ins==='step'?'selected ':'')+(state.playing&&i===current?'current ':'')+(!inRange(i)?'outside':'')+'" data-r="'+r+'" data-c="'+i+'" aria-label="Lane '+laneKeys[r]+', step '+(i+1)+(audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+(readStutter(v)?', stutter':'')+'">'+dryStep(v)+'</button>').join('')+'</div>'}$('matrix').innerHTML=h;$('matrix').querySelectorAll('[data-lane]').forEach(el=>el.onclick=()=>{let r=+el.dataset.lane;focusPaintLane(r);state.source=state.assign[r];state.ins='lane';renderAll()});$('matrix').querySelectorAll('[data-laud]').forEach(el=>el.onclick=e=>{e.stopPropagation();playRipperPad(+el.dataset.laud)});
  $('matrix').querySelectorAll('[data-lane-key]').forEach(el=>el.onclick=e=>{e.stopPropagation();openLaneKey(+el.dataset.laneKey)});
- $('matrix').querySelectorAll('[data-lane-source]').forEach(el=>el.onclick=e=>{e.stopPropagation();openLaneSource(+el.dataset.laneSource)});$('matrix').querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];renderMatrix()});$('matrix').querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}});window.ripperStepSelection?.render()}
+ $('matrix').querySelectorAll('[data-lane-source]').forEach(el=>el.onclick=e=>{e.stopPropagation();openLaneSource(+el.dataset.laneSource)});$('matrix').querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];syncStutterVolumes();renderMatrix()});$('matrix').querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}});window.ripperStepSelection?.render()}
 function focusStepCue(event){if(/^([1-9]|10)$/.test(event))state.segment=Number(event)}
-function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;focusPaintLane(r);state.source=state.assign[r];state.step=c;state.ins='step';focusStepCue(state.grid[r][c]);renderPalette();b.textContent=state.grid[r][c];b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));$('matrix').querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
+function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;focusPaintLane(r);state.source=state.assign[r];state.step=c;state.ins='step';focusStepCue(state.grid[r][c]);renderPalette();b.textContent=dryStep(state.grid[r][c]);b.classList.toggle('stutter-on',Boolean(readStutter(state.grid[r][c])));b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));$('matrix').querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
 
 function field(label,html){return '<div class="field"><span class="label">'+label+'</span>'+html+'</div>'}
 function renderInspector(){document.querySelectorAll('[data-ins]').forEach(b=>b.classList.toggle('active',b.dataset.ins===state.ins));let s=sources[state.source],r=state.lane,c=state.step;let badge=state.ins==='source'?'SOURCE 0'+(state.source+1):state.ins==='step'?'STEP '+String(c+1).padStart(2,'0'):'LANE '+laneKeys[r];$('insBadge').textContent=badge;
 if(state.ins==='source'){$('inspector').innerHTML='<div class="detail-title" style="color:'+color(state.source)+'">'+catalogEscape(s.name)+'</div><div class="detail-sub">'+catalogEscape(s.detail)+' · Video source 0'+(state.source+1)+'</div>'+field('Source BPM',ytTempoOption(state.source)+'<input type="number" id="srcBpm" data-source-bpm="'+state.source+'" value="'+sourceBpmDisplay(state.source)+'" min="30" max="300" step="0.1" aria-label="Video '+(state.source+1)+' source BPM">'+bpmScaleMarkup(state.source)+sourceBpmFader(state.source))+rateReadout(state.source)+(videoDecks[state.source]?.kind==='file'?'<button type="button" class="small" id="srcLoopFit">Video Loop Fit</button>':'')+field('Role','<select><option>Music</option><option>Speech</option><option>Visual</option></select>')+videoVolumeFader(state.source)+field('Tempo master','<select id="syncMaster"><option>Sequencer</option><option>Video 1</option><option>Video 2</option><option>Video 3</option><option>Video 4</option></select><p class="tiny muted">Speed = Master BPM ÷ Source BPM. Halving Source BPM requests a faster clip; doubling it requests a slower clip. Edit Master BPM to return to the sequencer clock.</p>')+'<div class="field-actions"><button onclick="actions.randomCue()">Random cues</button><button onclick="actions.load()">Replace media</button></div>';$('srcBpm').onchange=e=>editTempo(state.source,e.target);if($('srcLoopFit'))$('srcLoopFit').onclick=()=>openVideoLoopFit(state.source);$('syncMaster').selectedIndex=state.tempoSource+1;$('syncMaster').onchange=e=>setMasterBpm(getMasterBpm(),e.target.selectedIndex-1);renderTempoRates(state.source);return}
 let cs=color(state.assign[r]);let srcButtons='<div class="source-select">'+sources.map((_,i)=>'<button style="--deck:'+color(i)+'" data-assign="'+i+'" class="'+(i===state.assign[r]?'active':'')+'">0'+(i+1)+'</button>').join('')+'</div>';
-if(state.ins==='step'){let v=state.grid[r][c];$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses either a numbered segment of the lane’s video source or an independent sample or loop.</div>';$('eventType').onchange=e=>{checkpoint();state.grid[r][c]=e.target.value;focusStepCue(e.target.value);renderMatrix();renderCue()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
+if(state.ins==='step'){let v=dryStep(state.grid[r][c]);$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses either a numbered segment of the lane’s video source or an independent sample or loop.</div>';$('eventType').onchange=e=>{checkpoint();const old=readStutter(state.grid[r][c]),next=e.target.value;state.grid[r][c]=old&&/^[A-P](?:10|[1-9])?$/.test(next)?encodeStutter(next,old[2],old[3],old[4]):next;focusStepCue(next);renderMatrix();renderInspector();renderCue()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
 else{$('inspector').innerHTML='<div class="detail-title" style="color:'+cs+'">Pad '+laneKeys[r]+'</div><div class="detail-sub">Lane '+String(r+1).padStart(2,'0')+' · '+catalogEscape(sources[state.assign[r]].name)+'</div>'+field('Assigned video source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'"><div class="readouts"><div class="readout"><small>POSITION</small><strong id="posRead">'+state.pos[r].toFixed(2)+'%</strong></div><div class="readout"><small>TIMECODE</small><strong id="timeRead">'+fmt(state.pos[r]/100*sources[state.assign[r]].duration)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.audition()">▷ Audition</button><button onclick="actions.capture()">Capture cue</button><button onclick="actions.randomCue()">⤨ Random cue</button><button onclick="actions.resetCue()">Reset cue</button></div><div class="inspect-section"><h4>Lane controls</h4>'+field('Keyboard / MIDI trigger','<div class="readouts"><div class="readout"><small>PAD</small><strong>'+laneKeys[r]+'</strong></div><div class="readout"><small>MIDI</small><strong>Note '+(60+r)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.remap()">Remap</button><button onclick="actions.muteLane()">'+(state.mutes[r]?'Unmute':'Mute lane')+'</button></div></div>'}
-if(state.ins==='step'&&audioStep(state.grid[r][c])){const event=state.grid[r][c],button=document.createElement('button');button.type='button';button.textContent='Edit '+event[0]+' sound cues';button.onclick=()=>audioSetup(audioLetters.indexOf(event[0]),Number(event.slice(1))||1);$('inspector').querySelector('.field-actions')?.prepend(button);}
+if(state.ins==='step'&&audioStep(state.grid[r][c])){const event=dryStep(state.grid[r][c]),button=document.createElement('button');button.type='button';button.textContent='Edit '+event[0]+' sound cues';button.onclick=()=>audioSetup(audioLetters.indexOf(event[0]),Number(event.slice(1))||1);$('inspector').querySelector('.field-actions')?.prepend(button);}
+if(state.ins==='step')renderStutterInspector(r,c);
 document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{reassignLaneVideo(r,+b.dataset.assign);state.source=state.assign[r];renderAll()});$('cuePos').oninput=e=>{state.pos[r]=+e.target.value;if($('posRead'))$('posRead').textContent=state.pos[r].toFixed(2)+'%';if($('timeRead'))$('timeRead').textContent=fmt(state.pos[r]/100*sources[state.assign[r]].duration);renderCue()}}
 function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,32-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
@@ -1261,7 +1264,7 @@ function togglePlay(automatic=false){
  window.ripperBeatNav?.reset();
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
- if(state.playing){clockDue=performance.now();runClock()}
+ if(state.playing){primeStutters(state.grid);for(const entry of barRun?.entries||[])primeStutters(entry.set.grid);clockDue=performance.now();runClock()}
  else{endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
@@ -2210,7 +2213,7 @@ vfxRate.onchange=refreshLiveVfx;
 reduceVfxMotion.addEventListener?.('change',refreshLiveVfx);
 
 function laneButton(attr,lane){return $('matrix').querySelector('['+attr+'="'+lane+'"]')}
-function oneShotEvent(value){return /^[A-F](?:10|[1-9])?$/.test(value)}
+function oneShotEvent(value){return /^[A-F](?:10|[1-9])?$/.test(dryStep(value))}
 function openLaneSource(lane){
  if(barRun){toast('Stop Arrange playback before reassigning a lane.');return}
  const brush=savedLaneBrush(lane),chosen=oneShotEvent(brush)?brush[0]:'';
@@ -2831,7 +2834,116 @@ function applyCrossChoke(group,index){
   loopDecks.forEach((_,i)=>stopLoop(i));
  }
 }
+// Store the effect with the note so drag, copy, bar sets and archives carry both.
+const stutterPattern=/^([A-P](?:10|[1-9])?)~(8|16|32|64)\.([1-4])\.(0|[1-9][0-9]?|100)$/;
+const stutterSteps=[8,16,32,64];
+const readStutter=value=>typeof value==='string'?stutterPattern.exec(value):null;
+const dryStep=value=>readStutter(value)?.[1]??value;
+const encodeStutter=(note,rate,length,mix)=>note+'~'+rate+'.'+length+'.'+mix;
+const stutterActive=new Map(),stutterBuffers=new WeakMap();
+function stutterItem(i){return i<factoryPadCount?audioBank[i]:loopDecks[i-factoryPadCount];}
+function stutterBuffer(i){
+ const item=stutterItem(i);
+ return item?stutterBuffers.get(item)?.buffer:i<factoryPadCount&&fallbackSound(i)?synthSamples?.[i]:null;
+}
+function warmStutter(i){
+ const item=stutterItem(i),src=item?.el?.currentSrc||item?.el?.src,ctx=synthContext;
+ if(!src||!ctx||item.cloudPending||stutterBuffers.has(item))return;
+ const rec={};stutterBuffers.set(item,rec);
+ rec.job=(async()=>{
+  const response=await fetch(src,{credentials:'same-origin',signal:AbortSignal.timeout(8000)});
+  if(!response.ok||!response.body)throw Error('Missing media');
+  const chunks=[],reader=response.body.getReader();let size=0;
+  try{
+   for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>12*1024*1024)throw Error('Sample exceeds the stutter cache limit');chunks.push(value);}
+  }finally{await reader.cancel().catch(()=>{});}
+  rec.buffer=await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+ })().catch(()=>{rec.failed=true;});
+}
+function primeStutters(grid){
+ const slots=new Set();
+ grid.forEach(row=>row.forEach(v=>{const fx=readStutter(v);if(fx)slots.add(audioLetters.indexOf(fx[1][0]));}));
+ slots.forEach(warmStutter);
+}
+function cancelStutter(i){
+ const voice=stutterActive.get(i);if(!voice)return;
+ stutterActive.delete(i);
+ for(const src of voice.nodes)try{src.stop()}catch{}
+ try{voice.output.disconnect()}catch{}
+}
+function stutterVolume(i){
+ if(window.ripperBeatLab?.isGroupMuted?.('backing'))return 0;
+ const mix=i<factoryPadCount?{mute:audioBankMuted(i),volume:state.sampleVolume[i]}:state.loopMix[i-factoryPadCount];
+ return mix.mute?0:mix.volume/100;
+}
+function syncStutterVolumes(){
+ for(const [i,voice] of stutterActive){
+  if(voice.lane!=null&&state.mutes[voice.lane])cancelStutter(i);
+  else voice.output.gain.value=stutterVolume(i);
+ }
+}
+function stutterTiming(bpm,rate,steps){return {pulse:240/(bpm*rate),length:15/bpm*steps};}
+function playStutter(i,cue,fx,lane,manual){
+ if(!Number(fx[4])||!wakeSynth())return false;
+ const buffer=stutterBuffer(i);if(!buffer){warmStutter(i);return false;}
+ const vol=stutterVolume(i);if(!vol)return false;
+ stopSound(i);if(!manual)applyCrossChoke('audio');
+ const ctx=synthContext,t=ctx.currentTime+.004,rate=soundRate(i,getMasterBpm()),part=getAudioOffset(i,cue,buffer.duration);
+ const {pulse,length}=stutterTiming(getMasterBpm(),Number(fx[2]),Number(fx[3]));
+ const wet=+fx[4]/100,loop=!manual&&state.soundModes[i].loop;
+ const output=ctx.createGain();output.gain.value=vol;output.connect(synthMix);
+ const voice={nodes:new Set(),output,lane:manual?null:lane};stutterActive.set(i,voice);
+ function add(start,offset,seconds,gain,looping=false,splice=false){
+  if(seconds<=.0005||(!gain&&!looping))return;
+  const src=ctx.createBufferSource(),edge=ctx.createGain();src.buffer=buffer;src.playbackRate.value=rate;src.loop=looping;
+  src.connect(edge).connect(output);voice.nodes.add(src);
+  const a=edge.gain;
+  if(splice){const f=Math.min(.004,seconds/3);a.setValueAtTime(0,start);a.linearRampToValueAtTime(gain,start+f);a.setValueAtTime(gain,start+seconds-f);a.linearRampToValueAtTime(0,start+seconds);}
+  else{a.setValueAtTime(gain,start);if(voice.looping){a.setValueAtTime(gain,t+length);a.linearRampToValueAtTime(1,t+length+.005);}}
+  src.onended=()=>{voice.nodes.delete(src);src.disconnect();edge.disconnect();if(!voice.nodes.size&&stutterActive.get(i)===voice){output.disconnect();stutterActive.delete(i);}};
+  src.start(start,offset);if(!looping)src.stop(start+seconds);
+ }
+ const content=(buffer.duration-part)/rate;
+ for(let d=0;d<length-.001;d+=pulse)add(t+d,part,Math.min(pulse,length-d,content),wet,false,true);
+ if(loop){
+  voice.looping=true;add(t,part,Infinity,1-wet,true);
+ }else if(wet<1){
+  add(t,part,manual?Math.min(.9,content):content,1-wet);
+ }
+ return true;
+}
+function renderStutterInspector(r,c){
+ const value=state.grid[r][c],note=dryStep(value);
+ if(!/^[A-P](?:10|[1-9])?$/.test(note))return;
+ const previous=readStutter(value);
+ const div=document.createElement('section');div.className='inspect-section stutter-step';
+ div.innerHTML='<h4>Step FX</h4><label><input id="stepStutter" type="checkbox" '+(previous?'checked':'')+'> Stutter</label>'+
+  '<div id="stepStutterValues" '+(previous?'':'hidden')+'><label>Repeat rate <select id="stepStutterRate">'+stutterSteps.map(n=>'<option value="'+n+'">1/'+n+'</option>').join('')+'</select></label>'+
+  '<label>Length <select id="stepStutterLen">'+[1,2,3,4].map(n=>'<option value="'+n+'">'+n+(n===1?' step':' steps')+'</option>').join('')+'</select></label>'+
+  '<label>Mix <input id="stepStutterMix" type="range" min="0" max="100" step="1"><output id="stepStutterPercent"></output></label>'+
+  '<button type="button" class="small" id="stepStutterHear">Audition stutter</button><p class="tiny muted" id="stepStutterNote" role="status">Repeats this sound in time, not the whole mix.</p></div>';
+ $('inspector').append(div);
+ const on=$('stepStutter'),rate=$('stepStutterRate'),len=$('stepStutterLen'),mix=$('stepStutterMix'),label=$('stepStutterPercent'),slot=audioLetters.indexOf(note[0]);
+ rate.value=previous?.[2]||'32';len.value=previous?.[3]||'2';mix.value=previous?.[4]||'100';
+ const repaint=()=>label.textContent=mix.value+'%';repaint();mix.oninput=repaint;
+ const save=()=>{
+  const next=on.checked?encodeStutter(note,rate.value,len.value,mix.value):note;
+  if(next!==state.grid[r][c]){checkpoint();state.grid[r][c]=next;renderMatrix();}
+  $('stepStutterValues').hidden=!on.checked;
+  if(on.checked)warmStutter(slot);
+ };
+ on.onchange=rate.onchange=len.onchange=mix.onchange=save;
+ $('stepStutterHear').onclick=async()=>{
+  if(wakeSynth()){warmStutter(slot);await stutterBuffers.get(stutterItem(slot))?.job;}
+  if(!$('stepStutterHear')||!div.isConnected)return;
+  const fx=readStutter(state.grid[r][c]);
+  if(fx&&playStutter(slot,Number(note.slice(1))||0,fx,r,true))$('stepStutterNote').textContent='Playing stutter at '+getMasterBpm()+' BPM.';
+  else $('stepStutterNote').textContent='Stutter needs an audible, decodable sample and mix above 0%.';
+ };
+}
+
 function triggerStepWithChoke(grid,step,cues=null){
+ syncStutterVolumes();
  const mode=chokeSelect.value, late=[];
  for(let lane=0;lane<grid.length;lane++){
   const event=grid[lane][step];if(!event)continue;
@@ -2851,8 +2963,14 @@ function triggerAudio(index,manual,cue=0){
 }
 function triggerLane(lane,event,manual,barCue=null){
   if(state.mutes[lane]||!event)return;
+  const fx=readStutter(event);
+  if(fx){
+   event=fx[1];const i=audioLetters.indexOf(event[0]);
+   if(playStutter(i,Number(event.slice(1))||0,fx,lane,manual))return;
+  }
   if(audioStep(event)){
    const i=audioLetters.indexOf(event[0]),cue=event.slice(1);
+   cancelStutter(i);
    if(cue==='0')stopSound(i);
    else if(i>=factoryPadCount)triggerLoop(i-factoryPadCount,cue,lane,manual);
    else if(manual&&cue)previewAudio(i,Number(cue));
@@ -3244,6 +3362,7 @@ document.addEventListener('play',e=>{
 },true);
 const synthActive=new Set(),synthChannels=[],synthSoundFiles=[];
 function stopSound(slot){
+ cancelStutter(slot);
  if(slot>=factoryPadCount){stopLoop(slot-factoryPadCount);return;}
  audioBank[slot]?.el?.pause();const el=synthSoundFiles[slot];if(el){el.onloadedmetadata=null;el.pause();}
  for(const node of synthActive)if(node.ripperSlot===slot)try{node.stop()}catch{}
@@ -3260,6 +3379,7 @@ function synthSoundFile(i){
 }
 function audioBankMuted(i){return state.sampleMute[i]||(state.sampleSolo.some(Boolean)&&!state.sampleSolo[i])}
 function syncAudioBank(){
+ syncStutterVolumes();
   for(let i=0;i<6;i++){
     const gain=(window.ripperBeatLab?.isGroupMuted?.('backing')||audioBankMuted(i))?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100));
     for(const el of [audioBank[i]?.el,synthSoundFiles[i]])if(el){
@@ -3334,6 +3454,7 @@ function playSynth(i,offset=0,preview=false){
  src.start(0,Math.min(offset,Math.max(0,src.buffer.duration-.012)));if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);
 }
 function stopSynth(){
+ for(const i of stutterActive.keys())cancelStutter(i);
  for(const el of synthSoundFiles)if(el){el.onloadedmetadata=null;el.pause();}
  for(const n of synthActive){try{n.stop()}catch{}}
  synthActive.clear();
@@ -3519,7 +3640,7 @@ function installSignalForgeSound(i,item){
 }
 const amenPadNames=['Kick','Main Snare','Short Hat','Ghost Snare','Long Hat','Eighth-Note Fill'];
 const amenPatterns=[{"name":"Pocket Slash","hint":"Classic backbeat and ghost hits","hits":[[0,3,7,10,16,19,23,26,29],[4,12,20,28],[0,2,4,6,8,10,12,14,16,18,20,22,24,26,28],[6,9,15,22,25],[11,27],[30]]},{"name":"Half-Speed Lurch","hint":"Half-time feel","hits":[[0,7,11,16,21,24,27],[8,24],[2,4,6,10,12,14,18,20,22,26,28],[5,15,19,23,29],[3,12,19,27],[30]]},{"name":"Ghost Ladder","hint":"Busy ghost snares","hits":[[0,3,8,11,16,18,24,27],[4,12,20,28],[0,2,5,7,8,11,13,16,18,21,23,24,27,29],[1,3,6,9,10,14,17,19,22,25,26,29],[6,14,22],[30]]},{"name":"Hat Switch","hint":"Short and long hats","hits":[[0,6,9,14,16,18,22,25],[4,11,20,27],[0,1,3,5,6,9,11,13,16,17,19,21,22,25,27,29],[7,15,23,28],[2,7,10,14,18,23,26],[30]]},{"name":"Split-Snare Relay","hint":"Displaced snare accents","hits":[[0,5,8,13,16,20,23,27],[3,7,12,21,26,29],[0,2,4,6,8,10,13,15,16,18,20,22,24,26,28],[1,6,10,14,17,19,24,28],[11,25],[14,30]]},{"name":"Fill Pressure","hint":"Dense turnarounds","hits":[[0,3,6,7,10,13,16,20,21,24,27],[4,9,12,22,25],[0,2,4,6,8,10,12,14,16,18,20,22,24,26],[5,11,13,15,19,23,26,27],[9,17,23],[14,28,30]]}];
-const amenDrumEvent=v=>/^[A-F](?:10|[1-9])?$/.test(v);
+const amenDrumEvent=v=>oneShotEvent(v);
 function amenKitLoaded(){
  return audioBank.every((x,i)=>x?.amenPad===i);
 }
@@ -4510,7 +4631,7 @@ setMode(mode,false);
  }
  sync();
  const isVideoStep=value=>/^([1-9]|10)$/.test(value);
- const isAudioStep=value=>/^[A-F](?:10|[1-9])?$/.test(value);
+ const isAudioStep=value=>oneShotEvent(value);
  function recipeGrid(mode,style,cut){
   const grid=state.grid.map(row=>row.map(cell=>
    loopStep(cell)||mode==='drums'&&isVideoStep(cell)||mode==='video'&&isAudioStep(cell)?cell:''
@@ -5495,6 +5616,13 @@ document.addEventListener('DOMContentLoaded',()=>{
  let transfer=null, clipboardStep='';
  let blockCopy=null;
  const moveButton=by('stepMoveMode'), copyButton=by('stepCopy'), pasteButton=by('stepPaste');
+ const inspectButton=document.createElement('button');
+ inspectButton.type='button';inspectButton.textContent='Inspect step';inspectButton.className='small';
+ inspectButton.setAttribute('aria-pressed','false');
+ inspectButton.title='Select a step without changing its note';
+ moveButton.after(inspectButton);
+ const inspecting=()=>inspectButton.getAttribute('aria-pressed')==='true';
+ inspectButton.onclick=()=>inspectButton.setAttribute('aria-pressed',String(!inspecting()));
  const moving=()=>moveButton.getAttribute('aria-pressed')==='true';
  const selectButton=by('stepBoxMode'), selectionStatus=by('stepSelectionStatus');
  const selectMode=()=>selectButton.getAttribute('aria-pressed')==='true';
@@ -5613,6 +5741,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  },true);
 
  const captureStep=p=>{const value=state.grid[p.r][p.c];if(!value){toast('Choose a filled step to copy.');return}clipboardStep=value;pasteButton.disabled=false;toast('Step copied. Choose a step to paste.');};
+ const inspectModeNow=()=>moving()||inspecting();
  function setStepTarget(p,value){editStep(p.b,value||'erase');renderMatrix();find(p.r,p.c)?.focus({preventScroll:true});}
  function putStep(p,value,from){
   if(!value||!p||from&&(from.grid!==state.grid||state.grid[from.r][from.c]!==value))return;
@@ -5640,7 +5769,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    find(q.r,q.c)?.focus();return;
   }
   if(selectMode()&&(e.key===' '||e.key==='Enter')){swallow();selectBox(p,p);return;}
-  if(moving()&&(e.key===' '||e.key==='Enter')){e.preventDefault();e.stopImmediatePropagation();setStepTarget(p,state.grid[p.r][p.c]);}
+  if((inspectModeNow())&&(e.key===' '||e.key==='Enter')){e.preventDefault();e.stopImmediatePropagation();setStepTarget(p,state.grid[p.r][p.c]);}
  },true);
  matrix.addEventListener('pointermove',e=>{
   if(transfer?.id!==e.pointerId)return;transfer.copy ||= e.altKey;
@@ -5668,7 +5797,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   state.grid[p.r][p.c]=s.value;
   const b=p.b?.isConnected?p.b:find(p.r,p.c);
   if(!b)return;
-  b.textContent=s.value;b.classList.toggle('filled',!!s.value);b.classList.toggle('audio-event',audioStep(s.value));
+  b.textContent=dryStep(s.value);b.classList.toggle('stutter-on',Boolean(readStutter(s.value)));b.classList.toggle('filled',!!s.value);b.classList.toggle('audio-event',audioStep(s.value));
  }
  function applyAlong(s,p){
   if(s.last){
@@ -5696,6 +5825,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(e.button!==0||!e.isPrimary||stroke)return;
   const p=cell(e.target);if(!p)return;
   if(transfer||box||blockCopy)return;
+  if(inspecting()&&!e.altKey&&!e.ctrlKey&&!e.shiftKey){tap={r:p.r,c:p.c,id:e.pointerId,x:e.clientX,y:e.clientY};return;}
   suppressBoxClick=false;
   const bounds=selectedBounds();
   if(e.altKey&&cellIn(bounds,p.r,p.c)){
@@ -5749,7 +5879,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const expectedTap=tap&&tap.r===p.r&&tap.c===p.c;
   tap=null;
   if(e.detail!==0&&!expectedTap)return;
-  if(moving()){setStepTarget(p,state.grid[p.r][p.c]);return;}
+  if(inspectModeNow()){setStepTarget(p,state.grid[p.r][p.c]);return;}
   checkpoint();editStep(p.b,paintForLane(p.r),true);renderMatrix();
  });
  const startDrag=(track,zoom)=>{
@@ -6144,6 +6274,7 @@ window.addEventListener('pagehide',()=>redockEditor());
 #blPatternMode small{display:block;margin-top:.4rem;color:#c5c6cb}
 #blPatternMode select{max-width:100%}
 .rack-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px;margin:10px 0}.rack-tile{min-width:0;display:grid;gap:3px;text-align:left;padding:6px;min-height:60px}.rack-tile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rack-tile small{opacity:.7}.rack-tile[aria-pressed=true]{border-color:#f6bf58;outline:1px solid #f6bf58}.rack-tile.slot-drop-hover{outline:2px solid #fff}#rackURL{flex:1;min-width:120px}
+.stutter-step label{display:flex;align-items:center;gap:7px;min-height:30px}.stutter-step select{min-width:100px}.stutter-step .muted{margin:5px 0}.step.stutter-on::after{content:'·';position:absolute;top:0;right:2px;color:#ffe485;font-weight:900;line-height:1}.step.stutter-on{box-shadow:inset 0 -2px #e8ba5b}
 </style><script src="beat-lab.js?v=preset-lock-1"></script><script>
 {
  const share=document.getElementById("blShare");
