@@ -5012,7 +5012,7 @@ setMode(mode,false);
 </script>
 <script defer src="output-controls.js?v=2"></script><script defer src="layout-controls.js?v=panel-minimize"></script><script defer src="output-popout.js?v=panel-minimize"></script><script defer src="output-brand.js?v=1"></script><script>
 document.addEventListener('DOMContentLoaded',()=>{
- const css=':fullscreen [data-output-brand],#ripperExternalMonitor [data-output-brand]{width:min(1056px,52%,125vh)!important;max-width:none!important;right:2.5%!important;bottom:max(7%,56px)!important;filter:drop-shadow(0 3px 8px #000b)}';
+ const css=':fullscreen [data-output-brand],#ripperExternalMonitor [data-output-brand]{width:min(352px,calc(52% / 3),calc(125vh / 3))!important;max-width:none!important;right:2.5%!important;bottom:max(7%,56px)!important;filter:drop-shadow(0 3px 8px #000b)}';
  const install=doc=>{
   if(doc.getElementById('blFullscreenBrandStyle'))return;
   const style=doc.createElement('style');style.id='blFullscreenBrandStyle';style.textContent=css;doc.head.append(style);
