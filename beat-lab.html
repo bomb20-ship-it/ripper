@@ -1776,7 +1776,66 @@ const shortCode=/^[A-Za-z0-9_-]{16}$/;
 const customKitHost='https://ripper-cloud-kits.davidskiba.chatgpt.site';
 const customKitFragment='#k=';
 const customKitId=hash=>/^#k=([a-f0-9]{32})$/.exec(hash)?.[1];
-const hasRemixHash=h=>h.startsWith(fragment)||h.startsWith(shortFragment)||h.startsWith(customKitFragment);
+const browserSaveFragment='#local=';
+const hasRemixHash=h=>h.startsWith(fragment)||h.startsWith(shortFragment)||h.startsWith(customKitFragment)||h.startsWith(browserSaveFragment);
+const browserSaveId=hash=>/^#local=([a-f0-9]{32})$/.exec(hash)?.[1];
+function browserRemixStore(id,archive){
+ return new Promise((resolve,reject)=>{
+  const mode=archive?'readwrite':'readonly';
+  const unavailable=()=>Error('Browser storage is not available. Use a Kit & Song archive instead.');
+  let opening;
+  try{opening=indexedDB.open('ripper.beat-lab.local-remixes',1);}catch{reject(unavailable());return;}
+  let blocked=false;
+  opening.onblocked=()=>{blocked=true;reject(unavailable());};
+  opening.onerror=()=>reject(unavailable());
+  opening.onupgradeneeded=()=>opening.result.createObjectStore('remixes');
+  opening.onsuccess=()=>{
+   const db=opening.result;
+   if(blocked){db.close();return;}
+   let tx,op;
+   try{
+    tx=db.transaction('remixes',mode);
+    const store=tx.objectStore('remixes');
+    op=archive?store.add(archive,id):store.get(id);
+   }catch{db.close();reject(unavailable());return;}
+   tx.oncomplete=()=>{db.close();resolve(op.result);};
+   tx.onabort=()=>{
+    const error=tx.error||op.error;
+    db.close();
+    reject(error?.name==='QuotaExceededError'?Error('Browser storage is full. Export a Kit & Song archive instead.'):unavailable());
+   };
+  };
+ });
+}
+async function saveBrowserRemixLink(){
+ const archive=await buildArchive(true);
+ const id=crypto.randomUUID().replaceAll('-','');
+ await browserRemixStore(id,archive);
+ // The existing Beat Lab loader suppresses the demo kit when the song query is present.
+ const saved=new URL(location.pathname,location.origin);saved.searchParams.set('song','browser-save');saved.hash=browserSaveFragment+id;
+ return saved.href;
+}
+async function openBrowserRemix(url,guard){
+ const target=new URL(url,location.href),id=browserSaveId(target.hash);
+ if(!id||target.origin!==location.origin||target.pathname!==location.pathname)throw Error('This browser-only link is incomplete.');
+ const local=await browserRemixStore(id);
+ if(!guard())return false;
+ if(!(local instanceof Blob))throw Error('That save isn’t in this browser. Use the same browser profile or open its Kit & Song archive.');
+ const data=await readArchive(local);
+ if(!guard())return false;
+ if(!data.song)throw Error('This browser save does not contain a song.');
+ const presentFiles=videoDecks.some(v=>v?.kind==='file')||audioBank.some(a=>a?.kind==='file')||loopDecks.some(v=>v&&!v.classicId);
+ const before=projectComparable(capture());
+ const entries=()=>[...videoDecks,...audioBank,...loopDecks,...mediaRack], prior=entries();
+ if((presentFiles||before!==projectComparable(cleanSession))&&!confirmInEditor('Open this browser save and replace the current remix?'))return false;
+ const stable=()=>guard()&&entries().every((item,i)=>item===prior[i])&&projectComparable(capture())===before;
+ if(!await installArchive(data,true,stable)){
+  if(guard())throw Error('The remix changed while opening. Nothing was replaced.');
+  return false;
+ }
+ toast('Opened browser save · '+safeName(data.session.pattern));
+ return true;
+}
 const compactMarker='z1.';
 const maxSessionBytes=65536;
 const damagedLink='This remix link is incomplete or damaged. Ask for a fresh Share Remix link.';
@@ -1855,13 +1914,41 @@ async function shareRemix(){
   '<p>This link saves your remix, including its arrangement, mix and effects.</p>'+
   (local?'<p class="muted">Local files and My Cloud links aren’t included. Recipients can reload their own copies in the same slots.</p>':'')+
   '<p class="tiny muted">Anyone with the GitHub link can open this remix.</p>'+
+  '<p><button type="button" id="remixArchiveDownload">Download song with samples</button> <span class="tiny muted">Send the .ripper file to someone else. Linked audio and video stay as links.</span></p><p id="remixArchiveStatus" role="status"></p>'+
   '<p><a href="'+customKitHost+'/custom-kits" target="_blank" rel="noopener noreferrer">Share with custom sounds ↗</a><br><span class="tiny muted">Save a kit in My Kits, then attach it to the remix link you copy here.</span></p>'+
   '<div class="share-remix-actions">'+
   '<button class="primary" type="button" id="remixShareShort" disabled>Copy short link</button>'+
   '<button class="ghost small rgs-full" type="button" id="remixShareCopy" disabled>Copy full link</button></div>'+
+  '<div class="field"><button type="button" id="remixSaveBrowser">Save link for myself</button>'+
+  '<p class="tiny muted">Includes local media. Opens only in this browser profile. Nothing is uploaded.</p>'+
+  '<div id="remixBrowserLinkRow" hidden><label for="remixBrowserLink">Browser-only link</label>'+
+  '<input id="remixBrowserLink" type="text" readonly spellcheck="false"></div><p id="remixBrowserStatus" role="status"></p></div>'+
   '<div class="share-remix-copy" id="rgsLinkField" hidden><label for="remixShareUrl">GitHub link</label>'+
   '<input id="remixShareUrl" type="text" readonly spellcheck="false"></div><p id="shareRemixStatus" role="status"></p>');
  const field=$('remixShareUrl'),button=$('remixShareCopy'),short=$('remixShareShort'),status=$('shareRemixStatus');
+ const localSave=$('remixSaveBrowser'),localField=$('remixBrowserLink'),localStatus=$('remixBrowserStatus');
+ const sameShareDialog=()=>$('dialog').open&&$('remixBrowserLink')===localField;
+ localField.onclick=()=>localField.select();
+ localSave.onclick=async()=>{
+  localSave.disabled=true;localStatus.textContent='Saving kit and song in this browser…';
+  try{
+   const url=await saveBrowserRemixLink();
+   if(!sameShareDialog())return;
+   localField.value=url;$('remixBrowserLinkRow').hidden=false;
+   try{await navigator.clipboard.writeText(url);localStatus.textContent='Browser-only save link copied.';}
+   catch{localField.focus();localField.select();localStatus.textContent='Saved. Copy the selected link with Ctrl+C or ⌘C.';}
+  }catch(e){if(sameShareDialog())localStatus.textContent=e.message||'Could not save this remix in the browser.';}
+  finally{if(sameShareDialog())localSave.disabled=false;}
+ };
+ const exportBtn=$('remixArchiveDownload'),exportStatus=$('remixArchiveStatus');
+ exportBtn.onclick=async()=>{
+  exportBtn.disabled=true;exportStatus.textContent='Packing kit and song…';
+  try{
+   const blob=await buildArchive(true);
+   if($('dialog').open&&$('remixArchiveStatus')===exportStatus)exportStatus.textContent=downloadRipperArchive(blob,true);
+  }catch(e){if($('remixArchiveStatus')===exportStatus)exportStatus.textContent=e.message||'Could not download archive.';}
+  finally{exportBtn.disabled=false;}
+ };
  status.textContent='Preparing link…';
  let url;
  try{url=await preparing;}catch(e){if($('shareRemixStatus')===status)status.textContent=e.message||'Could not create a remix link.';return;}
@@ -1951,7 +2038,9 @@ function installCustomShareSounds(sounds){
 }
 async function openSharedRemix(url,guard=()=>true){
  const turn=++shareOpenToken;
- const custom=new URL(url,location.href).hash.startsWith(customKitFragment)?await readCustomKitShare(url):null;
+ const hash=new URL(url,location.href).hash;
+ if(hash.startsWith(browserSaveFragment))return openBrowserRemix(url,()=>turn===shareOpenToken&&guard());
+ const custom=hash.startsWith(customKitFragment)?await readCustomKitShare(url):null;
  const raw=custom?custom.raw:await readLink(url);
  if(turn!==shareOpenToken||!guard())return false;
  let data;
@@ -2177,6 +2266,15 @@ async function buildArchive(includeSong){
  const session=JSON.parse(capture()),kit=archiveKit(session),song=includeSong?archiveSong(session):null;
  const rack=rackArchiveMeta(includeSong), wanted=new Set(needArchiveSlots(kit,song));
  validateRackArchive(rack,wanted,includeSong);
+ // A link may retain cue/slot assignments even after its local files are gone.
+ // Keep those assignments, and distinguish missing files from malformed archives.
+ const missing=[...wanted].filter(slot=>{
+  if(rackId(slot)>=0)return false;
+  const video=archiveVideo(slot),i=video?Number(slot[1])-1:archiveSlots.indexOf(slot);
+  const entry=video?videoDecks[i]:rackAudioEntry(i);
+  return !(entry?.url||entry?.el?.currentSrc||entry?.el?.src)?.startsWith('blob:');
+ });
+ missing.forEach(slot=>wanted.delete(slot));
  const assets=await Promise.all([...wanted].map(async slot=>{
   const rackIndex=rackId(slot);
   if(rackIndex>=0){const item=mediaRack[rackIndex];return {slot,name:item.name,blob:item.bytes,media:item.media};}
@@ -2186,13 +2284,21 @@ async function buildArchive(includeSong){
   return {slot,name,blob:await archiveBlob(entry,slot),media:video?'video':'audio'};
  }));
  const files=assets.map(({slot,name,blob,media})=>({slot,name,size:blob.size,type:archiveType(media,blob.type)?blob.type:''}));
- const json=new TextEncoder().encode(JSON.stringify({version:1,kit,song,files,...(rack?{rack}:{})}));
+ const json=new TextEncoder().encode(JSON.stringify({version:1,kit,song,files,...(rack?{rack}:{}),...(missing.length?{missing}:{})}));
  if(json.length>archiveHeaderMax)throw Error('The song settings are too large for this archive.');
  if(files.some(f=>!f.size)||files.reduce((n,f)=>n+f.size,12+json.length)>archiveMax)throw Error('Archives can be up to 256 MiB.');
  const header=new Uint8Array(12);
  header.set(new TextEncoder().encode(archiveMagic));
  new DataView(header.buffer).setUint32(8,json.length,true);
- return new Blob([header,json,...assets.map(a=>a.blob)],{type:'application/octet-stream'});
+ const blob=new Blob([header,json,...assets.map(a=>a.blob)],{type:'application/octet-stream'});
+ return Object.assign(blob,{missingSlots:missing});
+}
+function downloadRipperArchive(blob,withSong){
+ const a=document.createElement('a'),url=URL.createObjectURL(blob);
+ a.href=url;a.download=withSong?'Beat Lab - Kit and Song.ripper':'Beat Lab - Kit.ripper';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ const missing=blob.missingSlots||[];
+ return missing.length?'Archive downloaded. Missing files weren’t included. Relink: '+missing.join(', ')+'.':'Archive downloaded.';
 }
 async function readArchive(blob){
  if(blob.size<13||blob.size>archiveMax)throw Error('Choose a Ripper archive under 256 MiB.');
@@ -2206,6 +2312,9 @@ async function readArchive(blob){
  const session=archiveSession(m.kit,m.song); // Validate before allocating media or replacing state.
  const wanted=new Set(needArchiveSlots(m.kit,m.song)),assets=[];
  validateRackArchive(m.rack,wanted,!!m.song);
+ const missing=m.missing??[];
+ if(!Array.isArray(missing)||missing.length>archiveSlots.length+archiveVideoSlots.length||
+  !missing.every(slot=>typeof slot==='string'&&rackId(slot)<0&&wanted.delete(slot)))throw Error('Invalid missing media list.');
  let cursor=12+len;
  for(const f of m.files){
   const i=rackId(f?.slot),media=i>=0?m.rack?.entries[i]?.media:archiveVideo(f?.slot)?'video':'audio';
@@ -2217,7 +2326,7 @@ async function readArchive(blob){
  const rack=m.rack?.entries.map((item,i)=>item?.kind==='file'?{...item,bytes:assets.find(a=>a.slot===rackKey(i)).bytes}:item)||Array(rackSize).fill(null);
  const routed=assets.filter(a=>rackId(a.slot)<0);
  for(const [slot,id] of Object.entries(m.rack?.aliases||{})){const item=rack[rackId(id)];routed.push({slot,label:item.name,bytes:item.bytes,rackOrigin:item});}
- return {session,kit:m.kit,song:m.song,assets:routed,rack,remote:m.rack?.remote||{}};
+ return {session,kit:m.kit,song:m.song,assets:routed,rack,remote:m.rack?.remote||{},missing};
 }
 function stageArchiveVideo(file){
  const url=URL.createObjectURL(file.bytes),el=document.createElement('video');
@@ -2249,6 +2358,16 @@ async function installArchive(data,includeSong,guard){
  stop();
  for(let i=0;i<6;i++)pendingSlotLoads.delete("audio"+i);
  if(includeSong)for(let i=0;i<4;i++)pendingSlotLoads.delete("video"+i);
+ // Missing archive slots must not inherit unrelated sounds from the previous project.
+ for(const slot of data.missing){
+  if(archiveVideo(slot)){
+   if(includeSong){const i=Number(slot[1])-1;disposeMedia(videoDecks[i]);videoDecks[i]=null;}
+  }else{
+   const i=audioLetters.indexOf(slot);
+   if(i<factoryPadCount){disposeMedia(audioBank[i]);audioBank[i]=null;}
+   else{const j=i-factoryPadCount;stopLoop(j);disposeMedia(loopDecks[j]);loopDecks[j]=null;}
+  }
+ }
  // Stage all files first, then replace only the requested parts.
  installCustomShareSounds(ready.filter(a=>!archiveVideo(a.slot)));
  mediaRack.splice(0,rackSize,...data.rack);
@@ -2267,7 +2386,7 @@ async function installArchive(data,includeSong,guard){
   restoreSessionPads(d,[]);
   syncAudioBank();syncLoopMix();syncRelinkSlots();renderAll();
   if(state.view==='mixer')renderMix();
-  close();toast('Kit imported · song unchanged');
+  close();toast('Kit imported · song unchanged'+(data.missing.some(slot=>!archiveVideo(slot))?' · Relink '+data.missing.filter(slot=>!archiveVideo(slot)).join(', '):''));
  }
  // Linked media may be temporarily offline; the local archive still opens.
  const serial=++rackImportSerial,grid=state.grid;
@@ -2298,10 +2417,7 @@ function setupArchiveControls(){
   try{
    const blob=await buildArchive(song);
    if(!alive())return;
-   const a=document.createElement('a'),url=URL.createObjectURL(blob);
-   a.href=url;a.download=song?'Beat Lab - Kit and Song.ripper':'Beat Lab - Kit.ripper';
-   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-   say('Archive downloaded.');
+   say(downloadRipperArchive(blob,song));
   }catch(e){fail(e);}finally{busy(false);}
  };
  buttons[1].onclick=()=>{input.value='';input.click();};
@@ -2313,7 +2429,7 @@ function setupArchiveControls(){
    if(!alive())return;
    data=next;$('archivePreview').hidden=false;buttons[3].hidden=!data.song;
    const audio=data.assets.filter(a=>a.slot.length===1).length;
-   say(input.files[0].name+' · '+audio+' included audio '+(audio===1?'file':'files')+(data.song?' · Song: '+data.session.pattern:' · Kit only')+'. Choose what to replace.');
+   say(input.files[0].name+' · '+audio+' included audio '+(audio===1?'file':'files')+(data.song?' · Song: '+data.session.pattern:' · Kit only')+(data.missing.length?' · Relink '+data.missing.join(', '):'')+'. Choose what to replace.');
   }catch(e){fail(e);}finally{busy(false);}
  };
  const run=includeSong=>async()=>{
@@ -2325,7 +2441,7 @@ function setupArchiveControls(){
 }
 
 function project(){
- dialog('Project and session tools','<section aria-label="Kit and song archive"><strong>Kit &amp; Song Archive</strong><p class="tiny muted">One local .ripper file. Includes the Media Rack and local sounds. Check Include song to keep the arrangement and active video decks. Linked media stays linked.</p><div class="project-actions"><button type="button" id="archiveExport">Export archive</button><button type="button" id="archiveImport">Import archive…</button><label><input id="archiveWithSong" type="checkbox"> Include song</label></div><input hidden id="archiveFile" type="file" accept=".ripper,application/octet-stream"><p id="archiveNote" class="muted" role="status"></p><div id="archivePreview" hidden><button type="button" id="archiveKitLoad">Replace kit only</button> <button type="button" id="archiveSongLoad">Replace kit and song</button></div></section><hr><div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
+ dialog('Project and session tools','<section aria-label="Kit and song archive"><strong>Kit &amp; Song Archive</strong><p class="tiny muted">One .ripper file with the Media Rack and local sounds. Check Include song to keep the arrangement and active video decks. Send the archive to share the files. Linked media stays linked, including any direct cloud URLs you added.</p><div class="project-actions"><button type="button" id="archiveExport">Export archive</button><button type="button" id="archiveImport">Import archive…</button><label><input id="archiveWithSong" type="checkbox"> Include song</label></div><input hidden id="archiveFile" type="file" accept=".ripper,application/octet-stream"><p id="archiveNote" class="muted" role="status"></p><div id="archivePreview" hidden><button type="button" id="archiveKitLoad">Replace kit only</button> <button type="button" id="archiveSongLoad">Replace kit and song</button></div></section><hr><div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
  setupArchiveControls();
  $('openWhoSampled').onclick=()=>window.open('whosampled.html','_blank','noopener');
  const file=$('sessionFile'),field=$('sessionLink'),action=$('sessionDo');
@@ -2405,7 +2521,8 @@ window.addEventListener('DOMContentLoaded',async ()=>{
  try{
   if(hasRemixHash(location.hash)){
    const initialURL=location.href;
-   if(location.hash.startsWith(shortFragment)||location.hash.startsWith(customKitFragment))toast('Opening shared remix…');
+   if(location.hash.startsWith(browserSaveFragment))toast('Opening browser save…');
+   else if(location.hash.startsWith(shortFragment)||location.hash.startsWith(customKitFragment))toast('Opening shared remix…');
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
   if(new URLSearchParams(location.search).get('song')==='signal-relay'){
@@ -4878,7 +4995,7 @@ if(!shell||q('rqMode'))return;
 const key='ripper.beat-lab.mode.v1';
 let mode='studio',studioView=state.view==='perform'?'sequence':state.view, busy=false;
 try{if(localStorage.getItem(key)==='studio')mode='studio'}catch{}
-if(new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s|k)=/.test(location.hash))mode='studio';
+if(new URLSearchParams(location.search).get('song')==='signal-relay'&&!/^#(?:ripper|s|k|local)=/.test(location.hash))mode='studio';
 const switcher=document.createElement('div');switcher.id='rqMode';switcher.setAttribute('role','group');switcher.setAttribute('aria-label','Ripper mode');
 switcher.innerHTML='<button id="rqQuick" type="button">Quick</button><button id="rqStudio" type="button">Studio</button>';
 app.querySelector('.header').append(switcher);
@@ -5267,7 +5384,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script><script defer src="record-loop-beat-lab.js?v=1"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
- const shared=()=>/^#(?:ripper|s|k)=/.test(location.hash);
+ const shared=()=>/^#(?:ripper|s|k|local)=/.test(location.hash);
  if(!button||shared())return;
  let observer,timer,finished=false;
  const finish=()=>{
@@ -6520,7 +6637,7 @@ function openDriveKit(){
    }
    indices.forEach((i,j)=>{
     const item=items[j];
-    disposeMedia(audioBank[i]);audioBank[i]=item.asset?{...good[j],kind:'cloud-kit',cloudAsset:item.asset}:good[j];samples[i]=safeName(item.name);
+    disposeMedia(audioBank[i]);audioBank[i]=item.asset?{...good[j],kind:'cloud-kit',cloudAsset:item.asset}:{...good[j],remote:{media:'audio',kind:'stream',name:safeName(item.name).slice(0,100)||'Cloud audio',src:urlFor(item)}};samples[i]=safeName(item.name);
     missingLocalAudio.delete(i);state.audioCues[i].fill(0);
    });
    syncAudioBank();renderAll();if(state.view==='mixer')renderMix();
