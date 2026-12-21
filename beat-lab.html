@@ -509,9 +509,16 @@ function openVideoLoopFit(index=state.source){
 const audioLetters='ABCDEFGHIJKLMNOP', factoryPadCount=6, legacySoundCount=8;
 const loopLetters=audioLetters.slice(factoryPadCount),audioCueCount=10;
 // File and synth pads share a playback profile; storage adapters preserve old A–H projects.
-const defaultSoundModes=()=>Array.from(audioLetters,(letter,i)=>({loop:i===6||i===7,stretch:i===6||i===7,bpm:120}));
-const normalizeSoundModes=rows=>defaultSoundModes().map((mode,i)=>rows?.[i]?{...rows[i]}:mode);
+const defaultSoundModes=()=>Array.from(audioLetters,(_,i)=>({loop:i===6||i===7,stretch:false,bpm:120}));
+const normalizeSoundModes=(rows,loopFiles)=>defaultSoundModes().map((mode,i)=>{
+ if(rows?.[i])return {...rows[i]};
+ // Older saves left the original G/H defaults implicit. Preserve that sound
+ // only when the old save actually referenced a loop in that slot.
+ return (i===6||i===7)&&loopFiles?.[i-6]?{...mode,stretch:true}:mode;
+});
 state.soundModes=defaultSoundModes();
+// Serialize any departure from the old implicit defaults, including new 1×
+// sounds, so older readers won't quietly re-enable stretching on G or H.
 const soundModesChanged=()=>state.soundModes.some((m,i)=>{
  const legacy=i===6||i===7;return m.loop!==legacy||m.stretch!==legacy||m.bpm!==120;
 });
@@ -724,7 +731,7 @@ function audioSetup(initial=0,initialCue=1){
    '<div class="cue-detail-row"><label>Playback <select id="ralMode"><option value="shot">One-shot</option><option value="loop">Loop</option></select></label>'+
    '<label><input id="ralStretch" type="checkbox" '+(mode.stretch?'checked':'')+'> Stretch to song tempo</label>'+
    '<label>Source BPM <input id="ralBpm" type="number" min="30" max="300" step="0.1" value="'+soundSourceBpm(n)+'"></label></div>'+
-   '<p class="tiny muted">A cue sets the starting point. Loop repeats the whole sound until a stop step or transport stop. Enter the file’s original BPM to stretch it in time.</p>'+
+   '<p class="tiny muted">A cue sets the starting point. Loop repeats the whole sound until a stop step or transport stop. Sounds play at their original speed unless Stretch is enabled. To stretch, use the file’s original BPM.</p>'+
    (isLoop?'<div class="cue-detail-row"><label>Volume <input id="ralVol" type="range" min="0" max="100" value="'+cfg.volume+'"></label><label><input id="ralMute" type="checkbox" '+(cfg.mute?'checked':'')+'> Mute</label></div><label for="ralFile">Load or relink a local loop</label><input id="ralFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff">':
    '<button type="button" class="small" id="ralSampleFile">Load or relink sample</button>')+
    '<p class="tiny muted" id="ralStatus" role="status">'+(duration?'':'Load or relink this sound to set its cues.')+'</p>';
@@ -1616,7 +1623,7 @@ function apply(d,label){
  state.laneSolos=d.laneSolos?.slice()||Array(16).fill(false);
  state.masterSteps=d.masterSteps?.slice()||defaultMasterSteps();
  state.cueFractions=d.cueFractions||emptyCueFractions();state.cueBanks=full&&d.cueBanks?d.cueBanks:freshCueBanks();
- state.audioCues=normalizeAudioCues(d.audioCues);state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes);
+ state.audioCues=normalizeAudioCues(d.audioCues);state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes,d.loopFiles);
  state.lanePaints=d.lanePaints?.slice()||Array(16).fill(null);
  state.lanePresetLocks=d.lanePresetLocks?.slice()||Array(16).fill(false);
  const brush=state.lanePaints[0]||'1';
@@ -2141,7 +2148,7 @@ async function installArchive(data,includeSong,guard){
  }else{
   restoreLoopFiles(d.loopFiles);
   state.sampleVolume=d.sampleVolume;state.sampleSolo=d.sampleSolo;state.sampleMute=d.sampleMute;
-  state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes);state.audioCues=normalizeAudioCues(d.audioCues);
+  state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes,d.loopFiles);state.audioCues=normalizeAudioCues(d.audioCues);
   restoreSessionPads(d,[]);
   syncAudioBank();syncLoopMix();syncRelinkSlots();renderAll();
   if(state.view==='mixer')renderMix();
