@@ -332,7 +332,17 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #barCopySourceRow{margin-bottom:10px}#barSlotGrid{user-select:none}#barSlotGrid[data-dragging=true],#barSlotGrid[data-dragging=true] button{cursor:grabbing}#barSlotGrid[data-copying=true],#barSlotGrid[data-copying=true] button{cursor:copy}.bar-save-tile[data-bar-draggable=true]{cursor:grab}
 #stepMoveMode[aria-pressed=true]{color:var(--focus);border-color:currentColor}#matrix.rstep-move .step.filled{cursor:grab}#matrix .rstep-dest{outline:2px solid var(--focus);outline-offset:-1px}#matrix .rstep-blocked{outline:2px solid #ee8b7b;outline-offset:-1px}#stepCopy[hidden],#stepPaste[hidden]{display:none}
 </style>
-</head>
+<style>
+#app #audioMixer{grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr))}
+#app #audioMixer .channel{min-width:0}
+.sound-level{height:5px;margin:9px 0 7px;background:var(--line,#414449);border-radius:8px;overflow:hidden}
+.sound-level i{display:block;width:100%;height:100%;background:#76e2a4;transform:scaleX(0);transform-origin:left}
+.sound-level i[data-hot="yes"]{background:#ffbd75}
+.sound-fader-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.sound-fader-row input{min-width:0;flex:1}
+.sound-fader-row output{min-width:3ch;text-align:right;font-size:10px;font-variant-numeric:tabular-nums}
+#audioMixer .sound-silenced .name{opacity:.55}
+</style></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -384,7 +394,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><button class="small" type="button" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
  <div class="card"><div class="spread"><h3>Bar-set chain</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
- <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Audio sample bank</h3><span class="label">Volume · mute / solo</span></div><div class="mixer-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
+ <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–P</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
 <aside class="right"><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–4</span> select video deck<br><span class="key">5–8</span> paint segment 1–4<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></aside>
 </div>
@@ -541,6 +551,10 @@ const savedAudioCues=rows=>{
 };
 const defaultLoopMix=()=>Array.from(loopLetters,(_,i)=>({bpm:120,volume:i<2?40:75,mute:false}));
 const normalizeLoopMix=rows=>defaultLoopMix().map((m,i)=>rows?.[i]?{...rows[i]}:m);
+const soundSolo=i=>Boolean(i<factoryPadCount?state.sampleSolo[i]:state.loopMix[i-factoryPadCount].solo);
+const soundMute=i=>Boolean(i<factoryPadCount?state.sampleMute[i]:state.loopMix[i-factoryPadCount].mute);
+function soundSuppressed(i){return soundMute(i)||((state.sampleSolo.some(Boolean)||state.loopMix.some(m=>m.solo))&&!soundSolo(i));}
+const soundLevel=i=>i<factoryPadCount?state.sampleVolume[i]:state.loopMix[i-factoryPadCount].volume;
 state.audioCues=defaultAudioCues();
 state.loopMix=defaultLoopMix();
 const loopDecks=Array(loopLetters.length).fill(null), missingLoops=new Set(), loopLoadVersion=loopDecks.map(()=>0), pendingClassic=loopDecks.slice();
@@ -555,7 +569,7 @@ const classicLoops=Object.freeze({
 });
 const validClassic=id=>typeof id==='string'&&Object.hasOwn(classicLoops,id);
 const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i]&&!loopDecks[i].remote)||missingLoops.has(i);
-let audioPeek=null,audioPeekTimer=null;
+let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1;
 const loopStep=v=>/^[G-P](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
 const audioStep=v=>/^[A-P](?:10|[0-9])?$/.test(v)||Boolean(readStutter(v));
 const masterFxCues=Object.freeze({
@@ -584,34 +598,35 @@ function stopLoop(i){
  if(item){item.owner=null;item.el.pause();}
 }
 function syncLoopMix(){
- syncStutterVolumes();
+ syncStutterVolumes();syncAudioPeekMute();
  for(const [i,item] of loopDecks.entries())if(item){
   if(masterFx)routeMasterMedia(item.el);
   const cfg=state.loopMix[i];
   configureSound(item.el,i+factoryPadCount);
   item.el.volume=window.ripperBeatLab?.isGroupMuted?.('backing')?0:cfg.volume/100;
-  if(cfg.mute||(item.owner!=null&&laneSilent(item.owner)))stopLoop(i);
+  if(soundSuppressed(i+factoryPadCount)||(item.owner!=null&&laneSilent(item.owner)))stopLoop(i);
  }
 }
 function triggerLoop(i,cue,lane,manual){
  const item=loopDecks[i];
  if(cue==='0'){stopLoop(i);return;}
  if(!item){if(manual)toast('Load an audio file into Loop '+loopLetters[i]+' first.');return;}
- if(state.loopMix[i].mute)return;
+ if(soundSuppressed(i+factoryPadCount))return;
  if(manual){previewAudio(i+6,Number(cue)||0);return;}
  syncLoopMix();
  if(state.loopMix[i].volume>0&&item.el.duration>0)applyCrossChoke('audio');
  item.owner=lane;
  playFrom(item.el,getAudioOffset(i+6,Number(cue)||0,item.el.duration),false,true);
 }
-function syncAudioPeekMute(){if(audioPeek)audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing'));}
+function syncAudioPeekMute(){if(audioPeek){audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing')||soundSuppressed(audioPeekSlot));audioPeek.volume=soundLevel(audioPeekSlot)/100;}}
 function previewAudio(slot,cue){
+ if(soundSuppressed(slot))return;
  stopAudioPeek();
  const item=slot<6?audioBank[slot]:loopDecks[slot-6];
  if(!item){if(slot<6&&!needsAudioRelink(slot))playSynth(slot,getAudioOffset(slot,cue,synthDurations[slot]),true);return;}
  if(!Number.isFinite(item.el.duration))return;
  const el=new Audio();if(item.remote)el.crossOrigin='anonymous';el.src=item.el.currentSrc||item.el.src;
- audioPeek=el;syncAudioPeekMute();el.volume=slot<6?state.sampleVolume[slot]/100:state.loopMix[slot-6].volume/100;
+ audioPeek=el;audioPeekSlot=slot;syncAudioPeekMute();
  configureSound(el,slot);el.loop=false;
  el.onloadedmetadata=()=>{
   if(audioPeek!==el)return;
@@ -904,7 +919,7 @@ function selectSource(i){
 function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Kit pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button></div>').join('')+'<span class="rgh-group">Extra sounds G–P</span>'+loopLetters.split('').map((letter,i)=>{
  const item=loopDecks[i],name=item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
  return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop a local audio file into Loop '+letter+'"><span class="sample-id">Sound '+letter+'</span><span class="sample-name" title="'+catalogEscape(name)+'">'+catalogEscape(name)+'</span><button class="small" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'">Choose</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button></div>';
- }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()})}
+ }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips()}
 
 function renderMonitor(){
  for(const m of [$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean)){
@@ -1087,8 +1102,107 @@ function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,32-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
 function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+color(state.assign[i])+'" data-pad="'+i+'" aria-keyshortcuts="'+k+'">'+k+' <small style="opacity:.6;font-size:10px">0'+(state.assign[i]+1)+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
 
+function soundMixerName(i){
+ return String(i<factoryPadCount?samples[i]:loopDecks[i-factoryPadCount]?.name||(missingLoops.has(i-factoryPadCount)?'Needs file':'Empty'));
+}
+const soundMixerChannels=[];
+let soundMixerTimer=null,soundMeterSamples=null;
+function refreshSoundStrips(){
+ if(state.view!=='mixer')return;
+ for(const channel of soundMixerChannels){
+  const {slot,name,strip,fader,level,mute,solo}=channel;
+  const title=soundMixerName(slot),volume=String(soundLevel(slot));
+  if(name.textContent!==title){name.textContent=title;name.title=title;}
+  if(fader.value!==volume)fader.value=volume;
+  if(level.value!==volume)level.value=volume;
+  strip.classList.toggle('sound-silenced',soundSuppressed(slot));
+  for(const [button,on] of [[mute,soundMute(slot)],[solo,soundSolo(slot)]]){
+   button.classList.toggle('active',on);button.setAttribute('aria-pressed',String(on));
+  }
+ }
+}
+function renderSoundMixer(){
+ const grid=$('audioMixer');
+ if(!soundMixerChannels.length){
+  grid.innerHTML=Array.from(audioLetters,(letter,i)=>'<div class="channel" style="border-top:2px solid '+(i<factoryPadCount?'#d4a373':'#83c6a9')+'">'+
+   '<div class="label">SOUND '+letter+'</div><div class="name"></div>'+
+   '<div class="sound-level" aria-hidden="true" title="Post-fader signal, before master effects"><i></i></div>'+
+   '<div class="sound-fader-row"><input type="range" min="0" max="100" aria-label="Sound '+letter+' volume"><output></output></div>'+
+   '<div class="controls"><button type="button" class="small" aria-label="Mute sound '+letter+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" aria-label="Solo sound '+letter+'" title="Solo sound '+letter+'">S</button></div></div>').join('');
+  Array.from(grid.children).forEach((strip,slot)=>{
+   const [mute,solo]=strip.querySelectorAll('button'),fader=strip.querySelector('input'),level=strip.querySelector('output');
+   soundMixerChannels.push({slot,strip,mute,solo,fader,level,name:strip.querySelector('.name'),bar:strip.querySelector('i'),value:0,taps:new Set()});
+   const sync=()=>{syncAudioBank();syncLoopMix();refreshSoundStrips();};
+   fader.oninput=()=>{
+    if(slot<factoryPadCount)state.sampleVolume[slot]=+fader.value;
+    else state.loopMix[slot-factoryPadCount].volume=+fader.value;
+    sync();
+   };
+   mute.onclick=()=>{
+    if(slot<factoryPadCount)state.sampleMute[slot]=!soundMute(slot);
+    else state.loopMix[slot-factoryPadCount].mute=!soundMute(slot);
+    sync();renderSamples();
+   };
+   solo.onclick=()=>{
+    if(slot<factoryPadCount)state.sampleSolo[slot]=!soundSolo(slot);
+    else state.loopMix[slot-factoryPadCount].solo=!soundSolo(slot);
+    sync();
+   };
+  });
+ }
+ refreshSoundStrips();refreshSoundMeterActivity();
+}
+function renderSoundLevel(ch,value){
+ if(ch.value===value)return;
+ ch.value=value;ch.bar.style.transform='scaleX('+value+')';ch.bar.dataset.hot=value>.92?'yes':'no';
+}
+function disconnectSoundMeter(ch){
+ for(const node of ch.taps)try{node.disconnect(ch.analyser)}catch{}
+ ch.taps.clear();ch.analyser=null;renderSoundLevel(ch,0);
+}
+function tickSoundMeters(){
+ if(synthContext?.state!=='running')return;
+ const timed=timedWav.meterVoices();
+ for(const ch of soundMixerChannels){
+  const i=ch.slot,wanted=new Set();
+  const tap=node=>{if(node)wanted.add(node);};
+  tap(synthChannels[i]);
+  const loop=i>=factoryPadCount, item=loop?loopDecks[i-factoryPadCount]:audioBank[i];
+  for(const el of [item?.el,synthSoundFiles[i],audioPeekSlot===i?audioPeek:null]){
+   if(el)tap(masterMedia.get(el));
+  }
+  tap(stutterActive.get(i)?.output);
+  for(const voice of timed)if(voice.slot===i)tap(voice.gain);
+  if(!ch.analyser&&wanted.size){
+   ch.analyser=synthContext.createAnalyser();ch.analyser.fftSize=4096;
+   soundMeterSamples??=new Float32Array(ch.analyser.fftSize);
+  }
+  for(const node of ch.taps)if(!wanted.has(node)){
+   try{node.disconnect(ch.analyser)}catch{}ch.taps.delete(node);
+  }
+  for(const node of wanted)if(!ch.taps.has(node)){
+   node.connect(ch.analyser);ch.taps.add(node);
+  }
+  let peak=0;
+  if(ch.taps.size&&!soundSuppressed(i)&&!window.ripperBeatLab?.isGroupMuted?.('backing')){
+   ch.analyser.getFloatTimeDomainData(soundMeterSamples);
+   for(const v of soundMeterSamples)peak=Math.max(peak,Math.abs(v));
+  }
+  const visible=peak>0.001?Math.min(1,Math.max(0,1+20*Math.log10(peak)/60)):0;
+  renderSoundLevel(ch,Math.round(Math.max(visible,ch.value-.16)*100)/100);
+ }
+}
+function refreshSoundMeterActivity(){
+ const show=state.view==='mixer'&&!document.hidden;
+ if(show&&soundMixerTimer===null){tickSoundMeters();soundMixerTimer=setInterval(tickSoundMeters,65);}
+ else if(!show&&soundMixerTimer!==null){
+  clearInterval(soundMixerTimer);soundMixerTimer=null;soundMixerChannels.forEach(disconnectSoundMeter);soundMeterSamples=null;
+ }
+}
+document.addEventListener('visibilitychange',refreshSoundMeterActivity);
+
 function renderMix(){
- for(const [target,list,isVideo] of [['videoMixer',sources,true],['audioMixer',samples,false]]){
+ for(const [target,list,isVideo] of [['videoMixer',sources,true]]){
    $(target).innerHTML=list.map((entry,i)=>{
      const name=isVideo?entry.name:entry;
      const vol=state.sampleVolume[i];
@@ -1115,7 +1229,7 @@ function renderMix(){
      renderMix();
    });
  }
- renderTempoRates();
+ renderSoundMixer();renderTempoRates();
 }
 function arrangePositionLabel(entry,bar){
  return (entry.slot==null?'Saved set '+String(entry.set.id).padStart(2,'0'):'Slot '+String(entry.slot+1).padStart(2,'0'))+' · Bar '+bar;
@@ -1139,7 +1253,8 @@ function renderSequencePosition(step=state.playhead){
  setSequencePositionLabel('Bar '+bar,state.pattern);
 }
 function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();renderSequencePosition();updateUndo()}
-function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;for(let w of ['sequence','perform','arrange','mixer'])if(w!=='arrange'||!editorPop)$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
+function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;for(let w of ['sequence','perform','arrange','mixer'])if(w!=='arrange'||!editorPop)$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();
+ refreshSoundMeterActivity();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
 const VIDEO_STARTER='Video Chops';
@@ -1373,7 +1488,7 @@ const timedWav=(()=>{
   for(const v of voices)if(v.when>synthContext?.currentTime)stopEntry(v);
   queued.clear();anchor=null;
  }
- return {start,reset,reconcile,begin,end,consume,timelineChanged,stopSlot,stopItem};
+ return {start,reset,reconcile,begin,end,consume,timelineChanged,stopSlot,stopItem,meterVoices:()=>voices};
 })();
 
 function scheduleClock(){
@@ -1488,7 +1603,7 @@ function check(d,kind){
  (d.lanePaints!=null&&!list(d.lanePaints,16,v=>v===null||Boolean(v)&&cell(v)))||
  (d.lanePresetLocks!=null&&!list(d.lanePresetLocks,16,bool))||
  (d.audioCues!=null&&(![legacySoundCount,audioLetters.length].includes(d.audioCues.length)||!list(d.audioCues,d.audioCues.length,row=>(row?.length===4||row?.length===audioCueCount)&&list(row,row.length,v=>num(v,0,43200)))))||
- (d.loopMix!=null&&(![2,loopLetters.length].includes(d.loopMix.length)||!list(d.loopMix,d.loopMix.length,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute))))||
+ (d.loopMix!=null&&(![2,loopLetters.length].includes(d.loopMix.length)||!list(d.loopMix,d.loopMix.length,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)&&(m.solo==null||bool(m.solo)))))||
  (d.soundModes!=null&&!list(d.soundModes,audioLetters.length,m=>m&&bool(m.loop)&&bool(m.stretch)&&num(m.bpm,30,300)))||
  (d.loopFiles!=null&&(![2,loopLetters.length].includes(d.loopFiles.length)||!list(d.loopFiles,d.loopFiles.length,v=>bool(v)||validClassic(v))))||
  (d.videoLoopBars!=null&&!list(d.videoLoopBars,4,v=>videoFitLengths.includes(v)))||
@@ -1514,7 +1629,7 @@ function capture(type='session'){
  if(state.lanePresetLocks.some(Boolean))d.lanePresetLocks=state.lanePresetLocks;
  if(state.audioCues.some(row=>row.some(Boolean)))d.audioCues=savedAudioCues(state.audioCues);
  if(soundModesChanged())d.soundModes=state.soundModes;
- const defaultMix=defaultLoopMix(),changedMix=(m,i)=>m.bpm!==120||m.volume!==defaultMix[i].volume||m.mute;
+ const defaultMix=defaultLoopMix(),changedMix=(m,i)=>m.bpm!==120||m.volume!==defaultMix[i].volume||m.mute||m.solo===true;
  if(state.loopMix.some(changedMix))d.loopMix=state.loopMix.slice(0,state.loopMix.slice(2).some((m,i)=>changedMix(m,i+2))?loopLetters.length:2);
  if(type==='session'){
   const banks=state.cueBanks.map((row,lane)=>row.map((entry,slot)=>state.assign[lane]!==slot&&entry&&entry[0]===cueSourceKey(slot)&&validCueBankEntry(entry)?entry:null));
@@ -2449,7 +2564,7 @@ function hitBeatLabLoop(i){
  const item=loopDecks[i];
  if(!item){toast('Load audio into Loop '+loopLetters[i]+' first.');return}
  if(!item.el.paused){stopLoop(i);toast('Loop '+loopLetters[i]+' stopped.');return}
- if(state.loopMix[i].mute||window.ripperBeatLab?.isGroupMuted?.('backing')){
+ if(soundSuppressed(i+factoryPadCount)||window.ripperBeatLab?.isGroupMuted?.('backing')){
   toast('Unmute Loop '+loopLetters[i]+' and Drums + loops first.');return
  }
  triggerLoop(i,'',null,false);
@@ -3138,8 +3253,7 @@ function cancelStutter(i){
 }
 function stutterVolume(i){
  if(window.ripperBeatLab?.isGroupMuted?.('backing'))return 0;
- const mix=i<factoryPadCount?{mute:audioBankMuted(i),volume:state.sampleVolume[i]}:state.loopMix[i-factoryPadCount];
- return mix.mute?0:mix.volume/100;
+ return soundSuppressed(i)?0:soundLevel(i)/100;
 }
 function syncStutterVolumes(){
  timedWav.reconcile();
@@ -3659,9 +3773,9 @@ function synthSoundFile(i){
  x.forEach((value,j)=>v.setInt16(44+2*j,Math.round(Math.max(-1,Math.min(1,value))*32767),true));
  const el=new Audio(URL.createObjectURL(new Blob([wav],{type:'audio/wav'})));synthSoundFiles[i]=el;syncAudioBank();return el;
 }
-function audioBankMuted(i){return state.sampleMute[i]||(state.sampleSolo.some(Boolean)&&!state.sampleSolo[i])}
+function audioBankMuted(i){return soundSuppressed(i)}
 function syncAudioBank(){
- syncStutterVolumes();
+ syncStutterVolumes();syncAudioPeekMute();
   for(let i=0;i<6;i++){
     const gain=(window.ripperBeatLab?.isGroupMuted?.('backing')||audioBankMuted(i))?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100));
     for(const el of [audioBank[i]?.el,synthSoundFiles[i]])if(el){
