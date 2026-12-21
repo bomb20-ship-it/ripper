@@ -616,7 +616,10 @@ function previewAudio(slot,cue){
 function loadLoop(i,file,onDone,onError){
  if(!file||!acceptsMediaFile('audio',file)){onError('Choose an audio file such as WAV or MP3.');return;}
  const url=URL.createObjectURL(file);
- loadLoopMedia(i,url,safeName(file.name),null,url,false,onDone,onError);
+ loadLoopMedia(i,url,safeName(file.name),null,url,false,()=>{
+  if(loopDecks[i]?.url===url&&/\.wav$/i.test(file.name)){loopDecks[i].timedLocalWav=true;wakeSynth();warmStutter(i+factoryPadCount);}
+  onDone();
+ },onError);
 }
 function loadClassicLoop(i,id,restoring,onDone=()=>{},onError=toast){
  if(!validClassic(id))return;
@@ -1203,7 +1206,7 @@ function setMasterBpm(bpm,source=-1){
  if(state.playing&&previous!==next){
    const now=performance.now();
    clockDue=now+Math.max(0,clockDue-now)*previous/next;
-   scheduleClock();
+   timedWav.timelineChanged();scheduleClock();
  }
  syncVideoTempo();syncLoopMix();syncAudioBank();setMasterDelayTempo();renderTempoRates();
  return next;
@@ -1253,6 +1256,119 @@ function clickBeat(step=state.playhead){
  osc.onended=()=>{osc.disconnect();gain.disconnect()};
  osc.start(t);osc.stop(t+.045);
 }
+// Look ahead for decoded, local one-shots. The visual transport still owns steps,
+// bar jumps, arrangement and cross-choke; those special paths keep native dispatch.
+const timedWav=(()=>{
+ const queued=new Map(), voices=new Set();
+ const lookaheadMs=110, pollMs=16;
+ let pulse=null, anchor=null, dispatch=null;
+ function stopEntry(v){
+  try{v.node.stop()}catch{}
+ }
+ function stopSlot(slot){
+  for(const v of voices)if(v.slot===slot)stopEntry(v);
+  for(const [key,v] of queued)if(v.slot===slot)queued.delete(key);
+ }
+ function stopItem(item){
+  for(const v of voices)if(v.item===item)stopEntry(v);
+  for(const [key,v] of queued)if(v.item===item)queued.delete(key);
+ }
+ function reset(){
+  clearInterval(pulse);pulse=null;anchor=null;dispatch=null;
+  for(const v of voices)stopEntry(v);
+  queued.clear();
+ }
+ function meter(){return synthContext?.state==='running'&&!barRun&&!videoStarterHold&&chokeSelect.value==='layer';}
+ function eligible(pos,lane){
+  if(laneSilent(lane))return null;
+  const event=state.grid[lane]?.[pos];
+  if(typeof event!=='string'||!(/^[A-P](?:10|[1-9])?$/.test(event)))return null;
+  const slot=audioLetters.indexOf(event[0]),mode=state.soundModes[slot];
+  const item=stutterItem(slot);
+  if(!mode||mode.loop||mode.stretch||!item?.timedLocalWav||stutterActive.has(slot))return null;
+  // Don't reorder a stop or Stutter on the same slot (including another lane).
+  if(state.grid.some((row,i)=>i!==lane&&!laneSilent(i)&&dryStep(row[pos])?.[0]===event[0])){
+   return null;
+  }
+  const vol=stutterVolume(slot);
+  if(!vol)return null;
+  const buffer=stutterBuffer(slot);
+  if(!buffer){warmStutter(slot);return null;}
+  return {event,slot,lane,item,buffer,offset:getAudioOffset(slot,+event.slice(1)||0,buffer.duration),vol};
+ }
+ function same(a,b){return a&&b&&a.event===b.event&&a.slot===b.slot&&a.item===b.item&&a.offset===b.offset;}
+ function reconcile(){
+  if(!state.playing)return;
+  const now=performance.now(),ctx=synthContext;
+  for(const v of voices){
+   if(v.when>ctx.currentTime&&(!meter()||v.pos<state.rangeStart||v.pos>=state.rangeStart+state.range||!same(v,eligible(v.pos,v.lane)))){stopEntry(v);queued.delete(v.key);}
+   else if(v.item!==stutterItem(v.slot)||laneSilent(v.lane))stopEntry(v);
+   else{v.gain.gain.value=stutterVolume(v.slot);}
+  }
+  for(const [key,v] of queued)if(now-v.due>500)queued.delete(key);
+ }
+ function plan(){
+  if(!state.playing||!meter())return;
+  const c=synthContext,now=performance.now();
+  if(!anchor)anchor={wall:now,time:c.currentTime};
+  reconcile();
+  const swing=(window.ripperBeatLab?.swing??50)/50, ms=15000/clockBpm;
+  const expected=new Map();
+  let projected=clockDue,projectedPos=state.playhead;
+  for(let n=0;n<16&&projected<=now+lookaheadMs+1;n++){
+   expected.set(Math.round(projected*1000),projectedPos);
+   projected+=ms*(projectedPos%2?2-swing:swing);
+   if(++projectedPos>=state.rangeStart+state.range)projectedPos=state.rangeStart;
+  }
+  for(const [key,v] of queued)if(v.when>c.currentTime&&expected.get(Math.round(v.due*1000))!==v.pos){stopEntry(v);queued.delete(key);}
+  let due=clockDue,pos=state.playhead;
+  for(let n=0;n<16&&due<=now+lookaheadMs;n++){
+   const when=anchor.time+(due-anchor.wall)/1000;
+   if(when>=c.currentTime+.003){
+    for(let lane=0;lane<state.grid.length;lane++){
+     const hit=eligible(pos,lane);if(!hit)continue;
+     const key=Math.round(due*1000)+':'+lane;
+     if(queued.has(key))continue;
+     const node=c.createBufferSource(),gain=c.createGain();node.buffer=hit.buffer;gain.gain.value=hit.vol;
+     node.connect(gain);gain.connect(masterFx?.input||synthAnalyser);
+     const v={...hit,node,gain,pos,due,key,when};
+     node.onended=()=>{voices.delete(v);node.disconnect();gain.disconnect();};
+     node.start(when,hit.offset);voices.add(v);queued.set(key,v);
+    }
+   }
+   due+=ms*(pos%2?2-swing:swing);
+   if(++pos>=state.rangeStart+state.range)pos=state.rangeStart;
+  }
+ }
+ function start(){
+  reset();
+  if(barRun)return;
+  // Skip the extra startup lead when there are no eligible buffered notes.
+  const have=state.grid.some((row,lane)=>!laneSilent(lane)&&row.slice(state.rangeStart,state.rangeStart+state.range).some((_,pos)=>eligible(pos+state.rangeStart,lane)));
+  if(have)clockDue+=35;
+  plan();pulse=setInterval(plan,pollMs);
+ }
+ function begin(due){dispatch=due;}
+ function end(){dispatch=null;}
+ function consume(lane,event){
+  if(dispatch==null)return false;
+  const key=Math.round(dispatch*1000)+':'+lane,v=queued.get(key);
+  if(!v||v.event!==event||v.pos!==state.playhead)return false;
+  queued.delete(key);
+  if(!same(v,eligible(v.pos,lane))){stopEntry(v);return false;}
+  // Local pads are monophonic just like the HTML audio element they replace.
+  const now=synthContext.currentTime;
+  for(const old of voices)if(old!==v&&old.slot===v.slot&&old.when<v.when&&old.when<=now)stopEntry(old);
+  return true;
+ }
+ function timelineChanged(){
+  // Tempo, seek and range edits invalidate only future hits (not playing tails).
+  for(const v of voices)if(v.when>synthContext?.currentTime)stopEntry(v);
+  queued.clear();anchor=null;
+ }
+ return {start,reset,reconcile,begin,end,consume,timelineChanged,stopSlot,stopItem};
+})();
+
 function scheduleClock(){
  clearTimeout(timer);
  timer=setTimeout(runClock,Math.max(0,Math.ceil(clockDue-performance.now())));
@@ -1267,6 +1383,7 @@ function runClock(){
 
  if(now<clockDue){scheduleClock();return}
  // Background-tab throttling: skip missed ticks rather than burst-fire them.
+ const audioDue=clockDue;
  const missed=Math.floor((now-clockDue)/ms);
  if(missed&&!barRun)state.playhead=state.rangeStart+(state.playhead-state.rangeStart+missed)%state.range;
  if(!barRun)window.ripperBeatLab?.boundary(state.playhead);
@@ -1283,7 +1400,7 @@ function runClock(){
  renderSequencePosition(state.playhead);
  clickBeat();
  pulseLiveVfx(state.playhead);
- paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerMasterStep(state.masterSteps[state.playhead]);triggerStepWithChoke(state.grid,state.playhead);state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
+ paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerMasterStep(state.masterSteps[state.playhead]);timedWav.begin(audioDue+missed*ms);try{triggerStepWithChoke(state.grid,state.playhead);}finally{timedWav.end();}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true){setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();}wakeSynth();}
@@ -1293,7 +1410,7 @@ function togglePlay(automatic=false){
  window.ripperBeatNav?.reset();
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
- if(state.playing){if(masterStepsUsed())loadMasterBuffer();primeStutters(state.grid);for(const entry of barRun?.entries||[])primeStutters(entry.set.grid);clockDue=performance.now();runClock()}
+ if(state.playing){if(masterStepsUsed())loadMasterBuffer();primeStutters(state.grid);for(const entry of barRun?.entries||[])primeStutters(entry.set.grid);clockDue=performance.now();timedWav.start();scheduleClock()}
  else{endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
@@ -2652,7 +2769,7 @@ function syncMediaMix(){
   }
 }
 function pauseMedia(){
-  stopMasterBuffer();
+  timedWav.reset();stopMasterBuffer();
   stopCuePreview();stopSynth();stopAudioPeek();loopDecks.forEach((_,i)=>stopLoop(i));
   for(const entry of [...videoDecks,...audioBank]){clearTimeout(entry?.agentTail);entry?.el?.pause();}
   for(const entry of videoDecks)if(entry?.kind==='youtube')entry.catalogAutoStart=false;
@@ -2832,11 +2949,12 @@ function loadMedia(kind,index,file,direct=false){
     if(settled)return;settled=true;cleanup();
     if(!tx.active()){el.removeAttribute('src');el.load();URL.revokeObjectURL(url);tx.finish();return}
     const prior=bank[index];disposeMedia(prior);
-    bank[index]={kind:'file',el,url};
+    bank[index]={kind:'file',el,url,timedLocalWav:kind==='audio'&&/\.wav$/i.test(file.name)};
     if(kind==='video'){bank[index].manualTempo=relinking&&sources[index].labManualPending===true;sources[index].labManualPending=false;}
     if(kind==='video'){if(!relinking)state.videoLoopBars[index]=0;sources[index].name=safeName(file.name);sources[index].detail='Local video';sources[index].duration=el.duration;sources[index].thumb='';focusSourceCues(index);if(!relinking){state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v)}applyVideoTempo(index);syncMediaMix()}
     else {missingLocalAudio.delete(index);samples[index]=safeName(file.name);if(!relinking)state.audioCues[index].fill(0);syncAudioBank()}
     renderAll();if(state.view==='mixer')renderMix();
+    if(bank[index]?.timedLocalWav){wakeSynth();warmStutter(index);}
     tx.finish();tx.close();toast((relinking?'Relinked ':'Loaded ')+slotLabel(kind,index)+' · '+safeName(file.name));
   };
   el.src=url;
@@ -3017,6 +3135,7 @@ function stutterVolume(i){
  return mix.mute?0:mix.volume/100;
 }
 function syncStutterVolumes(){
+ timedWav.reconcile();
  for(const [i,voice] of stutterActive){
   if(voice.lane!=null&&laneSilent(voice.lane))cancelStutter(i);
   else voice.output.gain.value=stutterVolume(i);
@@ -3109,6 +3228,7 @@ function triggerAudio(index,manual,cue=0,lane=null){
 }
 function triggerLane(lane,event,manual,barCue=null){
   if(laneSilent(lane)||!event)return;
+  if(!manual&&!barCue&&timedWav.consume(lane,event))return;
   const master=masterFxCue(event);
   if(master){
    if(manual&&!state.playing){toast('Play the mix first so there is audio to affect.');return;}
@@ -3196,6 +3316,7 @@ function ensureYouTube(){
 }
 function disposeMedia(item){
   if(!item)return;
+  timedWav.stopItem(item);
   if(ytHandoff?.entry===item)cancelYtHandoff();
   if(cuePreview?.entry===item)stopCuePreview();
   clearTimeout(item.agentTail);
@@ -3516,7 +3637,7 @@ document.addEventListener('play',e=>{
 },true);
 const synthActive=new Set(),synthChannels=[],synthSoundFiles=[];
 function stopSound(slot){
- cancelStutter(slot);
+ timedWav.stopSlot(slot);cancelStutter(slot);
  if(slot>=factoryPadCount){stopLoop(slot-factoryPadCount);return;}
  audioBank[slot]?.el?.pause();const el=synthSoundFiles[slot];if(el){el.onloadedmetadata=null;el.pause();}
  for(const node of synthActive)if(node.ripperSlot===slot)try{node.stop()}catch{}
