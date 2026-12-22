@@ -360,7 +360,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="clock"><div><div class="label">Master BPM</div><input type="number" id="bpm" title="Master tempo (30–300 BPM). Editing selects SEQ and changes video speed relative to each Source BPM." value="110" min="30" max="300" aria-label="Master BPM"></div><div class="divider"></div><div><div class="label">Position</div><strong id="clockPos">01.01</strong></div><div class="divider"></div><div><div class="label">Sync</div><div class="mono" style="font-size:12px;color:var(--focus)" id="syncDisplay">SEQ</div></div></div>
  <div class="row"><button class="icon" id="undo" title="Undo">↶</button><button class="icon" id="redo" title="Redo">↷</button></div>
  <div class="project-title">UNTITLED SESSION <span class="muted">/</span> 01</div>
- <div class="header-actions"><button id="recSeq" class="record optional" title="Preview only: sequence recording is not connected">● Seq rec (preview)</button><button id="recOut" class="record" title="Preview only: output recording is not connected">● Record (preview)</button><button id="outWindow" class="optional" title="Layout preview, not a second live output">↗ Output layout</button><button id="project">☰ Project</button></div>
+ <div class="header-actions"><button id="recSeq" class="record optional" title="Preview only: sequence recording is not connected">● Seq rec (preview)</button><button id="recOut" class="record" title="Export one selected range">● Export clip</button><button id="recSong" class="record" title="Export the whole arrangement">● Export song</button><button id="outWindow" class="optional" title="Layout preview, not a second live output">↗ Output layout</button><button id="project">☰ Project</button></div>
 </header>
 <nav class="nav"><button class="workspace" data-view="perform">01 &nbsp; Perform</button><button class="workspace selected" data-view="sequence">02 &nbsp; Sequence</button><button class="workspace" data-view="arrange">03 &nbsp; Arrange</button><button class="workspace" data-view="mixer">04 &nbsp; Mixer</button><div class="nav-end"><span class="proto">UX CONCEPT · PLAYBACK SIMULATED</span><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
@@ -401,7 +401,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Video trigger pads</h3><span class="muted tiny">Q–J · select source and cue in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><button class="small" type="button" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
- <div class="card"><div class="spread"><h3>Bar-set chain</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
+ <div class="card"><div class="spread"><h3>Bar-set chain</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button><button type="button" id="exportBarChain" class="record" title="Record the whole arrangement once">● Export song</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
@@ -1821,9 +1821,14 @@ function runClock(){
  }
 
  if(now<clockDue){scheduleClock();return}
+ // A finite song export starts its clock on the actual first tick, never skips its opening.
+ if(barRun&&window.ripperRecorder?.songStarting(barRun))clockDue=now;
  // Background-tab throttling: skip missed ticks rather than burst-fire them.
+ let missed=Math.floor((now-clockDue)/ms);
+ // A finite export must include every programmed step. If this browser stalls,
+ // rebase the clock instead of silently omitting hits and report the timing slip.
+ if(missed&&barRun&&window.ripperRecorder?.songCapturing(barRun)){window.ripperRecorder.songLate(missed,now-clockDue);clockDue=now;missed=0;}
  const audioDue=clockDue;
- const missed=Math.floor((now-clockDue)/ms);
  if(missed&&!barRun)state.playhead=state.rangeStart+(state.playhead-state.rangeStart+missed)%state.range;
  if(!barRun)window.ripperBeatLab?.boundary(state.playhead);
  const swing=!barRun&&!missed?(window.ripperBeatLab?.swing??50)/50:1;
@@ -5259,6 +5264,7 @@ function endBarRun(){
 function arrangementTick(missed){
  const run=barRun;
  run.step+=missed;
+ if(window.ripperRecorder?.songTick(run,missed)===false)return;
  if(run.pendingSlot!=null){
   let at=0;
   for(const entry of run.entries){if(entry.slot===run.pendingSlot){run.step=at;break}at+=entry.span}
@@ -5277,17 +5283,20 @@ function arrangementTick(missed){
  const bar=Math.floor(offset/16)+1,prev=run.frame?.entry;
  const start=run.audition?entry.offset:0;
  run.frame={entry,offset,start,end:start+(run.audition?entry.span:entry.set.length)};
- if(prev!==entry)renderMatrix();else paintSequencePlayhead(offset);
- if(run.slot!==entry.slot||run.repeat!==repeat||run.bar!==bar){run.slot=entry.slot;run.repeat=repeat;run.bar=bar;updateBarRunDisplay(entry,repeat,bar)}
+ const exporting=window.ripperRecorder?.songCapturing(run);
+ // The capture overlay hides the editor. Avoid costly full-grid repaints at every arrangement transition.
+ if(!exporting){if(prev!==entry)renderMatrix();else paintSequencePlayhead(offset)}
+ if(run.slot!==entry.slot||run.repeat!==repeat||run.bar!==bar){run.slot=entry.slot;run.repeat=repeat;run.bar=bar;if(!exporting)updateBarRunDisplay(entry,repeat,bar)}
  clickBeat(offset);pulseLiveVfx(offset);
  $('clockPos').textContent=String(Math.floor(run.step/16)+1).padStart(2,'0')+'.'+String(Math.floor(run.step%16/4)+1).padStart(2,'0');
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&laneSilent(item.owner))stopLoop(i)});
  triggerMasterStep(entry.set.masterSteps?.[offset]);triggerStepWithChoke(entry.set.grid,offset,entry.set.cues);
  run.step++;
 }
-function startBarPlayback(entries,loop,audition=null){
+function startBarPlayback(entries,loop,audition=null,recorderStart=false){
  const record=$('recOut');
- if(record?.classList.contains('rec-active')||record?.disabled||record?.textContent?.includes('Cancel armed')){
+ if(recorderStart&&!window.ripperRecorder?.songArmed(entries))return;
+ if(!recorderStart&&(window.ripperRecorder?.isBusy()||record?.classList.contains('rec-active')||record?.disabled||record?.textContent?.includes('Cancel armed'))){
   toast('Finish or cancel Record Loop before playing in Arrange.');return;
  }
  if(!entries.length)return;
@@ -5296,13 +5305,15 @@ function startBarPlayback(entries,loop,audition=null){
  renderBarSets();
  togglePlay();
 }
-function playBarChain(){
- if(barRun&&!barRun.audition){stop();return;}
- const entries=arrangement.slots.flatMap((id,slot)=>{
+function arrangementExportEntries(){
+ return arrangement.slots.flatMap((id,slot)=>{
   const set=arrangement.sets.find(s=>s.id===id);
   return set?[{slot,set,span:set.length*arrangement.repeats}]:[];
  });
- startBarPlayback(entries,arrangement.loop);
+}
+function playBarChain(){
+ if(barRun&&!barRun.audition){stop();return;}
+ startBarPlayback(arrangementExportEntries(),arrangement.loop);
 }
 $('loadSeqBar').onclick=loadSequenceBarSet;
 $('loopSeqBar').onclick=()=>{
@@ -5318,10 +5329,7 @@ $('playBarAudition').onclick=loopSelectedBar;
 $('clearBarChain').onclick=()=>persistBarSets({...arrangement,slots:Array(16).fill(null),slotCopyColors:null});
 $('barRepeats').onchange=e=>persistBarSets({...arrangement,repeats:Math.max(1,Math.min(16,Number(e.target.value)||1))|0});
 $('barLoop').onchange=e=>persistBarSets({...arrangement,loop:e.target.checked});
-$('recOut').addEventListener('click',e=>{
- if(!barRun)return;
- e.preventDefault();e.stopImmediatePropagation();toast('Record Loop captures a Sequence range. Stop the arrangement first.');
-},true);
+// Export Clip and Export Song share the recorder menu. Song playback uses a temporary non-looping chain.
 
 renderBarSets();renderAll();
 </script><script src="track-picker.js?v=whosampled-clips"></script>
@@ -5718,7 +5726,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const mount=brand.mount;
  brand.mount=function(m){if(m)install(m.ownerDocument);return mount.call(this,m);};
 },{once:true});
-</script><script defer src="record-loop-beat-lab.js?v=portrait-1"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
+</script><script defer src="record-loop-beat-lab.js?v=song-export-1"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
  const shared=()=>/^#(?:ripper|s|k|local)=/.test(location.hash);
@@ -6193,9 +6201,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  const clip=btn('Clip',()=>{
   if(recorder.classList.contains('rec-active')||recorder.textContent.startsWith('Cancel')){recorder.click();return}
   list('Clip & export',[
-   ['Create clip · format + filler',()=>native('recOut')],
+   ['Export clip · current range',()=>native('recOut')],
+   ['Export song · whole arrangement',()=>native('recSong')],
    ['Open Social Lab (separate demo)',()=>window.open('https://ripper-social-lab.davidskiba.chatgpt.site/','_blank','noopener')]
-  ],'Record one pass of the active range. The Social Lab demo doesn’t import this take.');
+  ] ,'Clip records the active range; Song records all populated Arrange slots and their repeats once. Both keep format, filler and tab audio.');
  },'rdClip');
  const mobile=btn('Tempo',()=>{
   dialog('Playback controls','<div class="row"><label>Master BPM <input id="rdMobileBpm" type="number" min="30" max="300" step="any" inputmode="decimal"></label><button id="rdMobileStop">Stop all</button></div>');

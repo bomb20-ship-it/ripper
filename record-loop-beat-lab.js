@@ -3,7 +3,10 @@
  const app=$('app'),quick=$('ripperQuick')?.querySelector('.rq-controls'),studio=$('recOut');
  if(!app||!studio||!quick)return;
  const q=document.createElement('button');q.id='rqRecordLoop';q.type='button';quick.append(q);
- const controls=[q,studio];
+ const song=$('recSong'),arrangeSong=$('exportBarChain');
+ const qSong=document.createElement('button');qSong.id='rqExportSong';qSong.type='button';quick.append(qSong);
+ const controls=[q,studio,qSong,song,arrangeSong].filter(Boolean);
+ const songControls=new Set([qSong,song,arrangeSong]);
  const notice=document.createElement('div');notice.id='rrecNotice';notice.hidden=true;
  notice.innerHTML='<span role="status" aria-live="polite"></span> <a id="rrecDownload" hidden download>Save again</a>';
  app.querySelector('.header').after(notice);
@@ -13,8 +16,8 @@
  const webm=['video/webm;codecs=vp8,opus','video/webm'];
  const formats={original:[1280,720],portrait:[1080,1920],square:[1080,1080],landscape:[1920,1080]};
  const layouts=['social','signal','clean','blur'];
- let prefs={format:'original',layout:'social',color:'#101418'};
- try{const p=JSON.parse(localStorage.getItem('ripper.clip.format.v1')||'null');if(p){if(Object.hasOwn(formats,p.format))prefs.format=p.format;if(layouts.includes(p.layout))prefs.layout=p.layout;if(/^#[0-9a-f]{6}$/i.test(p.color))prefs.color=p.color;}}catch{}
+ let prefs={format:'original',layout:'social',color:'#101418',light:false};
+ try{const p=JSON.parse(localStorage.getItem('ripper.clip.format.v1')||'null');if(p){if(Object.hasOwn(formats,p.format))prefs.format=p.format;if(layouts.includes(p.layout))prefs.layout=p.layout;if(/^#[0-9a-f]{6}$/i.test(p.color))prefs.color=p.color;if(typeof p.light==='boolean')prefs.light=p.light;}}catch{}
  function fit(w,h,sw=16,sh=9){const k=Math.min(w/sw,h/sh),vw=Math.round(sw*k),vh=Math.round(sh*k);return {x:Math.floor((w-vw)/2),y:Math.floor((h-vh)/2),w:vw,h:vh};}
  function filler(g,w,h,box,t,photo,bins){
   g.fillStyle=t.layout==='clean'?t.color:'#101418';g.fillRect(0,0,w,h);
@@ -37,14 +40,16 @@
   g.fillStyle='#f8fbf6';g.font=`800 ${Math.round(w*.038)}px Arial,sans-serif`;g.fillText('Bomb20 Electronics',pad,bottom+space*.78,w-pad*2);
   g.fillStyle='#9ba6a2';g.font=`500 ${Math.round(w*.024)}px monospace`;g.fillText('ONE TOOL TO END THEM ALL',pad,bottom+space*.9,w-pad*2);
  }
- function configure(){
-  if(task){if(task.phase!=='permission'&&task.phase!=='saving')cancel('Loop recording cancelled.');return;}
-  dialog('Create clip','<div id="rrecConfig" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start"><div style="display:grid;gap:12px"><label>Output format<select id="rrecFormat"><option value="original">Original · 1280 × 720</option><option value="portrait">9:16 · 1080 × 1920</option><option value="square">1:1 · 1080 × 1080</option><option value="landscape">16:9 · 1920 × 1080</option></select></label><label>Filler<select id="rrecLayout"><option value="social">Social · ticker + branding</option><option value="signal">Signal · live audio bars</option><option value="clean">Clean · solid color</option><option value="blur">Blur · video backdrop</option></select></label><label id="rrecColorLabel">Background <input type="color" id="rrecColor"></label><p class="muted" id="rrecFormatHint"></p><button class="primary" id="rrecStart">Record current loop</button><button id="rrecCancel">Cancel</button></div><div style="text-align:center;min-width:0"><canvas id="rrecPreview" style="display:block;max-width:100%;max-height:46vh;width:auto;height:auto;margin:auto;border:1px solid #525b5b"></canvas><small class="muted">Layout preview · live picture appears when recording</small></div></div>');
-  const format=$('rrecFormat'),layout=$('rrecLayout'),color=$('rrecColor'),preview=$('rrecPreview');format.value=prefs.format;layout.value=prefs.layout;color.value=prefs.color;
+ function configure(mode='clip'){
+  if(task){if(task.phase!=='permission'&&task.phase!=='saving')cancel('Recording cancelled.');return;}
+  dialog('Export clip or song','<div id="rrecConfig" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start"><div style="display:grid;gap:12px"><label>Export<select id="rrecScope"><option value="clip">Clip · selected range</option><option value="song">Song · whole arrangement</option></select></label><p class="muted" id="rrecScopeHint" role="status"></p><label>Output format<select id="rrecFormat"><option value="original">Original · 1280 × 720</option><option value="portrait">9:16 · 1080 × 1920</option><option value="square">1:1 · 1080 × 1080</option><option value="landscape">16:9 · 1920 × 1080</option></select></label><label>Filler<select id="rrecLayout"><option value="social">Social · ticker + branding</option><option value="signal">Signal · live audio bars</option><option value="clean">Clean · solid color</option><option value="blur">Blur · video backdrop</option></select></label><label id="rrecColorLabel">Background <input type="color" id="rrecColor"></label><p class="muted" id="rrecFormatHint"></p><label><input id="rrecLight" type="checkbox"> Low-load recording · 15 fps WebM</label><button class="primary" id="rrecStart">Export clip</button><button id="rrecCancel">Cancel</button></div><div style="text-align:center;min-width:0"><canvas id="rrecPreview" style="display:block;max-width:100%;max-height:46vh;width:auto;height:auto;margin:auto;border:1px solid #525b5b"></canvas><small class="muted">Layout preview · live picture appears when recording</small></div></div>');
+  const format=$('rrecFormat'),layout=$('rrecLayout'),color=$('rrecColor'),preview=$('rrecPreview'),scope=$('rrecScope');format.value=prefs.format;layout.value=prefs.layout;color.value=prefs.color;scope.value=mode==='song'?'song':'clip';$('rrecLight').checked=prefs.light;
+  const describe=()=>{const entries=arrangementExportEntries(),steps=scope.value==='song'?entries.reduce((n,e)=>n+e.span,0):state.range;const count=entries.length;const duration=steps*15000/getMasterBpm()/1000;const mm=Math.floor(duration/60),ss=(duration%60).toFixed(1);$('rrecScopeHint').textContent=scope.value==='song'?(count?count+' populated slot'+(count===1?'':'s')+' · '+steps+' steps · '+(mm?mm+'m ':'')+ss+'s. Plays from the beginning once; saved loop and repeat settings stay intact.'+(duration>600?' Long takes use substantial browser memory.':''):'No arrangement yet. Assign saved bar sets to Arrange slots.'):'Steps '+(state.rangeStart+1)+'–'+(state.rangeStart+state.range)+' · '+ss+'s. Records one pass.';$('rrecStart').disabled=scope.value==='song'&&!count;$('rrecStart').textContent=scope.value==='song'?'Export song':'Export clip';};
+  scope.onchange=describe;describe();
   const sample=document.createElement('canvas');sample.width=320;sample.height=180;const sg=sample.getContext('2d');sg.fillStyle='#344554';sg.fillRect(0,0,320,180);sg.strokeStyle='#acc0ca';sg.lineWidth=2;sg.strokeRect(4,4,312,172);sg.fillStyle='#667b85';sg.fillRect(20,25,100,130);sg.fillStyle='#afb7aa';sg.beginPath();sg.arc(210,90,54,0,Math.PI*2);sg.fill();
   const draw=()=>{const [w,h]=formats[format.value],box=fit(w,h);preview.width=w;preview.height=h;const g=preview.getContext('2d');filler(g,w,h,box,{layout:layout.value,color:color.value},sample);g.drawImage(sample,box.x,box.y,box.w,box.h);g.fillStyle='#fff';g.font=`700 ${Math.round(w*.038)}px Arial`;g.textAlign='center';g.fillText('YOUR VIDEO',w/2,h/2);layout.disabled=box.y===0;$('rrecColorLabel').hidden=layout.value!=='clean'||layout.disabled;$('rrecFormatHint').textContent=box.y===0?'Standard widescreen output.':'Original proportions preserved. Filler occupies the space above and below.';};
   format.onchange=layout.onchange=color.oninput=draw;draw();
-  $('rrecCancel').onclick=close;$('rrecStart').onclick=()=>{prefs={format:format.value,layout:layout.value,color:color.value};try{localStorage.setItem('ripper.clip.format.v1',JSON.stringify(prefs));}catch{}close();void askForCapture();};
+  $('rrecCancel').onclick=close;$('rrecStart').onclick=()=>{prefs={format:format.value,layout:layout.value,color:color.value,light:$('rrecLight').checked};try{localStorage.setItem('ripper.clip.format.v1',JSON.stringify(prefs));}catch{}const selected=scope.value;close();void askForCapture(selected);};
  }
 
  const frameStyle=document.createElement('style');
@@ -114,38 +119,39 @@
   const phase=task?.phase;
   if(task?.frameCancel)task.frameCancel.disabled=phase==='saving';
   for(const b of controls){
-   b.textContent=phase==='permission'?'Choose Ripper tab…':phase==='armed'?'Cancel armed recording':phase==='recording'?'Cancel recording':phase==='saving'?'Saving loop…':'● Record loop';
+   b.textContent=phase==='permission'?'Choose Ripper tab…':phase==='armed'?'Cancel armed recording':phase==='recording'?'Cancel recording':phase==='saving'?'Saving '+(task?.mode==='song'?'song':'clip')+'…':songControls.has(b)?'● Export song':'● Export clip';
    b.disabled=phase==='permission'||phase==='saving';
    b.classList.toggle('rec-active',phase==='recording');
-   b.title='Save one pass of the selected play range from this tab';
+   b.title=songControls.has(b)?'Record the entire Arrange chain once, including repeats':'Record one pass of the selected Sequence play range';
   }
  }
  function clearTimers(t){clearTimeout(t.arm);clearTimeout(t.end);clearTimeout(t.finalize);}
  function stopTracks(stream){for(const track of stream?.getTracks?.()||[])track.stop();}
- function closeCapture(t){t.bridge?.close();stopTracks(t.stream);t.restoreFrame?.();}
+ function closeCapture(t){t.bridge?.close();stopTracks(t.stream);t.restoreFrame?.();if(t.restoreView){const view=t.restoreView;t.restoreView=null;switchView(view,true);}}
  function stopEncoders(t){for(const x of t.encoders||[])if(x.rec.state==='recording'){try{x.rec.stop();}catch{}}}
  function cancel(text){
   const t=task;
   if(t){
    task=null;t.discard=true;clearTimers(t);
-   stopEncoders(t);closeCapture(t);
+   stopEncoders(t);closeCapture(t);if(t.mode==='song'&&barRun?.entries===t.entries&&state.playing)stop();
   }
   buttons();if(text)say(text);
  }
  function normalFinish(t){
   if(task!==t||t.phase!=='recording')return;
-  clearTimers(t);t.phase='saving';buttons();say('Saving this loop…');
+  if(t.mode==='song'&&t.startedAt)t.recordedDuration=performance.now()-t.startedAt;
+  clearTimers(t);t.phase='saving';buttons();say('Saving this '+(t.mode==='song'?'song':'clip')+'…');
   stopEncoders(t);
   t.finalize=setTimeout(()=>{if(task===t)cancel('Your browser did not finish saving the recording. Try again.');},10000);
  }
  function nameFor(t,ext){
   const stem=t.pattern.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55)||'remix';
-  return 'ripper-'+stem+'-steps-'+(t.start+1)+'-'+(t.start+t.count)+(t.format==='original'?'':'-'+t.format)+'.'+ext;
+  return 'ripper-'+stem+(t.mode==='song'?'-song':'-steps-'+(t.start+1)+'-'+(t.start+t.count))+(t.format==='original'?'':'-'+t.format)+'.'+ext;
  }
  function createEncoder(t,mimes){
   for(const mime of mimes){
    if(!MediaRecorder.isTypeSupported(mime))continue;
-   try{return {rec:new MediaRecorder(t.bridge.stream,{mimeType:mime,videoBitsPerSecond:5800000,audioBitsPerSecond:160000}),mime,parts:[],done:false};}
+   try{return {rec:new MediaRecorder(t.bridge.stream,{mimeType:mime,videoBitsPerSecond:t.light?2800000:5800000,audioBitsPerSecond:160000}),mime,parts:[],done:false};}
    catch{}
   }
   return null;
@@ -164,7 +170,7 @@
   const picture=document.createElement('canvas');picture.width=Math.max(1280,t.outW);picture.height=Math.round(picture.width*9/16);const pg=picture.getContext('2d',{alpha:false});
   let ac,analyser,bins;try{if(t.layout==='signal'&&t.stream.getAudioTracks().length){ac=new AudioContext();analyser=ac.createAnalyser();analyser.fftSize=1024;bins=new Uint8Array(analyser.frequencyBinCount);ac.createMediaStreamSource(new MediaStream(t.stream.getAudioTracks())).connect(analyser);void ac.resume().catch(()=>{});}}catch{}
   const rect=fit(outW,outH);
-  let stable,timer=null,closed=false,lastShape='',lastActive=-1,lastActiveAt=-Infinity;
+  let stable,timer=null,closed=false,lastShape='',lastActive=-1,lastActiveAt=-Infinity,lastPreviewAt=-Infinity;
   const close=()=>{if(closed)return;closed=true;clearInterval(timer);stopTracks(stable);release(reader);if(ac&&ac.state!=='closed')void ac.close().catch(()=>{});};
   try{
    await Promise.race([reader.play(),new Promise((_,reject)=>setTimeout(()=>reject(Error('No output frame arrived.')),2400))]);
@@ -208,15 +214,15 @@
     window.ripperOutputBrand?.paint(pg,t.output,x,y,w,h);
     if(analyser&&bins)analyser.getByteFrequencyData(bins);
     filler(g,outW,outH,rect,t,picture,bins);g.drawImage(picture,rect.x,rect.y,rect.w,rect.h);
-    if(t.surround){const sg=t.surround.getContext('2d');sg.drawImage(canvas,0,0,t.surround.width,t.surround.height);}
+    if(t.surround&&rect.y>0&&performance.now()-lastPreviewAt>125){lastPreviewAt=performance.now();const sg=t.surround.getContext('2d');sg.drawImage(canvas,0,0,t.surround.width,t.surround.height);}
 
     if(t.phase==='recording'&&(!t.sampledAt||performance.now()-t.sampledAt>150)){
      t.sampledAt=performance.now();t.inputGreen=Math.max(t.inputGreen,greenBand(picture));
     }
    };
    draw();
-   stable=canvas.captureStream(30);
-   timer=setInterval(draw,1000/30);
+   stable=canvas.captureStream(t.light?15:30);
+   timer=setInterval(draw,1000/(t.light?15:30));
    return {stream:new MediaStream([...stable.getVideoTracks(),...t.stream.getAudioTracks()]),close};
   }catch(e){close();throw e;}
  }
@@ -238,8 +244,8 @@
   try{
    const ready=waitMedia(el,'loadeddata',4500);el.src=url;await ready;
    if(el.videoWidth!==t.outW||el.videoHeight!==t.outH)return false;
-   const duration=Number.isFinite(el.duration)?el.duration:t.duration/1000;
-   const expected=t.duration/1000;
+   const duration=Number.isFinite(el.duration)?el.duration:(t.recordedDuration||t.duration)/1000;
+   const expected=(t.recordedDuration||t.duration)/1000;
    if(duration<Math.max(.09,expected*.75)||duration>expected*1.35+.15)return false;
    for(const at of [.17,.52,.79]){
     const seeking=waitMedia(el,'seeked',2500);el.currentTime=duration*at;await seeking;
@@ -257,7 +263,7 @@
   if(task!==t||t.discard||t.verifying)return;
   t.verifying=true;clearTimers(t);closeCapture(t);
   if(!t.playableFrames&&!t.beganOnPicture&&!state.blackout){
-   task=null;buttons();say('There was no playable video during that loop. Play the sources once and try again.');return;
+   task=null;buttons();say('There was no playable video during that take. Play the sources once and try again.');return;
   }
   let file=blobFor(t.encoders[0]),fallback=false;
   if(file?.type.startsWith('video/mp4')){
@@ -274,8 +280,9 @@
   lastURL=URL.createObjectURL(file);
   download.href=lastURL;download.download=nameFor(t,ext);download.hidden=false;
   download.textContent='Save '+ext.toUpperCase()+' again';
-  const note=ext==='mp4'?'One loop ready as MP4.':fallback?'The MP4 did not pass the video check. Saved a WebM backup instead.':'One loop ready as WebM. MP4 recording is unavailable in this browser.';
-  say(note+(t.captureChannels===1?' The browser provided mono tab audio.':''));
+  const take=t.mode==='song'?'Full song':'Clip';
+  const note=t.light&&ext==='webm'?take+' ready as low-load WebM.':ext==='mp4'?take+' ready as MP4.':fallback?'The MP4 did not pass the video check. Saved a WebM backup instead.':take+' ready as WebM. MP4 recording is unavailable in this browser.';
+  say(note+(t.captureChannels===1?' The browser provided mono tab audio.':'')+(t.lateTicks?' All steps included, but browser load delayed '+t.lateTicks+' tick'+(t.lateTicks===1?'':'s')+' (take '+((t.recordedDuration-t.duration)/1000).toFixed(1)+'s longer than planned). For tight timing, retry with low-load recording or fewer running tabs.':''));
   download.click();
  }
  function install(t){
@@ -286,14 +293,14 @@
   }
  }
  function rangeMatches(t){
-  return state.rangeStart===t.start&&state.range===t.count&&getMasterBpm()===t.bpm&&activeMonitor()===t.output&&outputVisible(t.output)&&
+  return (t.mode==='song'?arrangement===t.arrangementSnapshot:state.rangeStart===t.start&&state.range===t.count)&&getMasterBpm()===t.bpm&&activeMonitor()===t.output&&outputVisible(t.output)&&
    (t.isolated||(!document.querySelector('dialog[open],#rlPanel:not([hidden]),.slot-link-popover:popover-open')));
  }
  function outputVisible(element){
   return !!element&&element.ownerDocument===document&&element.isConnected&&getComputedStyle(element).visibility==='visible'&&element.getBoundingClientRect().height>35;
  }
  function tick(position,missed=0){
-  const t=task;if(!t||!['armed','recording'].includes(t.phase))return;
+  const t=task;if(!t||t.mode!=='clip'||!['armed','recording'].includes(t.phase))return;
   if(!rangeMatches(t)){cancel('Recording cancelled because the play range, BPM or output changed.');return;}
   if(t.phase==='armed'){
    if(position!==t.start)return;
@@ -310,6 +317,35 @@
   }
   t.steps+=1+Math.max(0,missed);
   if(t.steps>=t.count)normalFinish(t);
+ }
+ function songArmed(entries){return !!task&&task.mode==='song'&&task.phase==='armed'&&task.entries===entries&&!state.playing;}
+ function songStarting(run){return task?.mode==='song'&&task.phase==='armed'&&task.entries===run.entries&&run.step===0;}
+ function songCapturing(run){return task?.mode==='song'&&task.phase==='recording'&&task.entries===run.entries;}
+ function songLate(missed,lateMs){if(task?.mode==='song'&&task.phase==='recording'){task.lateTicks=(task.lateTicks||0)+1;task.lateMs=(task.lateMs||0)+lateMs;}}
+ function songWatchdog(t){clearTimeout(t.end);t.end=setTimeout(()=>{if(task===t&&t.phase==='recording')cancel('Arrangement stopped advancing. No partial take saved.');},15000);}
+ function songTick(run,missed=0){
+  const t=task;if(!t||t.mode!=='song'||!['armed','recording'].includes(t.phase))return true;
+  if(run.entries!==t.entries||run.loop||run.audition||run.pendingSlot!=null||run.total!==t.count||!rangeMatches(t)){
+   cancel('Song export cancelled because the arrangement, tempo or output changed. No partial take saved.');return false;
+  }
+  if(t.phase==='armed'){
+   if(run.step!==0){cancel('Could not start at the first arrangement step. Try again.');return false;}
+   clearTimeout(t.arm);t.beganOnPicture=t.videoPainted;
+   for(const x of t.encoders){try{x.rec.start();}catch{x.done=true;}}
+   if(t.encoders.every(x=>x.done)){cancel('Your browser could not start this recording.');return false;}
+   t.phase='recording';t.steps=0;t.startedAt=performance.now();t.lateTicks=0;
+   // A real arrangement end boundary stops the encoders; inactivity never saves a partial song.
+   songWatchdog(t);
+   buttons();say('Recording song · 0 / '+t.count+' steps…');return true;
+  }
+  if(missed>0){cancel('Unexpected skipped arrangement steps. No partial take saved.');return false;}
+  songWatchdog(t);t.steps=Math.min(run.step,t.count);
+  if(run.step>=run.total){normalFinish(t);return true;}
+  if(t.lastSlot!==run.step&&run.step%4===0){
+   t.lastSlot=run.step;
+   say('Recording song · '+run.step+' / '+t.count+' steps · '+Math.round(100*run.step/t.count)+'%…'+(t.lateTicks?' Browser is lagging; preserving every step.':''));
+  }
+  return true;
  }
  function transport(on){if(!on&&['armed','recording'].includes(task?.phase))cancel('Recording cancelled when playback stopped.');}
  // Read a restricted frame before handing the track to MediaRecorder.
@@ -350,26 +386,32 @@
     size.width>Math.ceil(maxW*1.05+9)||size.height>Math.ceil(maxH*1.05+9))throw Error('Cropping did not remove the rest of the tab.');
   return false;
  }
- async function askForCapture(){
-  if(task){if(task.phase!=='permission'&&task.phase!=='saving')cancel('Loop recording cancelled.');return;}
+ async function askForCapture(mode='clip'){
+  if(task){if(task.phase!=='permission'&&task.phase!=='saving')cancel('Recording cancelled.');return;}
   if(!navigator.mediaDevices?.getDisplayMedia||(!window.RestrictionTarget&&!window.CropTarget)||typeof MediaRecorder!=='function'){
    say('Output-only recording needs a desktop browser with tab cropping, such as a recent Chrome or Edge.');return;
   }
   if(window.ripperPopout?.active()){
    say('Select Return to Ripper in the pop-out before recording so picture and sound are in the same tab.');return;
   }
-  if(!activeMonitor())switchView(app.classList.contains('ripper-quick')?'perform':'sequence',true);
+  const entries=mode==='song'?arrangementExportEntries():null;
+  if(mode==='song'&&!entries.length){say('Assign saved bar sets in Arrange before exporting a song.');return;}
+  if(mode==='clip'&&barRun){say('Stop Arrange playback before exporting a Sequence clip, or choose Export song.');return;}
+  const previousView=state.view;
+  if(mode==='song'&&state.playing)stop();
+  if(!activeMonitor()||!outputVisible(activeMonitor()))switchView(app.classList.contains('ripper-quick')?'perform':'sequence',true);
   const target=activeMonitor();
-  if(!outputVisible(target)){say('Show the Output panel in Layout before recording.');return;}
-  if(!videoDecks.some(Boolean)){say('Load a video into the Output before recording.');return;}
+  if(!outputVisible(target)){if(state.view!==previousView)switchView(previousView,true);say('Show the Output panel in Layout before recording.');return;}
+  if(!videoDecks.some(Boolean)){if(state.view!==previousView)switchView(previousView,true);say('Load a video into the Output before recording.');return;}
   const [outW,outH]=formats[prefs.format];
   const t={...prefs,outW,outH,phase:'permission',output:target,stream:null,bridge:null,encoders:[],inputGreen:0,videoPainted:false,playableFrames:0,lastSeek:Array(4).fill(-Infinity),pattern:state.pattern,
-   start:state.rangeStart,count:state.range,bpm:getMasterBpm()};
+   mode,entries,arrangementSnapshot:mode==='song'?arrangement:null,restoreView:state.view!==previousView?previousView:null,
+   start:mode==='song'?0:state.rangeStart,count:mode==='song'?entries.reduce((n,e)=>n+e.span,0):state.range,bpm:getMasterBpm()};
   t.duration=15000/t.bpm*t.count;
   task=t;frameForExport(t);buttons();say('Choose this Ripper tab and turn on tab audio. The picker previews the tab; the saved video includes only Output.');
   wakeSynth();
   try{
-   t.stream=await navigator.mediaDevices.getDisplayMedia({preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude',systemAudio:'exclude',audio:{suppressLocalAudioPlayback:false,channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:{displaySurface:'browser',frameRate:{ideal:30,max:30}}});
+   t.stream=await navigator.mediaDevices.getDisplayMedia({preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude',systemAudio:'exclude',audio:{suppressLocalAudioPlayback:false,channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:{displaySurface:'browser',frameRate:{ideal:t.light?15:30,max:t.light?15:30}}});
    if(task!==t){stopTracks(t.stream);return;}
    const video=t.stream.getVideoTracks()[0];
    if(!video||video.getSettings().displaySurface!=='browser'){
@@ -388,21 +430,22 @@
    try{t.bridge=await stableStream(t,video);}
    catch{cancel('Could not prepare a stable recording frame. No file was saved.');return;}
    if(task!==t){closeCapture(t);return;}
-   const primary=createEncoder(t,mp4)||createEncoder(t,webm);
+   const primary=t.light?(createEncoder(t,webm)||createEncoder(t,mp4)):(createEncoder(t,mp4)||createEncoder(t,webm));
    if(!primary){cancel('This browser does not support a suitable video encoder.');return;}
    t.encoders=[primary];
-   if(/^video\/mp4/i.test(primary.mime)){
+   if(!t.light&&/^video\/mp4/i.test(primary.mime)){
     const backup=createEncoder(t,webm);
     if(backup)t.encoders.push(backup);
    }
    install(t);
    t.stream.getTracks().forEach(track=>track.addEventListener('ended',()=>{if(task===t&&t.phase!=='saving')cancel('Tab sharing ended before the loop finished. No file was saved.');},{once:true}));
-   t.phase='armed';buttons();say('Waiting for the start of steps '+(t.start+1)+'–'+(t.start+t.count)+'…');
-   t.arm=setTimeout(()=>{if(task===t&&t.phase==='armed')cancel('No playable Output arrived. Start the mix, let the videos load, and try again.');},Math.max(6500,t.duration*2+2200));
-   if(!state.playing){state.playhead=t.start;togglePlay();}
+   t.phase='armed';buttons();say(mode==='song'?'Starting the full arrangement…':'Waiting for the start of steps '+(t.start+1)+'–'+(t.start+t.count)+'…');
+   t.arm=setTimeout(()=>{if(task===t&&t.phase==='armed')cancel('No playable Output arrived. Start the mix, let the videos load, and try again.');},mode==='song'?6500:Math.max(6500,t.duration*2+2200));
+   if(mode==='song'){startBarPlayback(t.entries,false,null,true);if(!state.playing||barRun?.entries!==t.entries)cancel('Could not start the arrangement. No file was saved.');}
+   else if(!state.playing){state.playhead=t.start;togglePlay();}
   }catch(e){if(task===t)cancel(e.name==='NotAllowedError'?'Tab capture cancelled. Nothing was recorded.':'Could not start tab capture. Try selecting the current Ripper tab with tab audio.');}
  }
- controls.forEach(b=>b.onclick=configure);buttons();
- window.ripperRecorder={configure,tick,transport,isBusy:()=>!!task,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
+ controls.forEach(b=>b.onclick=()=>configure(songControls.has(b)?'song':'clip'));buttons();
+ window.ripperRecorder={configure,tick,songTick,songArmed,songStarting,songCapturing,songLate,transport,isBusy:()=>!!task,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
  window.addEventListener('pagehide',()=>{cancel();if(lastURL)URL.revokeObjectURL(lastURL);});
 })();
