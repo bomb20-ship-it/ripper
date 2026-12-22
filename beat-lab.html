@@ -1916,7 +1916,7 @@ const fragment='#ripper=';
 const shortFragment='#s=';
 const githubRemixPage='https://bomb20-ship-it.github.io/ripper/beat-lab.html';
 const originalGithubRemixPage='https://bomb20-ship-it.github.io/ripper/ux.html';
-const sharedBuildTag='bank-links-v2';
+const sharedBuildTag='studio-links-v3';
 const githubLegacyShortBase=githubRemixPage+'?v=gs'+shortFragment;
 const githubShortBase=githubRemixPage+'?v=gs&b='+sharedBuildTag+shortFragment;
 const shortCode=/^[A-Za-z0-9_-]{16}$/;
@@ -2186,7 +2186,7 @@ function installCustomShareSounds(sounds){
 async function openSharedRemix(url,guard=()=>true){
  const turn=++shareOpenToken;
  const hash=new URL(url,location.href).hash;
- if(hash.startsWith(browserSaveFragment))return openBrowserRemix(url,()=>turn===shareOpenToken&&guard());
+ if(hash.startsWith(browserSaveFragment)){const opened=await openBrowserRemix(url,()=>turn===shareOpenToken&&guard());if(opened)$('blStudio')?.click();return opened;}
  const custom=hash.startsWith(customKitFragment)?await readCustomKitShare(url):null;
  const raw=custom?custom.raw:await readLink(url);
  if(turn!==shareOpenToken||!guard())return false;
@@ -2209,6 +2209,9 @@ async function openSharedRemix(url,guard=()=>true){
   cleanSession=capture();
   toast('Shared remix loaded · '+safeName(custom.name));
  }else apply(d,'Shared remix loaded');
+ // A shared session always opens in Full Studio / Sequence. The Beat Lab
+ // performance view remains reachable via its existing return button.
+ $('blStudio')?.click();
  return true;
 }
 window.addEventListener('hashchange',async e=>{
