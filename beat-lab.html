@@ -7178,4 +7178,37 @@ window.addEventListener('DOMContentLoaded',()=>{
   share.before(rack,cues,archive);
  }
 }
+</script><script id="ripper-video-ticker">
+(() => {
+'use strict';
+const KEY='ripper.chyron.v1', defaults={enabled:false,label:'THE RIPPER',message:'BOMB20 ELECTRONICS   /   REMIX TRANSMISSION   /   SIGNAL IN PROGRESS',speed:85,theme:'signal'};
+let cfg={...defaults};try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(p){cfg.enabled=p.enabled===true;cfg.label=String(p.label||defaults.label).slice(0,30);cfg.message=String(p.message||defaults.message).slice(0,400);cfg.speed=Math.max(25,Math.min(180,+p.speed||85));cfg.theme=p.theme==='news'?'news':'signal';}}catch{}
+const layers=new WeakMap(),monitors=()=>[document.getElementById('monitor'),document.getElementById('bigMonitor'),window.ripperPopout?.active()].filter(Boolean);
+const palette=()=>cfg.theme==='news'?['#bc1426','#090b0e','#fff','#fff']:['#c9ff54','#101418','#101418','#f8fbf6'];
+let start=performance.now();
+function draw(g,w,h,t){
+ const [accent,bg,ink,white]=palette();g.clearRect(0,0,w,h);g.fillStyle=bg;g.fillRect(0,0,w,h);
+ const pad=h*.28;g.font=`800 ${Math.round(h*.48)}px Arial,sans-serif`;g.textBaseline='middle';const label=cfg.label||'THE RIPPER';const labelWidth=Math.min(w*.48,Math.max(h*2.8,g.measureText(label).width+2*pad));
+ g.save();g.beginPath();g.rect(labelWidth,0,w-labelWidth,h);g.clip();g.font=`700 ${Math.round(h*.44)}px Arial,sans-serif`;const msg=cfg.message||defaults.message, phrase='   ◆   '+msg+'   ';const pitch=Math.max(1,g.measureText(phrase).width);const offset=((t-start)/1000*cfg.speed*1.6)%pitch;g.fillStyle=white; for(let x=labelWidth-offset;x<w;x+=pitch)g.fillText(phrase,x,h*.5);g.restore();
+ g.fillStyle=accent;g.fillRect(0,0,labelWidth,h);g.save();g.beginPath();g.rect(pad,0,labelWidth-2*pad,h);g.clip();g.font=`900 ${Math.round(h*.48)}px Arial,sans-serif`;g.fillStyle=ink;g.fillText(label,pad,h*.5);g.restore();g.fillStyle=accent;g.fillRect(0,h-2,w,2);
+}
+function mount(m){if(!m)return;let x=layers.get(m);if(!x){const c=m.ownerDocument.createElement('canvas');c.width=1200;c.height=64;c.dataset.ripperTicker='';c.setAttribute('role','img');c.style.cssText='position:absolute;left:0;top:0;width:100%;height:auto;max-height:14%;z-index:6;pointer-events:none;';x={c,raf:0};layers.set(m,x);const obs=new m.ownerDocument.defaultView.MutationObserver(()=>sync(m));obs.observe(m,{attributes:true,attributeFilter:['class']});}
+ sync(m);if(m.ownerDocument!==document){const d=m.ownerDocument,full=d.getElementById('rpopFull');if(full&&!d.querySelector('[data-ticker-config]'))full.before(button(d));}}
+function sync(m){const x=layers.get(m);if(!x)return;const win=m.ownerDocument.defaultView;if(!win||win.closed)return;const show=cfg.enabled&&!m.classList.contains('blackout');if(!show){if(x.c.parentNode)x.c.remove();if(x.raf)win.cancelAnimationFrame(x.raf);x.raf=0;return;}
+ if(x.c.parentNode!==m)m.append(x.c);x.c.setAttribute('aria-label',cfg.label+': '+cfg.message);if(x.raf)return;
+ const frame=()=>{x.raf=0;if(!cfg.enabled||!m.isConnected||m.classList.contains('blackout'))return;if(m.getClientRects().length&&m.clientWidth>0)draw(x.c.getContext('2d'),x.c.width,x.c.height,performance.now());x.raf=win.requestAnimationFrame(frame);};frame();}
+function update(){for(const m of monitors())mount(m);for(const d of new Set([document,...monitors().map(m=>m.ownerDocument)]))for(const b of d.querySelectorAll('[data-ticker-config]')){b.classList.toggle('active',cfg.enabled);b.setAttribute('aria-pressed',String(cfg.enabled));}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}update();}
+function edit(d=document){const existing=d.querySelector('[data-ticker-dialog]');if(existing){existing.focus();return;}const modal=d.createElement('dialog');modal.dataset.tickerDialog='';modal.style.cssText='width:min(450px,90vw);border:1px solid #525b5b;background:#14191c;color:#f8fbf6;border-radius:4px;padding:20px;font:14px Arial,sans-serif;';modal.innerHTML='<form method="dialog" style="display:grid;gap:12px"><h2 style="margin:0">Video ticker</h2><label><input name="enabled" type="checkbox"> Show scrolling chyron</label><label>Badge <input name="label" maxlength="30" style="width:100%"></label><label>Scrolling text <textarea name="message" maxlength="400" rows="3" style="width:100%;resize:vertical"></textarea></label><label>Speed <input name="speed" type="range" min="25" max="180" style="width:100%"></label><label>Style <select name="theme"><option value="signal">Ripper signal</option><option value="news">Red news desk</option></select></label><div style="display:flex;justify-content:flex-end;gap:8px"><button value="cancel" type="submit">Cancel</button><button value="apply" type="submit" class="primary">Apply</button></div><small style="color:#aab2b0">Settings stay on this browser. The video overlay is included in output recordings.</small></form>';
+ const f=modal.querySelector('form');f.elements.enabled.checked=cfg.enabled;f.elements.label.value=cfg.label;f.elements.message.value=cfg.message;f.elements.speed.value=cfg.speed;f.elements.theme.value=cfg.theme;modal.addEventListener('close',()=>{if(modal.returnValue==='apply'){cfg={enabled:f.elements.enabled.checked,label:f.elements.label.value.trim()||defaults.label,message:f.elements.message.value.trim()||defaults.message,speed:+f.elements.speed.value,theme:f.elements.theme.value};start=performance.now();persist();}modal.remove();},{once:true});d.body.append(modal);modal.showModal();}
+function button(d){const b=d.createElement('button');b.type='button';b.className='small';b.dataset.tickerConfig='';b.textContent='Ticker';b.title='Edit the scrolling video chyron';b.onclick=()=>edit(d);b.setAttribute('aria-pressed',String(cfg.enabled));return b;}
+document.addEventListener('DOMContentLoaded',()=>{
+ const full=document.getElementById('monitorFull');if(full)full.before(button(document));
+ const p=document.getElementById('performFull');if(p){const b=button(document);b.style.cssText='position:absolute;z-index:7;top:9px;left:9px;min-height:34px;background:#10171bea';p.before(b);}
+ const project=document.getElementById('project');if(project){const prev=project.onclick;project.onclick=function(e){prev.call(this,e);const tools=document.querySelector('#dialog .project-actions');if(tools){const b=button(document);b.textContent='Video ticker';b.onclick=()=>{document.getElementById('dialog').close();edit(document)};tools.append(b);}}}
+ const brand=window.ripperOutputBrand;if(brand){const formerMount=brand.mount,formerPaint=brand.paint;brand.mount=function(m){formerMount.call(this,m);mount(m);};brand.paint=function(g,m,x,y,w,h){formerPaint.call(this,g,m,x,y,w,h);const c=layers.get(m)?.c;if(!cfg.enabled||!c||m.classList.contains('blackout')||c.parentNode!==m)return;const mb=m.getBoundingClientRect(),r=c.getBoundingClientRect();if(!mb.width||!mb.height||!r.height)return;draw(c.getContext('2d'),c.width,c.height,performance.now());g.drawImage(c,x+(r.left-mb.left)*w/mb.width,y+(r.top-mb.top)*h/mb.height,r.width*w/mb.width,r.height*h/mb.height);};}
+ update();
+},{once:true});
+})();
+
 </script></body></html>
