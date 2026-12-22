@@ -7181,7 +7181,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 </script><script id="ripper-video-ticker">
 (() => {
 'use strict';
-const KEY='ripper.chyron.v1', defaults={enabled:false,label:'THE RIPPER',message:'BOMB20 ELECTRONICS   /   REMIX TRANSMISSION   /   SIGNAL IN PROGRESS',speed:85,theme:'signal'};
+const KEY='ripper.chyron.v1', defaults={enabled:false,label:'THE RIPPER',message:'Register at bomb20.net for updates on The Ripper. One tool to end them all.',speed:85,theme:'signal'};
 let cfg={...defaults};try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(p){cfg.enabled=p.enabled===true;cfg.label=String(p.label||defaults.label).slice(0,30);cfg.message=String(p.message||defaults.message).slice(0,400);cfg.speed=Math.max(25,Math.min(180,+p.speed||85));cfg.theme=p.theme==='news'?'news':'signal';}}catch{}
 const layers=new WeakMap(),monitors=()=>[document.getElementById('monitor'),document.getElementById('bigMonitor'),window.ripperPopout?.active()].filter(Boolean);
 const palette=()=>cfg.theme==='news'?['#bc1426','#090b0e','#fff','#fff']:['#c9ff54','#101418','#101418','#f8fbf6'];
