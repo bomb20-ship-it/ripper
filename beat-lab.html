@@ -5718,7 +5718,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const mount=brand.mount;
  brand.mount=function(m){if(m)install(m.ownerDocument);return mount.call(this,m);};
 },{once:true});
-</script><script defer src="record-loop-beat-lab.js?v=1"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
+</script><script defer src="record-loop-beat-lab.js?v=portrait-1"></script><script defer src="video-rhythms.js?v=5"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
  const shared=()=>/^#(?:ripper|s|k|local)=/.test(location.hash);
@@ -6193,7 +6193,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const clip=btn('Clip',()=>{
   if(recorder.classList.contains('rec-active')||recorder.textContent.startsWith('Cancel')){recorder.click();return}
   list('Clip & export',[
-   ['Record current loop',()=>native('recOut')],
+   ['Create clip · format + filler',()=>native('recOut')],
    ['Open Social Lab (separate demo)',()=>window.open('https://ripper-social-lab.davidskiba.chatgpt.site/','_blank','noopener')]
   ],'Record one pass of the active range. The Social Lab demo doesn’t import this take.');
  },'rdClip');

@@ -11,7 +11,42 @@
  let task=null,lastURL=null;
  const mp4=['video/mp4;codecs=avc1.4d4028,mp4a.40.2','video/mp4;codecs=avc1.42e028,mp4a.40.2','video/mp4'];
  const webm=['video/webm;codecs=vp8,opus','video/webm'];
- const outW=1280,outH=720;
+ const formats={original:[1280,720],portrait:[1080,1920],square:[1080,1080],landscape:[1920,1080]};
+ const layouts=['social','signal','clean','blur'];
+ let prefs={format:'original',layout:'social',color:'#101418'};
+ try{const p=JSON.parse(localStorage.getItem('ripper.clip.format.v1')||'null');if(p){if(Object.hasOwn(formats,p.format))prefs.format=p.format;if(layouts.includes(p.layout))prefs.layout=p.layout;if(/^#[0-9a-f]{6}$/i.test(p.color))prefs.color=p.color;}}catch{}
+ function fit(w,h,sw=16,sh=9){const k=Math.min(w/sw,h/sh),vw=Math.round(sw*k),vh=Math.round(sh*k);return {x:Math.floor((w-vw)/2),y:Math.floor((h-vh)/2),w:vw,h:vh};}
+ function filler(g,w,h,box,t,photo,bins){
+  g.fillStyle=t.layout==='clean'?t.color:'#101418';g.fillRect(0,0,w,h);
+  if(box.y<Math.round(h*.025))return;
+  if(t.layout==='blur'&&photo){const k=Math.max(w/photo.width,h/photo.height);g.save();g.filter='blur(36px) brightness(0.55)';g.drawImage(photo,(w-photo.width*k)/2-40,(h-photo.height*k)/2-40,photo.width*k+80,photo.height*k+80);g.restore();return;}
+  if(t.layout==='clean')return;
+  const pad=w*.065,accent='#c9ff54';g.fillStyle=accent;g.fillRect(pad,box.y*.23,w-pad*2,Math.max(3,w*.004));
+  g.textBaseline='middle';g.fillStyle='#f8fbf6';g.font=`900 ${Math.round(w*.084)}px Arial,sans-serif`;g.fillText('THE RIPPER',pad,box.y*.43,w-pad*2);
+  g.fillStyle=accent;g.font=`700 ${Math.round(w*.027)}px monospace`;g.fillText(t.layout==='signal'?'LIVE MIX // SIGNAL ANALYSIS':'VIDEO REMIX // BOMB20.NET',pad,box.y*.63,w-pad*2);
+  const bottom=box.y+box.h,space=h-bottom;
+  if(t.layout==='social'){
+   const yy=bottom+space*.25,hh=Math.max(24,w*.054);g.fillStyle=accent;g.fillRect(0,yy,w,hh);g.fillStyle='#101418';g.font=`800 ${Math.round(w*.026)}px Arial,sans-serif`;
+   const phrase='Register at bomb20.net for updates on The Ripper. One tool to end them all.    ◆    ';const pitch=Math.max(1,g.measureText(phrase).width),offset=((performance.now()/1000)*w*.075)%pitch;
+   g.save();g.beginPath();g.rect(0,yy,w,hh);g.clip();for(let x=-offset;x<w;x+=pitch)g.fillText(phrase,x,yy+hh/2);g.restore();
+  }else if(t.layout==='signal'){
+   const count=32,ww=(w-pad*2)/count,barH=space*.29,base=bottom+space*.62;
+   g.fillStyle='#25302a';g.fillRect(pad,base-barH,w-pad*2,barH);
+   for(let i=0;i<count;i++){const value=bins?bins[Math.min(bins.length-1,Math.floor(Math.pow(i/(count-1),2)*(bins.length-1)))]/255:0;g.fillStyle=accent;g.fillRect(pad+i*ww,base-Math.max(2,value*barH),Math.max(1,ww-3),Math.max(2,value*barH));}
+  }
+  g.fillStyle='#f8fbf6';g.font=`800 ${Math.round(w*.038)}px Arial,sans-serif`;g.fillText('Bomb20 Electronics',pad,bottom+space*.78,w-pad*2);
+  g.fillStyle='#9ba6a2';g.font=`500 ${Math.round(w*.024)}px monospace`;g.fillText('ONE TOOL TO END THEM ALL',pad,bottom+space*.9,w-pad*2);
+ }
+ function configure(){
+  if(task){if(task.phase!=='permission'&&task.phase!=='saving')cancel('Loop recording cancelled.');return;}
+  dialog('Create clip','<div id="rrecConfig" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start"><div style="display:grid;gap:12px"><label>Output format<select id="rrecFormat"><option value="original">Original · 1280 × 720</option><option value="portrait">9:16 · 1080 × 1920</option><option value="square">1:1 · 1080 × 1080</option><option value="landscape">16:9 · 1920 × 1080</option></select></label><label>Filler<select id="rrecLayout"><option value="social">Social · ticker + branding</option><option value="signal">Signal · live audio bars</option><option value="clean">Clean · solid color</option><option value="blur">Blur · video backdrop</option></select></label><label id="rrecColorLabel">Background <input type="color" id="rrecColor"></label><p class="muted" id="rrecFormatHint"></p><button class="primary" id="rrecStart">Record current loop</button><button id="rrecCancel">Cancel</button></div><div style="text-align:center;min-width:0"><canvas id="rrecPreview" style="display:block;max-width:100%;max-height:46vh;width:auto;height:auto;margin:auto;border:1px solid #525b5b"></canvas><small class="muted">Layout preview · live picture appears when recording</small></div></div>');
+  const format=$('rrecFormat'),layout=$('rrecLayout'),color=$('rrecColor'),preview=$('rrecPreview');format.value=prefs.format;layout.value=prefs.layout;color.value=prefs.color;
+  const sample=document.createElement('canvas');sample.width=320;sample.height=180;const sg=sample.getContext('2d');sg.fillStyle='#344554';sg.fillRect(0,0,320,180);sg.strokeStyle='#acc0ca';sg.lineWidth=2;sg.strokeRect(4,4,312,172);sg.fillStyle='#667b85';sg.fillRect(20,25,100,130);sg.fillStyle='#afb7aa';sg.beginPath();sg.arc(210,90,54,0,Math.PI*2);sg.fill();
+  const draw=()=>{const [w,h]=formats[format.value],box=fit(w,h);preview.width=w;preview.height=h;const g=preview.getContext('2d');filler(g,w,h,box,{layout:layout.value,color:color.value},sample);g.drawImage(sample,box.x,box.y,box.w,box.h);g.fillStyle='#fff';g.font=`700 ${Math.round(w*.038)}px Arial`;g.textAlign='center';g.fillText('YOUR VIDEO',w/2,h/2);layout.disabled=box.y===0;$('rrecColorLabel').hidden=layout.value!=='clean'||layout.disabled;$('rrecFormatHint').textContent=box.y===0?'Standard widescreen output.':'Original proportions preserved. Filler occupies the space above and below.';};
+  format.onchange=layout.onchange=color.oninput=draw;draw();
+  $('rrecCancel').onclick=close;$('rrecStart').onclick=()=>{prefs={format:format.value,layout:layout.value,color:color.value};try{localStorage.setItem('ripper.clip.format.v1',JSON.stringify(prefs));}catch{}close();void askForCapture();};
+ }
+
  const frameStyle=document.createElement('style');
  frameStyle.textContent=`
  [data-rrec-frame]{position:fixed!important;inset:auto!important;left:var(--rrec-left)!important;top:var(--rrec-top)!important;
@@ -30,6 +65,7 @@
  function frameForExport(t){
   const host=document.fullscreenElement||document.body;
   const shade=document.createElement('div');shade.id='rrecShade';shade.setAttribute('aria-hidden','true');
+  const surround=document.createElement('canvas');surround.width=t.outW;surround.height=t.outH;surround.style.cssText='position:absolute;pointer-events:none;';shade.append(surround);t.surround=surround;
   const bar=document.createElement('div');bar.id='rrecFrameBar';
   const label=document.createElement('span');label.setAttribute('role','status');
   const button=document.createElement('button');button.type='button';button.textContent='Cancel';
@@ -37,10 +73,14 @@
   bar.append(label,button);host.append(shade,bar);t.frameLabel=label;t.frameCancel=button;
   const keys=['--rrec-left','--rrec-top','--rrec-w','--rrec-h'];
   const layout=()=>{
-   const unit=Math.floor(Math.min((innerWidth-16)/16,(innerHeight-62)/9));
-   const w=Math.max(unit,1)*16,h=Math.max(unit,1)*9;
-   const box=[Math.round((innerWidth-w)/2),Math.round((innerHeight-48-h)/2),w,h];
-   keys.forEach((key,i)=>t.output.style.setProperty(key,box[i]+'px'));
+   const portrait=t.outH>=t.outW, split=portrait&&innerWidth>=1000;
+   const availableH=innerHeight-62, preview=split?fit(Math.floor(innerWidth*.29)-16,availableH,t.outW,t.outH):fit(innerWidth-16,availableH,t.outW,t.outH);
+   const availableW=split?innerWidth-preview.w-42:preview.w;
+   const unit=Math.max(1,Math.floor(Math.min(availableW/16,(split?availableH:preview.h)/9)));
+   const w=unit*16,h=unit*9,left=split?Math.round((availableW-w)/2)+8:Math.round((innerWidth-w)/2),top=Math.round((innerHeight-48-h)/2);
+   const box=[left,top,w,h];keys.forEach((key,i)=>t.output.style.setProperty(key,box[i]+'px'));
+   Object.assign(surround.style,{left:(split?innerWidth-preview.w-12:Math.round((innerWidth-preview.w)/2))+'px',top:Math.round((innerHeight-48-preview.h)/2)+'px',width:preview.w+'px',height:preview.h+'px'});
+   surround.width=preview.w;surround.height=preview.h;filler(surround.getContext('2d'),preview.w,preview.h,fit(preview.w,preview.h),t);
   };
   const full=()=>cancel('Fullscreen changed. Start Record loop again.');
   const escape=e=>{if(e.key==='Escape'&&task===t&&t.phase!=='saving'){e.preventDefault();e.stopImmediatePropagation();cancel('Loop recording cancelled.');}};
@@ -58,12 +98,12 @@
  }
  function hasExportRatio(width,height){
   // The bounding box is exact 16:9 in CSS; allow capture pixel rounding at HiDPI.
-  return width>0&&height>0&&Math.abs(width-height*outW/outH)<=Math.max(3,width*.006);
+  return width>0&&height>0&&Math.abs(width-height*16/9)<=Math.max(3,width*.006);
  }
  const inspect=document.createElement('canvas');inspect.width=48;inspect.height=27;
  const inspectCtx=inspect.getContext('2d',{willReadFrequently:true});
- function greenBand(image){
-  inspectCtx.drawImage(image,0,0,48,27);
+ function greenBand(image,rect){
+  if(rect)inspectCtx.drawImage(image,rect.x,rect.y,rect.w,rect.h,0,0,48,27);else inspectCtx.drawImage(image,0,0,48,27);
   const rgba=inspectCtx.getImageData(0,0,48,27).data;
   let green=0;
   for(let i=0;i<rgba.length;i+=4)if(rgba[i]<48&&rgba[i+1]>92&&rgba[i+2]<48&&rgba[i+1]>2*Math.max(rgba[i],rgba[i+2]))green++;
@@ -100,7 +140,7 @@
  }
  function nameFor(t,ext){
   const stem=t.pattern.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,55)||'remix';
-  return 'ripper-'+stem+'-steps-'+(t.start+1)+'-'+(t.start+t.count)+'.'+ext;
+  return 'ripper-'+stem+'-steps-'+(t.start+1)+'-'+(t.start+t.count)+(t.format==='original'?'':'-'+t.format)+'.'+ext;
  }
  function createEncoder(t,mimes){
   for(const mime of mimes){
@@ -119,20 +159,23 @@
  function release(element){element.pause();element.srcObject=null;element.removeAttribute('src');element.remove();}
  async function stableStream(t,videoTrack){
   const reader=playbackVideo(videoTrack);
-  const canvas=document.createElement('canvas');canvas.width=outW;canvas.height=outH;
+  const {outW,outH}=t;const canvas=document.createElement('canvas');canvas.width=outW;canvas.height=outH;
   const g=canvas.getContext('2d',{alpha:false});
+  const picture=document.createElement('canvas');picture.width=Math.max(1280,t.outW);picture.height=Math.round(picture.width*9/16);const pg=picture.getContext('2d',{alpha:false});
+  let ac,analyser,bins;try{if(t.layout==='signal'&&t.stream.getAudioTracks().length){ac=new AudioContext();analyser=ac.createAnalyser();analyser.fftSize=1024;bins=new Uint8Array(analyser.frequencyBinCount);ac.createMediaStreamSource(new MediaStream(t.stream.getAudioTracks())).connect(analyser);void ac.resume().catch(()=>{});}}catch{}
+  const rect=fit(outW,outH);
   let stable,timer=null,closed=false,lastShape='',lastActive=-1,lastActiveAt=-Infinity;
-  const close=()=>{if(closed)return;closed=true;clearInterval(timer);stopTracks(stable);release(reader);};
+  const close=()=>{if(closed)return;closed=true;clearInterval(timer);stopTracks(stable);release(reader);if(ac&&ac.state!=='closed')void ac.close().catch(()=>{});};
   try{
    await Promise.race([reader.play(),new Promise((_,reject)=>setTimeout(()=>reject(Error('No output frame arrived.')),2400))]);
    const draw=()=>{
     if(!reader.videoWidth||!reader.videoHeight||reader.readyState<2)return;
-    const scale=Math.min(outW/reader.videoWidth,outH/reader.videoHeight);
+    const scale=Math.min(picture.width/reader.videoWidth,picture.height/reader.videoHeight);
     const w=Math.round(scale*reader.videoWidth),h=Math.round(scale*reader.videoHeight);
-    const x=Math.floor((outW-w)/2),y=Math.floor((outH-h)/2),only=t.output.classList.contains('solo'),box=t.output.getBoundingClientRect();
+    const x=Math.floor((picture.width-w)/2),y=Math.floor((picture.height-h)/2),only=t.output.classList.contains('solo'),box=t.output.getBoundingClientRect();
     const shape=String(only)+':'+w+':'+h;
-    if(shape!==lastShape){lastShape=shape;g.fillStyle='#000';g.fillRect(0,0,outW,outH);t.videoPainted=false;}
-    if(state.blackout){g.fillStyle='#000';g.fillRect(x,y,w,h);t.videoPainted=true;return;}
+    if(shape!==lastShape){lastShape=shape;pg.fillStyle='#000';pg.fillRect(0,0,picture.width,picture.height);t.videoPainted=false;}
+    if(state.blackout){g.fillStyle='#000';g.fillRect(0,0,outW,outH);pg.fillStyle='#000';pg.fillRect(0,0,picture.width,picture.height);if(t.surround){const sg=t.surround.getContext('2d');sg.fillStyle='#000';sg.fillRect(0,0,outW,outH);}t.videoPainted=true;return;}
     function ready(index){
      const d=videoDecks[index];
      if(!d)return false;
@@ -148,7 +191,7 @@
     if(only){
      if(lastActive!==state.source){lastActive=state.source;lastActiveAt=performance.now();}
      // Tab capture has its own frame queue: do not paint a delayed frame from the previous source immediately after a visual cut.
-     if(ready(state.source)&&performance.now()-lastActiveAt>=140){g.drawImage(reader,x,y,w,h);painted();}
+     if(ready(state.source)&&performance.now()-lastActiveAt>=140){pg.drawImage(reader,x,y,w,h);painted();}
     }else if(box.width>0&&box.height>0){
      for(const tile of t.output.querySelectorAll('[data-monitor]')){
       const index=Number(tile.dataset.monitor),rect=tile.getBoundingClientRect();
@@ -156,15 +199,19 @@
       const right=Math.min(1,(rect.right-box.left)/box.width),bottom=Math.min(1,(rect.bottom-box.top)/box.height);
       const u=right-left,v=bottom-top;
       if(u<=0||v<=0)continue;
-      if(!videoDecks[index]){g.fillStyle='#000';g.fillRect(x+w*left,y+h*top,w*u,h*v);continue;}
+      if(!videoDecks[index]){pg.fillStyle='#000';pg.fillRect(x+w*left,y+h*top,w*u,h*v);continue;}
       if(!ready(index))continue;
-      g.drawImage(reader,left*reader.videoWidth,top*reader.videoHeight,u*reader.videoWidth,v*reader.videoHeight,x+w*left,y+h*top,w*u,h*v);
+      pg.drawImage(reader,left*reader.videoWidth,top*reader.videoHeight,u*reader.videoWidth,v*reader.videoHeight,x+w*left,y+h*top,w*u,h*v);
       painted();
      }
     }
-    window.ripperOutputBrand?.paint(g,t.output,x,y,w,h);
+    window.ripperOutputBrand?.paint(pg,t.output,x,y,w,h);
+    if(analyser&&bins)analyser.getByteFrequencyData(bins);
+    filler(g,outW,outH,rect,t,picture,bins);g.drawImage(picture,rect.x,rect.y,rect.w,rect.h);
+    if(t.surround){const sg=t.surround.getContext('2d');sg.drawImage(canvas,0,0,t.surround.width,t.surround.height);}
+
     if(t.phase==='recording'&&(!t.sampledAt||performance.now()-t.sampledAt>150)){
-     t.sampledAt=performance.now();t.inputGreen=Math.max(t.inputGreen,greenBand(canvas));
+     t.sampledAt=performance.now();t.inputGreen=Math.max(t.inputGreen,greenBand(picture));
     }
    };
    draw();
@@ -175,7 +222,7 @@
  }
  function blobFor(x){
   const mime=x?.parts[0]?.type||x?.rec.mimeType||x?.mime;
-  return !x?.failed&&x?.parts.length?new Blob(x.parts,{type:mime}):null;
+  const b=!x?.failed&&x?.parts.length?new Blob(x.parts,{type:mime}):null;return b?.size>1024?b:null;
  }
  function waitMedia(media,ev,ms){
   return new Promise((resolve,reject)=>{
@@ -189,18 +236,22 @@
   const el=document.createElement('video'),url=URL.createObjectURL(blob);
   el.muted=true;el.playsInline=true;el.preload='auto';
   try{
-   const ready=waitMedia(el,'loadeddata',1700);el.src=url;await ready;
-   if(el.videoWidth!==outW||el.videoHeight!==outH)return false;
+   const ready=waitMedia(el,'loadeddata',4500);el.src=url;await ready;
+   if(el.videoWidth!==t.outW||el.videoHeight!==t.outH)return false;
    const duration=Number.isFinite(el.duration)?el.duration:t.duration/1000;
    const expected=t.duration/1000;
    if(duration<Math.max(.09,expected*.75)||duration>expected*1.35+.15)return false;
    for(const at of [.17,.52,.79]){
-    const seeking=waitMedia(el,'seeked',900);el.currentTime=duration*at;await seeking;
-    if(greenBand(el)>.27&&t.inputGreen<.09)return false;
+    const seeking=waitMedia(el,'seeked',2500);el.currentTime=duration*at;await seeking;
+    if(greenBand(el,fit(t.outW,t.outH))>.27&&t.inputGreen<.09)return false;
    }
    return !el.error;
   }catch{return false;}
   finally{release(el);URL.revokeObjectURL(url);}
+ }
+ async function webmLooksUsable(blob,t){
+  const el=document.createElement('video'),url=URL.createObjectURL(blob);el.muted=true;el.playsInline=true;el.preload='auto';
+  try{const ready=waitMedia(el,'loadeddata',3000);el.src=url;await ready;return el.videoWidth===t.outW&&el.videoHeight===t.outH&&!el.error;}catch{return false;}finally{release(el);URL.revokeObjectURL(url);}
  }
  async function finishFile(t){
   if(task!==t||t.discard||t.verifying)return;
@@ -213,6 +264,7 @@
    say('Checking the MP4 before saving…');
    if(!await mp4LooksUsable(file,t)){file=blobFor(t.encoders[1]);fallback=true;}
   }
+  if(file?.type.startsWith('video/webm')&&!await webmLooksUsable(file,t))file=null;
   if(task!==t||t.discard)return;
   task=null;buttons();
   if(!file?.size){say(fallback?'The MP4 did not pass the video check, and there is no backup. Nothing was saved.':'No video data was captured. Keep Output visible and try again.');return;}
@@ -310,7 +362,8 @@
   const target=activeMonitor();
   if(!outputVisible(target)){say('Show the Output panel in Layout before recording.');return;}
   if(!videoDecks.some(Boolean)){say('Load a video into the Output before recording.');return;}
-  const t={phase:'permission',output:target,stream:null,bridge:null,encoders:[],inputGreen:0,videoPainted:false,playableFrames:0,lastSeek:Array(4).fill(-Infinity),pattern:state.pattern,
+  const [outW,outH]=formats[prefs.format];
+  const t={...prefs,outW,outH,phase:'permission',output:target,stream:null,bridge:null,encoders:[],inputGreen:0,videoPainted:false,playableFrames:0,lastSeek:Array(4).fill(-Infinity),pattern:state.pattern,
    start:state.rangeStart,count:state.range,bpm:getMasterBpm()};
   t.duration=15000/t.bpm*t.count;
   task=t;frameForExport(t);buttons();say('Choose this Ripper tab and turn on tab audio. The picker previews the tab; the saved video includes only Output.');
@@ -349,7 +402,7 @@
    if(!state.playing){state.playhead=t.start;togglePlay();}
   }catch(e){if(task===t)cancel(e.name==='NotAllowedError'?'Tab capture cancelled. Nothing was recorded.':'Could not start tab capture. Try selecting the current Ripper tab with tab audio.');}
  }
- controls.forEach(b=>b.onclick=askForCapture);buttons();
- window.ripperRecorder={tick,transport,isBusy:()=>!!task,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
+ controls.forEach(b=>b.onclick=configure);buttons();
+ window.ripperRecorder={configure,tick,transport,isBusy:()=>!!task,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
  window.addEventListener('pagehide',()=>{cancel();if(lastURL)URL.revokeObjectURL(lastURL);});
 })();
