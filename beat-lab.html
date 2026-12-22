@@ -277,7 +277,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #matrix button.step-label.jump-target{background:var(--focus,#63cddd);color:#182023;font-weight:bold}
 
 .rgh-group{display:block;color:var(--muted);font:10px var(--mono);letter-spacing:.03em;margin:8px 0 3px}
-.rsb-loop-row .sample-id{width:auto;min-width:42px}
+.rsb-loop-row .sample-id{width:23px;min-width:23px}.rsb-loop-row button.rsb-loop-name{flex:1;min-width:0;text-align:left;background:transparent;border:0;padding:2px 0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rsb-loop-row button.rsb-loop-name:hover,.rsb-loop-row button.rsb-loop-name:focus-visible{color:var(--focus,#63cddd);text-decoration:underline}
 .rsb-loop-row[data-loop-empty="true"]{border:1px dashed var(--line);border-radius:4px}
 #matrix [data-loop-drop],.rgh-drop{touch-action:manipulation}
 #audioPalette .rgh-paint-loop{width:auto;padding-inline:6px;white-space:nowrap}
@@ -342,7 +342,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .sound-fader-row input{min-width:0;flex:1}
 .sound-fader-row output{min-width:3ch;text-align:right;font-size:10px;font-variant-numeric:tabular-nums}
 #audioMixer .sound-silenced .name{opacity:.55}
-</style></head>
+</style><style>.slot-bank-controls{display:flex;align-items:center;gap:3px;flex-shrink:0}.slot-bank-controls select{width:7.7em;font-size:10px;padding:3px;min-width:0}.slot-bank-controls button{padding:3px 6px;min-width:22px}.sample:has(.slot-bank-controls){flex-wrap:wrap}.sample:has(.slot-bank-controls) .sample-name{min-width:4em}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -606,7 +606,62 @@ const classicLoops=Object.freeze({
  'classic-e':{name:'Hybrid Breaks',bpm:180,file:'classic-loop-e.flac'},
  'classic-f':{name:'Midnight City',bpm:170,file:'classic-loop-f.flac'}
 });
-const validClassic=id=>typeof id==='string'&&Object.hasOwn(classicLoops,id);
+const bankLists=[
+ {name:'Classic Jungle',ids:[...break162Ids]},
+ {name:'Classic Loops',ids:['classic-a','classic-b','classic-c','classic-d','classic-e','classic-f']},
+ {name:'Amen 175',ids:Array.from({length:6},(_,i)=>'bank-amen-'+(i+1))},
+ {name:'Breakcore',ids:['kick-main','kick-hard','snare-main','snare-heavy','snare-ghost'].map(id=>'bank-breakcore-'+id)},
+ {name:'Signal Forge',ids:Array.from({length:6},(_,i)=>'bank-forge-'+(i+1))},
+ ...[['606',14],['808',32],['909',32]].map(([name,n])=>({name,ids:Array.from({length:n},(_,i)=>name+'-'+String(i).padStart(2,'0'))}))
+];
+const validClassic=id=>typeof id==='string'&&bankLists.some(bank=>bank.ids.includes(id));
+function bankAsset(id){
+ if(!validClassic(id))return null;
+ if(/^(606|808|909)-[0-9]{2}$/.test(id)){
+  const meta=window.ripperCloudKits?.asset(id);
+  if(!meta)return null;
+  return {name:meta.name,file:meta.url,cloud:true,bpm:120,loop:false,stretch:false};
+ }
+ if(Object.hasOwn(classicLoops,id)){const info=classicLoops[id];return {...info,loop:true,stretch:info.stretch===true};}
+ if(id.startsWith('bank-amen-')){const i=+id.slice(-1)-1;return {name:'Amen 175 · '+amenPadNames[i],file:'amen-break-175-'+String.fromCharCode(97+i)+'.wav',bpm:175,loop:false,stretch:false};}
+ if(id.startsWith('bank-forge-')){const i=+id.slice(-1)-1;return {name:signalForgeSounds[i].name,file:signalForgeSounds[i].src,bpm:120,loop:false,stretch:false};}
+ const key=id.slice('bank-breakcore-'.length);
+ return {name:breakcoreSounds[key],file:'breakcore-set-1-'+key+'.wav',bpm:120,loop:false,stretch:false};
+}
+function slotBankId(slot){
+ if(slot>=factoryPadCount)return pendingClassic[slot-factoryPadCount]||loopDecks[slot-factoryPadCount]?.classicId||null;
+ const item=audioBank[slot];
+ return item?.classicId??item?.cloudAsset??(item?.kind==='amen-175'?'bank-amen-'+(slot+1):item?.kind===SIGNAL_FORGE_REF?'bank-forge-'+(slot+1):item?.breakcoreSound?'bank-breakcore-'+item.breakcoreSound:null);
+}
+function setBankMode(slot,id){
+ const asset=bankAsset(id);
+ state.soundModes[slot]={loop:asset.loop,stretch:asset.stretch,bpm:asset.bpm};
+ if(slot>=factoryPadCount)state.loopMix[slot-factoryPadCount].bpm=asset.bpm;
+ state.audioCues[slot].fill(0);
+ if(asset.cueBars)for(let bar=0;bar<asset.cueBars;bar++)state.audioCues[slot][bar]=Math.round(bar*240000/asset.bpm)/1000;
+}
+function installBankPad(slot,id,restoring=false){
+ const asset=bankAsset(id);if(!asset)return;
+ const el=new Audio();el.preload='auto';if(asset.cloud)el.crossOrigin='anonymous';el.src=new URL(asset.file,location.href).href;
+ stopSound(slot);disposeMedia(audioBank[slot]);
+ audioBank[slot]={el,kind:'classic-bank',name:asset.name,classicId:id};samples[slot]=asset.name;missingLocalAudio.delete(slot);
+ if(!restoring)setBankMode(slot,id);
+ if(!restoring){syncAudioBank();syncRelinkSlots();renderSamples();}
+}
+function chooseBankAsset(slot,id){
+ if(!Number.isInteger(slot)||slot<0||slot>=audioLetters.length||!validClassic(id))return;
+ stopAudioPeek();
+ if(slot<factoryPadCount)installBankPad(slot,id);
+ else{loadClassicLoop(slot-factoryPadCount,id,false,()=>{},()=>{renderSamples();toast('Could not load '+bankAsset(id).name+'. Choose again to retry.');});renderSamples();}
+}
+function stepBank(slot,delta){
+ const id=slotBankId(slot),bank=bankLists.find(b=>b.ids.includes(id));if(!bank)return;
+ chooseBankAsset(slot,bank.ids[(bank.ids.indexOf(id)+delta+bank.ids.length)%bank.ids.length]);
+}
+function bankPicker(slot){
+ const id=slotBankId(slot),selected=bankLists.findIndex(bank=>bank.ids.includes(id)),asset=id?bankAsset(id):null,letter=audioLetters[slot];
+ return '<span class="slot-bank-controls"><select aria-label="Sound '+letter+' bank" data-slot-bank="'+slot+'"><option value="" disabled'+(selected<0?' selected':'')+'>Bank…</option>'+bankLists.map((bank,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+bank.name+'</option>').join('')+'</select><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="-1" aria-label="Previous sound '+letter+'"'+(selected<0?' disabled':'')+'>‹</button><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="1" aria-label="Next sound '+letter+'"'+(selected<0?' disabled':'')+'>›</button></span>';
+}
 const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i]&&!loopDecks[i].remote)||missingLoops.has(i);
 let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1;
 const loopStep=v=>/^[G-X](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
@@ -700,33 +755,27 @@ function loadLoop(i,file,onDone,onError){
 }
 function loadClassicLoop(i,id,restoring,onDone=()=>{},onError=toast){
  if(!validClassic(id))return;
- const kit=classicLoops[id];
+ const kit=bankAsset(id);
  loadLoopMedia(i,new URL(kit.file,location.href).href,kit.name,id,null,restoring,onDone,onError);
 }
 function loadLoopMedia(i,src,name,classicId,url,restoring,onDone,onError){
  const version=++loopLoadVersion[i],el=new Audio();
- pendingClassic[i]=restoring?classicId:null;
+ pendingClassic[i]=classicId;
  const clean=()=>{el.onloadedmetadata=el.onerror=null;};
  const fail=()=>{
   clean();disposeMedia({el,url});
-  if(version===loopLoadVersion[i])onError(classicId?'Could not load '+name+'. Choose it again to retry.':'This browser could not open that loop. Try WAV or MP3.');
+  if(version===loopLoadVersion[i]){pendingClassic[i]=null;onError(classicId?'Could not load '+name+'. Choose it again to retry.':'This browser could not open that loop. Try WAV or MP3.');}
  };
- el.preload='auto';el.loop=true;el.onerror=fail;
+ el.preload='auto';el.loop=true;if(classicId&&bankAsset(classicId)?.cloud)el.crossOrigin='anonymous';el.onerror=fail;
  el.onloadedmetadata=()=>{
   if(version!==loopLoadVersion[i]||!Number.isFinite(el.duration)||el.duration<=0){fail();return;}
   clean();
-  const relink=!classicId&&missingLoops.has(i),retry=!!classicId&&pendingClassic[i]===classicId;
+  const relink=!classicId&&missingLoops.has(i),retry=restoring&&!!classicId&&pendingClassic[i]===classicId;
   stopLoop(i);disposeMedia(loopDecks[i]);loopDecks[i]={el,url,name,classicId,owner:null};
   el.dataset.ripperLoop=loopLetters[i];el.hidden=true;document.body.append(el);
   missingLoops.delete(i);pendingClassic[i]=null;
   if(!restoring&&!relink&&!retry)state.audioCues[i+6].fill(0);
-  if(classicId&&!restoring){
-   const kit=classicLoops[classicId];state.loopMix[i].bpm=kit.bpm;
-   if(kit.stretch===true){
-    state.soundModes[i+6]={...state.soundModes[i+6],loop:true,stretch:true,bpm:kit.bpm};
-    if(kit.cueBars)for(let bar=0;bar<kit.cueBars;bar++)state.audioCues[i+6][bar]=Math.round(bar*240000/kit.bpm)/1000;
-   }
-  }
+  if(classicId&&!restoring)setBankMode(i+factoryPadCount,classicId);
   syncLoopMix();syncRelinkSlots();renderSamples();onDone();
  };
  el.src=src;
@@ -749,7 +798,7 @@ async function load162Bank(){
   loadClassicLoop(i,id,false,()=>resolve(true),()=>resolve(false));
  })));
  const count=results.filter(Boolean).length;
- toast(count===break162Ids.length?'162 BPM break bank loaded in G–U · Loop + Stretch':'Loaded '+count+' of '+break162Ids.length+' breaks · retry the missing sounds in Sample Bank');
+ toast(count===break162Ids.length?'Classic Jungle loaded in G–U · Loop + Stretch':'Loaded '+count+' of '+break162Ids.length+' breaks · retry the missing sounds in Sample Bank');
  return count;
 }
 function showSampleBank(initial=6){
@@ -758,7 +807,7 @@ function showSampleBank(initial=6){
  const loopRows=Object.entries(classicLoops).map(([id,k])=>'<div class="rsb-entry"><button type="button" class="rsb-main small" data-rsb-classic="'+id+'">'+k.name+' · '+k.bpm+' BPM'+(k.stretch?' · Stretch on':'')+'</button></div>').join('');
  dialog('Sample Bank','<div class="rsb-bank"><section class="rsb-section"><h4>Kit pads A–F</h4><p class="tiny muted">Pick a sample to paint it, or preview it first.</p>'+sampleRows+'</section>'+
   '<section class="rsb-section"><h4>Extra sounds G–X</h4><p class="tiny muted">Drop a loop file here, or choose a classic loop below.</p>'+
-  '<button type="button" id="rsb162Bank" class="primary">Load 162 BPM breaks into G–U</button><div class="rgh-drop-bank">'+Array.from(loopLetters,(letter,i)=>'<div class="rgh-drop" data-loop-drop="'+i+'" data-rsb-loop-drop="'+i+'" title="Drop a local audio file into Loop '+letter+'">Loop '+letter+' · '+catalogEscape(loopDecks[i]?.name||'drop here')+'</div>').join('')+'</div>'+
+  '<button type="button" id="rsb162Bank" class="primary">Load Classic Jungle into G–U</button><div class="rgh-drop-bank">'+Array.from(loopLetters,(letter,i)=>'<div class="rgh-drop" data-loop-drop="'+i+'" data-rsb-loop-drop="'+i+'" title="Drop a local audio file into Loop '+letter+'">Loop '+letter+' · '+catalogEscape(loopDecks[i]?.name||'drop here')+'</div>').join('')+'</div>'+
   '<div class="rsb-slot"><label for="rsbTarget">Load into</label><select id="rsbTarget">'+Array.from(loopLetters,(l,i)=>'<option value="'+i+'">Sound '+l+'</option>').join('')+'</select></div><p id="rsbCurrent" class="rsb-current tiny muted"></p>'+loopRows+'</section></div>'+
   '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
  const target=$('rsbTarget'), content=$('dialogBody');
@@ -766,7 +815,7 @@ function showSampleBank(initial=6){
  target.value=String(initial>=6?initial-6:0);
  const sync=()=>{
   const i=+target.value,item=loopDecks[i];
-  $('rsbCurrent').textContent=(item?item.name+' loaded':missingLoops.has(i)?'Local file needs relinking':pendingClassic[i]?'Loading '+classicLoops[pendingClassic[i]].name:'Empty')+' in '+targetName(i);
+  $('rsbCurrent').textContent=(item?item.name+' loaded':missingLoops.has(i)?'Local file needs relinking':pendingClassic[i]?'Loading '+bankAsset(pendingClassic[i]).name:'Empty')+' in '+targetName(i);
   content.querySelectorAll('[data-rsb-classic]').forEach(b=>b.disabled=awaiting);
  };
  const paint=event=>{stopAudioPeek();setPaint(event);close();toast('Paint '+event+' on the sequencer grid');};
@@ -803,7 +852,7 @@ function audioSetup(initial=0,initialCue=1){
   const n=+slot.value,i=n-6,letter=audioLetters[n],isLoop=i>=0;
   const item=isLoop?loopDecks[i]:audioBank[n],cfg=isLoop?state.loopMix[i]:null;
   const duration=Number.isFinite(item?.el.duration)?item.el.duration:!isLoop&&fallbackSound(n)?synthDurations[n]:0;
-  const name=isLoop?(item?.name||(pendingClassic[i]?classicLoops[pendingClassic[i]].name+' · loading':missingLoops.has(i)?'Relink this loop to hear it':'No loop loaded')):samples[n];
+  const name=isLoop?(item?.name||(pendingClassic[i]?bankAsset(pendingClassic[i]).name+' · loading':missingLoops.has(i)?'Relink this loop to hear it':'No loop loaded')):samples[n];
   const off=duration?'':' disabled',mode=state.soundModes[n];
   $('ralFields').innerHTML='<p><strong>'+catalogEscape(name)+'</strong>'+(duration?' · '+duration.toFixed(3)+' s':'')+'</p>'+
    '<div class="cue-detail-row" id="ralCues" role="group" aria-label="Sound cues">'+Array.from({length:audioCueCount},(_,c)=>'<button type="button" class="small" data-ral-cue="'+(c+1)+'">'+(c+1)+'</button>').join('')+'</div>'+
@@ -905,7 +954,7 @@ function audioSetup(initial=0,initialCue=1){
   if(isLoop){
    $('ralFile').onchange=e=>{const f=e.target.files[0];if(!f)return;status('Loading…');loadLoop(i,f,()=>{if($('ralSlot')===slot&&+slot.value===n)render();toast('Loaded loop '+letter);},msg=>{if($('ralSlot')===slot&&+slot.value===n)status(msg);})};
    $('ralVol').oninput=e=>{cfg.volume=+e.target.value;syncLoopMix()};
-   $('ralMute').onchange=e=>{cfg.mute=e.target.checked;syncLoopMix()};
+   $('ralMute').onchange=e=>{cfg.mute=e.target.checked;syncLoopMix();renderSamples()};
   }else $('ralSampleFile').onclick=()=>{close();chooseMedia('audio',n);};
   $('ralFields').onkeydown=e=>{
    if(e.target.matches('input,select')||e.ctrlKey||e.altKey||e.metaKey||!/^\d$/.test(e.key))return;
@@ -987,10 +1036,10 @@ function selectSource(i){
  state.ins='source';renderAll();
  if(lane<0)toast('Video '+(i+1)+' has no sequencer lane. Assign it to a lane to edit its cues.');
 }
-function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Kit pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button></div>').join('')+'<span class="rgh-group">Extra sounds G–X</span>'+loopLetters.split('').map((letter,i)=>{
- const item=loopDecks[i],name=item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
- return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop a local audio file into Loop '+letter+'"><span class="sample-id">Sound '+letter+'</span><span class="sample-name" title="'+catalogEscape(name)+'">'+catalogEscape(name)+'</span><button class="small" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'">Choose</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button></div>';
- }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips()}
+function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Kit pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button>'+bankPicker(i)+'</div>').join('')+'<span class="rgh-group">Extra sounds G–X</span>'+loopLetters.split('').map((letter,i)=>{
+ const item=loopDecks[i],name=pendingClassic[i]?bankAsset(pendingClassic[i]).name+' · loading':item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
+ return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop a local audio file into Loop '+letter+'"><span class="sample-id">'+letter+'</span><button type="button" class="sample-name rsb-loop-name" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'" title="Choose sound · '+catalogEscape(name)+'">'+catalogEscape(item||pendingClassic[i]?name:missingLoops.has(i)?'Relink':'Choose')+'</button><button type="button" class="small '+(soundMute(i+factoryPadCount)?'active':'')+'" data-loop-mute="'+i+'" aria-label="Mute loop '+letter+'" aria-pressed="'+soundMute(i+factoryPadCount)+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" data-loop-aud="'+i+'" aria-label="Play or stop loop '+letter+'" title="Play or stop sound '+letter+'">▶</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button>'+bankPicker(i+factoryPadCount)+'</div>';
+ }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-loop-mute]').forEach(el=>el.onclick=()=>{const i=+el.dataset.loopMute;state.loopMix[i].mute=!state.loopMix[i].mute;syncLoopMix();renderSamples()});document.querySelectorAll('[data-loop-aud]').forEach(el=>el.onclick=()=>hitBeatLabLoop(+el.dataset.loopAud));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips();document.querySelectorAll('[data-slot-bank]').forEach(el=>el.onchange=()=>{const bank=bankLists[+el.value];if(bank)chooseBankAsset(+el.dataset.slotBank,bank.ids[0])});document.querySelectorAll('[data-bank-step]').forEach(el=>el.onclick=()=>stepBank(+el.dataset.bankStep,+el.dataset.bankDir))}
 
 function renderMonitor(){
  for(const m of [$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean)){
@@ -1693,6 +1742,7 @@ function check(d,kind){
  if(d.cueBanks!=null&&!list(d.cueBanks,16,row=>list(row,4,validCueBankEntry)))throw Error('Invalid saved video cue data.');
  if(kind==='session'&&((d.groupVolumes!=null&&(!int(d.groupVolumes.video,0,100)||!int(d.groupVolumes.backing,0,100)))||!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  (d.videoVolume!=null&&!list(d.videoVolume,4,n=>int(n,0,100)))||
+ (d.classicPads!=null&&(!list(d.classicPads,6,id=>id===null||validClassic(id))||d.classicPads.some((id,i)=>id!==null&&(d.audio[i]!==false||d.beatLab?.pads?.[i]!=null||d.cloudPads?.[i]||d.amenBuiltIn?.[i]||d.breakcorePads?.[i]))))||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))||
  (d.fx!=null&&!validSessionFx(d.fx))||(d.output!=null&&!validSessionOutput(d.output))||
@@ -1723,8 +1773,10 @@ function capture(type='session'){
   d.video=videoDecks.map((v,i)=>v?.remote?null:!v?(needsVideoRelink(i)?'file':null):v.kind==='youtube'?{
    kind:v.kind,id:v.id,start:v.start||0,title:String(sources[i].name).slice(0,100),detail:String(sources[i].detail).slice(0,120)
   }:v.agentRef||'file');
-  d.audio=audioBank.map((a,i)=>a?.remote?false:a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:a?.kind==='breakcore-set-1'||a?.kind==='amen-175'||a?.kind==='cloud-kit'||a?.kind==='beat-lab-kit'?false:Boolean(a)||needsAudioRelink(i));
+  d.audio=audioBank.map((a,i)=>a?.remote?false:a?.kind===SIGNAL_FORGE_REF?SIGNAL_FORGE_REF:a?.classicId||a?.kind==='breakcore-set-1'||a?.kind==='amen-175'||a?.kind==='cloud-kit'||a?.kind==='beat-lab-kit'?false:Boolean(a)||needsAudioRelink(i));
   if(window.ripperBeatLab)d.beatLab=window.ripperBeatLab.snapshot();
+  const classicPads=audioBank.map(a=>a?.classicId||null);
+  if(classicPads.some(Boolean))d.classicPads=classicPads;
   const cloudPads=audioBank.map(a=>a?.cloudAsset||null);
   if(cloudPads.some(Boolean))d.cloudPads=cloudPads;
   const amenBuiltIn=audioBank.map(a=>a?.kind==='amen-175');
@@ -1761,7 +1813,8 @@ function restoreSessionPads(d,missing){
  missingLocalAudio.clear();
  d.audio.forEach((audio,i)=>{
     const prior=audioBank[i], breakcore=d.breakcorePads?.[i];
-    if(d.beatLab?.pads?.[i]!=null&&window.ripperBeatLab){window.ripperBeatLab.installPad(i,d.beatLab.pads[i]);}
+    if(d.classicPads?.[i]){if(prior?.classicId!==d.classicPads[i])installBankPad(i,d.classicPads[i],true);}
+    else if(d.beatLab?.pads?.[i]!=null&&window.ripperBeatLab){window.ripperBeatLab.installPad(i,d.beatLab.pads[i]);}
     else if(d.cloudPads?.[i]){
       if(prior?.cloudAsset!==d.cloudPads[i])window.ripperCloudKits.restore(i,d.cloudPads[i]);
     }else if(d.amenBuiltIn?.[i]){
@@ -2287,7 +2340,7 @@ function showMediaRack(){
 window.addEventListener('ripper:open-media-rack',showMediaRack);
 
 const archiveMax=256*1024*1024,archiveHeaderMax=512*1024,archiveMagic='RIPPER1\n';
-const archiveKitKeys=['audio','cloudPads','amenBuiltIn','breakcorePads','loopFiles','loopMix','audioCues','soundModes','sampleVolume','sampleSolo','sampleMute'];
+const archiveKitKeys=['audio','classicPads','cloudPads','amenBuiltIn','breakcorePads','loopFiles','loopMix','audioCues','soundModes','sampleVolume','sampleSolo','sampleMute'];
 const archiveSlots=audioLetters,archiveVideoSlots=['V1','V2','V3','V4'];
 const archiveVideo=slot=>archiveVideoSlots.includes(slot);
 const archiveType=(media,type)=>typeof type==='string'&&type.length<=100&&(!type||type==='application/octet-stream'||(media==='video'?/^video\/[\w.+-]+$/:/^audio\/[\w.+-]+$|^video\/mp4$/).test(type));
@@ -6665,6 +6718,7 @@ function restoreCloudSample(i,id){
 }
 window.ripperCloudKits=Object.freeze({
  valid:id=>sharedAssets.has(id),
+ asset:id=>{const item=sharedAssets.get(id);return item?{name:item.name,url:urlFor(item)}:null;},
  restore:restoreCloudSample
 });
 function openDriveKit(){
@@ -6705,7 +6759,7 @@ function openDriveKit(){
   try{
    const {el}=await prepare(item);
    if(!active()||audition.request!==token){closeMedia(el);return;}
-   sample=el;el.volume=.6;
+   sample=el;el.volume=window.ripperBeatLab?.isGroupMuted?.('backing')?0:.6*groupGain('backing');
    await el.play();
    if(active()&&sample===el)stateLine.textContent='Playing '+item.name+'.';
    else if(sample===el){closeMedia(el);sample=null;}
@@ -6909,6 +6963,16 @@ window.addEventListener('pagehide',()=>redockEditor());
  document.querySelector('#mixerView .view-title')?.insertAdjacentHTML('afterend','<div class="card"><h3>Group master volume</h3>'+controls+'</div>');
  refreshGroupVolumes();
 }
+window.addEventListener('DOMContentLoaded',()=>{
+ let fresh=false;
+ try{fresh=!/^#(?:ripper|s|k|local)=/.test(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.beat-lab.default.v1');}catch{}
+ if(!fresh)return;
+ ['909-29','909-10','909-07','909-05','909-08','909-27'].forEach((id,i)=>{
+  stopSound(i);setBankMode(i,id);window.ripperCloudKits.restore(i,id);
+ });
+ syncAudioBank();renderSamples();
+ document.getElementById('blStudio')?.click();
+});
 </script><script>
 {
  const share=document.getElementById("blShare");
