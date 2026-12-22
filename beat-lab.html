@@ -624,12 +624,28 @@ function syncLoopMix(){
   if(soundSuppressed(i+factoryPadCount)||(item.owner!=null&&laneSilent(item.owner)))stopLoop(i);
  }
 }
+// Sequencer lanes are independent choke groups for sounds. This also works
+// during Arrange, and doesn't touch videos, manual previews or other lanes.
+function chokeAudioLane(lane,keepTimed=null){
+ if(!Number.isInteger(lane)||lane<0||lane>=state.grid.length)return;
+ timedWav.stopLane(lane,keepTimed);
+ for(const [i,item] of loopDecks.entries())if(item?.owner===lane)stopLoop(i);
+ for(const item of audioBank)if(item?.ripperLane===lane){
+  item.ripperLane=null;item.el?.pause();
+ }
+ for(const el of synthSoundFiles)if(el?.ripperLane===lane){
+  el.ripperLane=null;el.onloadedmetadata=null;el.pause();
+ }
+ for(const node of synthActive)if(node.ripperLane===lane)try{node.stop()}catch{}
+ for(const [slot,voice] of stutterActive)if(voice.lane===lane)cancelStutter(slot);
+}
 function triggerLoop(i,cue,lane,manual){
  const item=loopDecks[i];
  if(cue==='0'){stopLoop(i);return;}
  if(!item){if(manual)toast('Load an audio file into Loop '+loopLetters[i]+' first.');return;}
  if(soundSuppressed(i+factoryPadCount))return;
  if(manual){previewAudio(i+6,Number(cue)||0);return;}
+ chokeAudioLane(lane);
  syncLoopMix();
  if(state.loopMix[i].volume>0&&item.el.duration>0)applyCrossChoke('audio');
  item.owner=lane;
@@ -779,7 +795,7 @@ function audioSetup(initial=0,initialCue=1){
    '<div class="cue-detail-row"><label>Playback <select id="ralMode"><option value="shot">One-shot</option><option value="loop">Loop</option></select></label>'+
    '<label><input id="ralStretch" type="checkbox" '+(mode.stretch?'checked':'')+'> Stretch to song tempo</label>'+
    '<label>Source BPM <input id="ralBpm" type="number" min="30" max="300" step="0.1" value="'+soundSourceBpm(n)+'"></label></div>'+
-   '<p class="tiny muted">A cue sets the starting point. Loop repeats the whole sound until a stop step or transport stop. Sounds play at their original speed unless Stretch is enabled. To stretch, use the file’s original BPM.</p>'+
+   '<p class="tiny muted">A cue sets the starting point. A new sound on the same sequencer lane chokes the previous sound. A loop otherwise repeats until a stop step or transport stop. Sounds play at their original speed unless Stretch is enabled. To stretch, use the file’s original BPM.</p>'+
    (isLoop?'<div class="cue-detail-row"><label>Volume <input id="ralVol" type="range" min="0" max="100" value="'+cfg.volume+'"></label><label><input id="ralMute" type="checkbox" '+(cfg.mute?'checked':'')+'> Mute</label></div><label for="ralFile">Load or relink a local loop</label><input id="ralFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff">':
    '<button type="button" class="small" id="ralSampleFile">Load or relink sample</button>')+
    '<p class="tiny muted" id="ralStatus" role="status">'+(duration?'':'Load or relink this sound to set its cues.')+'</p>';
@@ -1424,6 +1440,13 @@ const timedWav=(()=>{
   for(const v of voices)if(v.slot===slot)stopEntry(v);
   for(const [key,v] of queued)if(v.slot===slot)queued.delete(key);
  }
+ function stopLane(lane,keep=null){
+  // Leave lookahead voices for later steps intact. If consuming an already
+  // scheduled hit, only earlier voices on its lane are stopped.
+  const cutoff=keep?keep.when:synthContext?.currentTime;
+  if(!Number.isFinite(cutoff))return;
+  for(const v of voices)if(v!==keep&&v.lane===lane&&(keep?v.when<cutoff:v.when<=cutoff))stopEntry(v);
+ }
  function stopItem(item){
   for(const v of voices)if(v.item===item)stopEntry(v);
   for(const [key,v] of queued)if(v.item===item)queued.delete(key);
@@ -1511,7 +1534,10 @@ const timedWav=(()=>{
   if(!v||v.event!==event||v.pos!==state.playhead)return false;
   queued.delete(key);
   if(!same(v,eligible(v.pos,lane))){stopEntry(v);return false;}
-  // Local pads are monophonic just like the HTML audio element they replace.
+  // Cut the previous sound on this sequencer lane, including loops,
+  // synth hits and differently assigned local one-shots.
+  chokeAudioLane(lane,v);
+  // Same-slot monophony remains as before.
   const now=synthContext.currentTime;
   for(const old of voices)if(old!==v&&old.slot===v.slot&&old.when<v.when&&old.when<=now)stopEntry(old);
   return true;
@@ -1521,7 +1547,7 @@ const timedWav=(()=>{
   for(const v of voices)if(v.when>synthContext?.currentTime)stopEntry(v);
   queued.clear();anchor=null;
  }
- return {start,reset,reconcile,begin,end,consume,timelineChanged,stopSlot,stopItem,meterVoices:()=>voices};
+ return {start,reset,reconcile,begin,end,consume,timelineChanged,stopSlot,stopItem,stopLane,meterVoices:()=>voices};
 })();
 
 function scheduleClock(){
@@ -3424,6 +3450,7 @@ function playStutter(i,cue,fx,lane,manual){
  if(!Number(fx[4])||!wakeSynth())return false;
  const buffer=stutterBuffer(i);if(!buffer){warmStutter(i);return false;}
  const vol=stutterVolume(i);if(!vol)return false;
+ if(!manual)chokeAudioLane(lane);
  stopSound(i);if(!manual)applyCrossChoke('audio');
  const ctx=synthContext,t=ctx.currentTime+.004,rate=soundRate(i,getMasterBpm()),part=getAudioOffset(i,cue,buffer.duration);
  const {pulse,length}=stutterTiming(getMasterBpm(),Number(fx[2]),Number(fx[3]));
@@ -3494,7 +3521,8 @@ function triggerStepWithChoke(grid,step,cues=null){
 }
 function triggerAudio(index,manual,cue=0,lane=null){
   if(audioBankMuted(index))return;
-  const item=audioBank[index];if(item?.cloudPending){if(manual)toast(item.cloudPending==='failed'?'Cloud sample unavailable. Reopen Cloud Kits to reload it.':'Cloud sample is still loading.');return}if(!item){if(cue&&needsAudioRelink(index))return;if(state.sampleVolume[index]>0)applyCrossChoke('audio');playSynth(index,getAudioOffset(index,cue,synthDurations[index]),false,lane);if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
+  const item=audioBank[index];if(item?.cloudPending){if(manual)toast(item.cloudPending==='failed'?'Cloud sample unavailable. Reopen Cloud Kits to reload it.':'Cloud sample is still loading.');return}if(!item){if(cue&&needsAudioRelink(index))return;if(!manual)chokeAudioLane(lane);if(state.sampleVolume[index]>0)applyCrossChoke('audio');playSynth(index,getAudioOffset(index,cue,synthDurations[index]),false,lane);if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
+  if(!manual)chokeAudioLane(lane);
   if(state.sampleVolume[index]>0&&(item.labKit!=null||item.el?.duration>0))applyCrossChoke('audio');
   item.ripperLane=lane;
   if(item.labKit!=null&&!state.soundModes[index].loop&&!state.soundModes[index].stretch&&window.ripperBeatLab){
