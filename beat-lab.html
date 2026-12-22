@@ -394,7 +394,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><button class="small" type="button" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
  <div class="card"><div class="spread"><h3>Bar-set chain</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
- <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–P</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
+ <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
 <aside class="right"><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–4</span> select video deck<br><span class="key">5–8</span> paint segment 1–4<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></aside>
 </div>
@@ -516,7 +516,7 @@ function openVideoLoopFit(index=state.source){
  $('rvfDone').onclick=close;
  update();
 }
-const audioLetters='ABCDEFGHIJKLMNOP', factoryPadCount=6, legacySoundCount=8;
+const audioLetters='ABCDEFGHIJKLMNOPQRSTUVWX', factoryPadCount=6, legacySoundCount=8;
 const loopLetters=audioLetters.slice(factoryPadCount),audioCueCount=10;
 // File and synth pads share a playback profile; storage adapters preserve old A–H projects.
 const defaultSoundModes=()=>Array.from(audioLetters,(_,i)=>({loop:i===6||i===7,stretch:false,bpm:120}));
@@ -559,7 +559,24 @@ state.audioCues=defaultAudioCues();
 state.loopMix=defaultLoopMix();
 const loopDecks=Array(loopLetters.length).fill(null), missingLoops=new Set(), loopLoadVersion=loopDecks.map(()=>0), pendingClassic=loopDecks.slice();
 // Original factory WAVs bundled in https://bomb20.net/ripper; lossless FLAC conversion.
+const break162Ids=Object.freeze(["break162-01", "break162-02", "break162-03", "break162-04", "break162-05", "break162-06", "break162-07", "break162-08", "break162-09", "break162-10", "break162-11", "break162-12", "break162-13", "break162-14", "break162-15"]);
 const classicLoops=Object.freeze({
+ "break162-01":{"name":"ABOM","bpm":162,"file":"break162-01-abom.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-02":{"name":"Apache","bpm":162,"file":"break162-02-apache.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-03":{"name":"Appointed","bpm":162,"file":"break162-03-appointed.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-04":{"name":"Appreciate","bpm":162,"file":"break162-04-appreciate.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-05":{"name":"Audio","bpm":162,"file":"break162-05-audio.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-06":{"name":"Automation","bpm":162,"file":"break162-06-automation.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-07":{"name":"Bass Drum","bpm":162,"file":"break162-07-bass-drum.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-08":{"name":"B-Boy","bpm":162,"file":"break162-08-b-boy.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-09":{"name":"Bob-Y-Head","bpm":162,"file":"break162-09-bob-y-head.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-10":{"name":"Bright","bpm":162,"file":"break162-10-bright.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-11":{"name":"Britan","bpm":162,"file":"break162-11-britan.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-12":{"name":"Bull Break","bpm":162,"file":"break162-12-bull-break.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-13":{"name":"Bullet","bpm":162,"file":"break162-13-bullet.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-14":{"name":"Centre","bpm":162,"file":"break162-14-centre.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-15":{"name":"20th Century","bpm":162,"file":"break162-15-20th-century.wav","loop":true,"stretch":true,"cueBars":4},
+
  'classic-a':{name:'Amen Break',bpm:140,file:'classic-loop-a.flac'},
  'classic-b':{name:'80s Beat',bpm:90,file:'classic-loop-b.flac'},
  'classic-c':{name:'80s Drums',bpm:120,file:'classic-loop-c.flac'},
@@ -570,8 +587,8 @@ const classicLoops=Object.freeze({
 const validClassic=id=>typeof id==='string'&&Object.hasOwn(classicLoops,id);
 const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i]&&!loopDecks[i].remote)||missingLoops.has(i);
 let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1;
-const loopStep=v=>/^[G-P](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
-const audioStep=v=>/^[A-P](?:10|[0-9])?$/.test(v)||Boolean(readStutter(v));
+const loopStep=v=>/^[G-X](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
+const audioStep=v=>/^[A-X](?:10|[0-9])?$/.test(v)||Boolean(readStutter(v));
 const masterFxCues=Object.freeze({
  FX1:{name:'Stutter',settings:[32,2,100],mode:'repeat'},
  FX2:{name:'Reverse',settings:[16,1,100],mode:'reverse'},
@@ -665,7 +682,13 @@ function loadLoopMedia(i,src,name,classicId,url,restoring,onDone,onError){
   el.dataset.ripperLoop=loopLetters[i];el.hidden=true;document.body.append(el);
   missingLoops.delete(i);pendingClassic[i]=null;
   if(!restoring&&!relink&&!retry)state.audioCues[i+6].fill(0);
-  if(classicId&&!restoring)state.loopMix[i].bpm=classicLoops[classicId].bpm;
+  if(classicId&&!restoring){
+   const kit=classicLoops[classicId];state.loopMix[i].bpm=kit.bpm;
+   if(kit.stretch===true){
+    state.soundModes[i+6]={...state.soundModes[i+6],loop:true,stretch:true,bpm:kit.bpm};
+    if(kit.cueBars)for(let bar=0;bar<kit.cueBars;bar++)state.audioCues[i+6][bar]=Math.round(bar*240000/kit.bpm)/1000;
+   }
+  }
   syncLoopMix();syncRelinkSlots();renderSamples();onDone();
  };
  el.src=src;
@@ -682,13 +705,22 @@ function restoreLoopFiles(wanted){
   else if(ref===true)missingLoops.add(i);
  }
 }
+// The bank replaces only loaded sounds G–U, leaving A–F, V–X, video and patterns untouched.
+async function load162Bank(){
+ const results=await Promise.all(break162Ids.map((id,i)=>new Promise(resolve=>{
+  loadClassicLoop(i,id,false,()=>resolve(true),()=>resolve(false));
+ })));
+ const count=results.filter(Boolean).length;
+ toast(count===break162Ids.length?'162 BPM break bank loaded in G–U · Loop + Stretch':'Loaded '+count+' of '+break162Ids.length+' breaks · retry the missing sounds in Sample Bank');
+ return count;
+}
 function showSampleBank(initial=6){
  const targetName=i=>'Sound '+loopLetters[i];
  const sampleRows=samples.map((name,i)=>'<div class="rsb-entry"><button type="button" class="rsb-main small" data-rsb-sample="'+i+'">'+audioLetters[i]+' · '+catalogEscape(name)+'</button><button type="button" class="rsb-preview small" data-rsb-preview="'+i+'" aria-label="Preview sample '+audioLetters[i]+'" '+(needsAudioRelink(i)?'disabled':'')+'>▶</button></div>').join('');
- const loopRows=Object.entries(classicLoops).map(([id,k])=>'<div class="rsb-entry"><button type="button" class="rsb-main small" data-rsb-classic="'+id+'">'+k.name+' · '+k.bpm+' BPM</button></div>').join('');
+ const loopRows=Object.entries(classicLoops).map(([id,k])=>'<div class="rsb-entry"><button type="button" class="rsb-main small" data-rsb-classic="'+id+'">'+k.name+' · '+k.bpm+' BPM'+(k.stretch?' · Stretch on':'')+'</button></div>').join('');
  dialog('Sample Bank','<div class="rsb-bank"><section class="rsb-section"><h4>Kit pads A–F</h4><p class="tiny muted">Pick a sample to paint it, or preview it first.</p>'+sampleRows+'</section>'+
-  '<section class="rsb-section"><h4>Extra sounds G–P</h4><p class="tiny muted">Drop a loop file here, or choose a classic loop below.</p>'+
-  '<div class="rgh-drop-bank">'+Array.from(loopLetters,(letter,i)=>'<div class="rgh-drop" data-loop-drop="'+i+'" data-rsb-loop-drop="'+i+'" title="Drop a local audio file into Loop '+letter+'">Loop '+letter+' · '+catalogEscape(loopDecks[i]?.name||'drop here')+'</div>').join('')+'</div>'+
+  '<section class="rsb-section"><h4>Extra sounds G–X</h4><p class="tiny muted">Drop a loop file here, or choose a classic loop below.</p>'+
+  '<button type="button" id="rsb162Bank" class="primary">Load 162 BPM breaks into G–U</button><div class="rgh-drop-bank">'+Array.from(loopLetters,(letter,i)=>'<div class="rgh-drop" data-loop-drop="'+i+'" data-rsb-loop-drop="'+i+'" title="Drop a local audio file into Loop '+letter+'">Loop '+letter+' · '+catalogEscape(loopDecks[i]?.name||'drop here')+'</div>').join('')+'</div>'+
   '<div class="rsb-slot"><label for="rsbTarget">Load into</label><select id="rsbTarget">'+Array.from(loopLetters,(l,i)=>'<option value="'+i+'">Sound '+l+'</option>').join('')+'</select></div><p id="rsbCurrent" class="rsb-current tiny muted"></p>'+loopRows+'</section></div>'+
   '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
  const target=$('rsbTarget'), content=$('dialogBody');
@@ -712,6 +744,7 @@ function showSampleBank(initial=6){
   loadClassicLoop(i,id,pendingClassic[i]===id,()=>{if($('rsbTarget')===target&&$('dialog').open){paint(loopLetters[i]);toast(name+' loaded in '+targetName(i)+' · paint '+loopLetters[i]+' to start');}},
    message=>{if($('rsbTarget')===target&&$('dialog').open){awaiting=false;target.disabled=false;sync();$('rsbStatus').textContent=message;}});
  });
+ $('rsb162Bank').onclick=async()=>{stopAudioPeek();close();await load162Bank();};
  $('rsbBreakcore').onclick=()=>{stopAudioPeek();showBreakcoreKits();};
  $('rsbAmen').onclick=()=>{stopAudioPeek();showAmenKit();};
  $('rsbCues').onclick=()=>{stopAudioPeek();close();audioSetup(active);};
@@ -916,7 +949,7 @@ function selectSource(i){
  state.ins='source';renderAll();
  if(lane<0)toast('Video '+(i+1)+' has no sequencer lane. Assign it to a lane to edit its cues.');
 }
-function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Kit pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button></div>').join('')+'<span class="rgh-group">Extra sounds G–P</span>'+loopLetters.split('').map((letter,i)=>{
+function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Kit pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button></div>').join('')+'<span class="rgh-group">Extra sounds G–X</span>'+loopLetters.split('').map((letter,i)=>{
  const item=loopDecks[i],name=item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
  return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop a local audio file into Loop '+letter+'"><span class="sample-id">Sound '+letter+'</span><span class="sample-name" title="'+catalogEscape(name)+'">'+catalogEscape(name)+'</span><button class="small" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'">Choose</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button></div>';
  }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips()}
@@ -1093,7 +1126,7 @@ function field(label,html){return '<div class="field"><span class="label">'+labe
 function renderInspector(){document.querySelectorAll('[data-ins]').forEach(b=>b.classList.toggle('active',b.dataset.ins===state.ins));let s=sources[state.source],r=state.lane,c=state.step;let badge=state.ins==='source'?'SOURCE 0'+(state.source+1):state.ins==='step'?'STEP '+String(c+1).padStart(2,'0'):'LANE '+laneKeys[r];$('insBadge').textContent=badge;
 if(state.ins==='source'){$('inspector').innerHTML='<div class="detail-title" style="color:'+color(state.source)+'">'+catalogEscape(s.name)+'</div><div class="detail-sub">'+catalogEscape(s.detail)+' · Video source 0'+(state.source+1)+'</div>'+field('Source BPM',ytTempoOption(state.source)+'<input type="number" id="srcBpm" data-source-bpm="'+state.source+'" value="'+sourceBpmDisplay(state.source)+'" min="30" max="300" step="0.1" aria-label="Video '+(state.source+1)+' source BPM">'+bpmScaleMarkup(state.source)+sourceBpmFader(state.source))+rateReadout(state.source)+(videoDecks[state.source]?.kind==='file'?'<button type="button" class="small" id="srcLoopFit">Video Loop Fit</button>':'')+field('Role','<select><option>Music</option><option>Speech</option><option>Visual</option></select>')+videoVolumeFader(state.source)+field('Tempo master','<select id="syncMaster"><option>Sequencer</option><option>Video 1</option><option>Video 2</option><option>Video 3</option><option>Video 4</option></select><p class="tiny muted">Speed = Master BPM ÷ Source BPM. Halving Source BPM requests a faster clip; doubling it requests a slower clip. Edit Master BPM to return to the sequencer clock.</p>')+'<div class="field-actions"><button onclick="actions.randomCue()">Random cues</button><button onclick="actions.load()">Replace media</button></div>';$('srcBpm').onchange=e=>editTempo(state.source,e.target);if($('srcLoopFit'))$('srcLoopFit').onclick=()=>openVideoLoopFit(state.source);$('syncMaster').selectedIndex=state.tempoSource+1;$('syncMaster').onchange=e=>setMasterBpm(getMasterBpm(),e.target.selectedIndex-1);renderTempoRates(state.source);return}
 let cs=color(state.assign[r]);let srcButtons='<div class="source-select">'+sources.map((_,i)=>'<button style="--deck:'+color(i)+'" data-assign="'+i+'" class="'+(i===state.assign[r]?'active':'')+'">0'+(i+1)+'</button>').join('')+'</div>';
-if(state.ins==='step'){let v=dryStep(state.grid[r][c]);$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents,Object.keys(masterFxCues)).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:masterFxCue(q)?'Master FX · '+masterFxCue(q).name:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses a numbered video cue, an independent sound, or a Master FX cue.</div>';$('eventType').onchange=e=>{checkpoint();const old=readStutter(state.grid[r][c]),next=e.target.value;state.grid[r][c]=old&&/^[A-P](?:10|[1-9])?$/.test(next)?encodeStutter(next,old[2],old[3],old[4]):next;focusStepCue(next);renderMatrix();renderInspector();renderCue()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
+if(state.ins==='step'){let v=dryStep(state.grid[r][c]);$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:10},(_,i)=>i+1).concat(audioEvents,Object.keys(masterFxCues)).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(typeof q==='number'?'Video cue '+q:masterFxCue(q)?'Master FX · '+masterFxCue(q).name:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses a numbered video cue, an independent sound, or a Master FX cue.</div>';$('eventType').onchange=e=>{checkpoint();const old=readStutter(state.grid[r][c]),next=e.target.value;state.grid[r][c]=old&&/^[A-X](?:10|[1-9])?$/.test(next)?encodeStutter(next,old[2],old[3],old[4]):next;focusStepCue(next);renderMatrix();renderInspector();renderCue()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
 else{$('inspector').innerHTML='<div class="detail-title" style="color:'+cs+'">Pad '+laneKeys[r]+'</div><div class="detail-sub">Lane '+String(r+1).padStart(2,'0')+' · '+catalogEscape(sources[state.assign[r]].name)+'</div>'+field('Assigned video source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'"><div class="readouts"><div class="readout"><small>POSITION</small><strong id="posRead">'+state.pos[r].toFixed(2)+'%</strong></div><div class="readout"><small>TIMECODE</small><strong id="timeRead">'+fmt(state.pos[r]/100*sources[state.assign[r]].duration)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.audition()">▷ Audition</button><button onclick="actions.capture()">Capture cue</button><button onclick="actions.randomCue()">⤨ Random cue</button><button onclick="actions.resetCue()">Reset cue</button></div><div class="inspect-section"><h4>Lane controls</h4>'+field('Keyboard / MIDI trigger','<div class="readouts"><div class="readout"><small>PAD</small><strong>'+laneKeys[r]+'</strong></div><div class="readout"><small>MIDI</small><strong>Note '+(60+r)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.remap()">Remap</button><button onclick="actions.muteLane()">'+(state.mutes[r]?'Unmute':'Mute lane')+'</button></div></div>'}
 if(state.ins==='step'&&audioStep(state.grid[r][c])){const event=dryStep(state.grid[r][c]),button=document.createElement('button');button.type='button';button.textContent='Edit '+event[0]+' sound cues';button.onclick=()=>audioSetup(audioLetters.indexOf(event[0]),Number(event.slice(1))||1);$('inspector').querySelector('.field-actions')?.prepend(button);}
 if(state.ins==='step'){if(!masterFxCue(state.grid[r][c])&&!masterFxCue(savedLaneBrush(r)))renderMasterStepInspector(c);if(readStutter(state.grid[r][c]))renderStutterInspector(r,c);}
@@ -1404,7 +1437,7 @@ const timedWav=(()=>{
  function eligible(pos,lane){
   if(laneSilent(lane))return null;
   const event=state.grid[lane]?.[pos];
-  if(typeof event!=='string'||!(/^[A-P](?:10|[1-9])?$/.test(event)))return null;
+  if(typeof event!=='string'||!(/^[A-X](?:10|[1-9])?$/.test(event)))return null;
   const slot=audioLetters.indexOf(event[0]),mode=state.soundModes[slot];
   const item=stutterItem(slot);
   if(!mode||mode.loop||mode.stretch||!item?.timedLocalWav||stutterActive.has(slot))return null;
@@ -1602,10 +1635,10 @@ function check(d,kind){
  !list(d.mutes,16,bool)||(d.laneSolos!=null&&!list(d.laneSolos,16,bool))||(d.masterSteps!=null&&!list(d.masterSteps,32,masterStepValid))||!list(d.sampleMute,6,bool)||
  (d.lanePaints!=null&&!list(d.lanePaints,16,v=>v===null||Boolean(v)&&cell(v)))||
  (d.lanePresetLocks!=null&&!list(d.lanePresetLocks,16,bool))||
- (d.audioCues!=null&&(![legacySoundCount,audioLetters.length].includes(d.audioCues.length)||!list(d.audioCues,d.audioCues.length,row=>(row?.length===4||row?.length===audioCueCount)&&list(row,row.length,v=>num(v,0,43200)))))||
- (d.loopMix!=null&&(![2,loopLetters.length].includes(d.loopMix.length)||!list(d.loopMix,d.loopMix.length,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)&&(m.solo==null||bool(m.solo)))))||
- (d.soundModes!=null&&!list(d.soundModes,audioLetters.length,m=>m&&bool(m.loop)&&bool(m.stretch)&&num(m.bpm,30,300)))||
- (d.loopFiles!=null&&(![2,loopLetters.length].includes(d.loopFiles.length)||!list(d.loopFiles,d.loopFiles.length,v=>bool(v)||validClassic(v))))||
+ (d.audioCues!=null&&(![legacySoundCount,16,audioLetters.length].includes(d.audioCues.length)||!list(d.audioCues,d.audioCues.length,row=>(row?.length===4||row?.length===audioCueCount)&&list(row,row.length,v=>num(v,0,43200)))))||
+ (d.loopMix!=null&&(![2,10,loopLetters.length].includes(d.loopMix.length)||!list(d.loopMix,d.loopMix.length,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)&&(m.solo==null||bool(m.solo)))))||
+ (d.soundModes!=null&&(![8,16,audioLetters.length].includes(d.soundModes.length)||!list(d.soundModes,d.soundModes.length,m=>m&&bool(m.loop)&&bool(m.stretch)&&num(m.bpm,30,300))))||
+ (d.loopFiles!=null&&(![2,10,loopLetters.length].includes(d.loopFiles.length)||!list(d.loopFiles,d.loopFiles.length,v=>bool(v)||validClassic(v))))||
  (d.videoLoopBars!=null&&!list(d.videoLoopBars,4,v=>videoFitLengths.includes(v)))||
  (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool))||
  (d.beatLab!=null&&(!num(d.beatLab.swing,50,66)||!list(d.beatLab.pads,6,v=>v===null||int(v,0,5))||['cut','length','motion'].some(k=>d.beatLab[k]!=null&&!int(d.beatLab[k],0,2))||(d.beatLab.manualVideo!=null&&!list(d.beatLab.manualVideo,4,bool)))))throw Error('Invalid Ripper '+kind+' data.');
@@ -2530,9 +2563,16 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    switchView('arrange',true);
    return;
   }
-  const savedBarSets=loadLocalBarSets();
-  const raw=localStorage.getItem(key);if(raw){const saved=check(JSON.parse(raw),'session');apply({...saved,arrangement:savedBarSets||saved.arrangement},'Default loaded');return;}
-  if(savedBarSets){arrangement=savedBarSets;renderBarSets();}
+  const savedBarSets=loadLocalBarSets(),url=new URL(location.href);
+  const requested=url.searchParams.get('load-loops')==='breaks162';
+  const raw=localStorage.getItem(key);
+  if(raw){const saved=check(JSON.parse(raw),'session');apply({...saved,arrangement:savedBarSets||saved.arrangement},'Default loaded');if(!requested)return;}
+  else if(savedBarSets){arrangement=savedBarSets;renderBarSets();}
+  // No default-bank overwrite of saved/shared remixes. Explicit load link is one-time.
+  if(!raw||requested){
+   const count=await load162Bank();
+   if(requested&&count===break162Ids.length){url.searchParams.delete('load-loops');history.replaceState(history.state,'',url.href);}
+  }
  }catch(e){report(e)}
 });
 })();
@@ -3332,7 +3372,7 @@ function renderMasterStepInspector(index){
  };
 }
 
-const stutterPattern=/^([A-P](?:10|[1-9])?)~(8|16|32|64)\.([1-4])\.(0|[1-9][0-9]?|100)$/;
+const stutterPattern=/^([A-X](?:10|[1-9])?)~(8|16|32|64)\.([1-4])\.(0|[1-9][0-9]?|100)$/;
 const stutterSteps=[8,16,32,64];
 const readStutter=value=>typeof value==='string'?stutterPattern.exec(value):null;
 const dryStep=value=>readStutter(value)?.[1]??value;
@@ -3411,7 +3451,7 @@ function playStutter(i,cue,fx,lane,manual){
 }
 function renderStutterInspector(r,c){
  const value=state.grid[r][c],note=dryStep(value);
- if(!/^[A-P](?:10|[1-9])?$/.test(note))return;
+ if(!/^[A-X](?:10|[1-9])?$/.test(note))return;
  const previous=readStutter(value);
  const div=document.createElement('section');div.className='inspect-section stutter-step';
  div.innerHTML='<h4>Legacy Sample Stutter</h4><label><input id="stepStutter" type="checkbox" '+(previous?'checked':'')+'> Stutter</label>'+
