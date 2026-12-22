@@ -342,7 +342,16 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .sound-fader-row input{min-width:0;flex:1}
 .sound-fader-row output{min-width:3ch;text-align:right;font-size:10px;font-variant-numeric:tabular-nums}
 #audioMixer .sound-silenced .name{opacity:.55}
-</style><style>.slot-bank-controls{display:flex;align-items:center;gap:3px;flex-shrink:0}.slot-bank-controls select{width:7.7em;font-size:10px;padding:3px;min-width:0}.slot-bank-controls button{padding:3px 6px;min-width:22px}.sample:has(.slot-bank-controls){flex-wrap:wrap}.sample:has(.slot-bank-controls) .sample-name{min-width:4em}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style></head>
+</style><style>.slot-bank-controls{display:flex;align-items:center;gap:3px;flex-shrink:0}.slot-bank-controls select{width:7.7em;font-size:10px;padding:3px;min-width:0}.slot-bank-controls button{padding:3px 6px;min-width:22px} .sample:has(.slot-bank-controls){display:grid;grid-template-columns:23px minmax(0,1fr) auto auto auto;gap:4px 3px;align-items:center}
+.sample:has(.slot-bank-controls) .sample-id{grid-column:1;grid-row:1}
+.sample:has(.slot-bank-controls) .sample-name{grid-column:2/-1;grid-row:1;min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.sample:has(.slot-bank-controls)>.slot-bank-controls{grid-row:2;grid-column:1/3;min-width:0;width:100%;gap:2px}
+.sample:has(.slot-bank-controls)>.slot-bank-controls select{flex:1;min-width:0;width:0;padding:2px}
+.sample:has(.slot-bank-controls)>.slot-bank-controls button{min-width:18px;padding:2px 3px}
+.sample:has(.slot-bank-controls)>:is([data-smute],[data-loop-mute]){grid-column:3;grid-row:2}
+.sample:has(.slot-bank-controls)>:is([data-aud],[data-loop-aud]){grid-column:4;grid-row:2}
+.sample:has(.slot-bank-controls)>:is([data-sound-cues],[data-loop-cues]){grid-column:5;grid-row:2}
+.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style></head>
 <body><div class="wrap" id="app">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -583,21 +592,21 @@ const loopDecks=Array(loopLetters.length).fill(null), missingLoops=new Set(), lo
 // Original factory WAVs bundled in https://bomb20.net/ripper; lossless FLAC conversion.
 const break162Ids=Object.freeze(["break162-01", "break162-02", "break162-03", "break162-04", "break162-05", "break162-06", "break162-07", "break162-08", "break162-09", "break162-10", "break162-11", "break162-12", "break162-13", "break162-14", "break162-15"]);
 const classicLoops=Object.freeze({
- "break162-01":{"name":"ABOM","bpm":162,"file":"break162-01-abom.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-02":{"name":"Apache","bpm":162,"file":"break162-02-apache.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-03":{"name":"Appointed","bpm":162,"file":"break162-03-appointed.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-04":{"name":"Appreciate","bpm":162,"file":"break162-04-appreciate.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-05":{"name":"Audio","bpm":162,"file":"break162-05-audio.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-06":{"name":"Automation","bpm":162,"file":"break162-06-automation.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-07":{"name":"Bass Drum","bpm":162,"file":"break162-07-bass-drum.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-08":{"name":"B-Boy","bpm":162,"file":"break162-08-b-boy.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-09":{"name":"Bob-Y-Head","bpm":162,"file":"break162-09-bob-y-head.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-10":{"name":"Bright","bpm":162,"file":"break162-10-bright.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-11":{"name":"Britan","bpm":162,"file":"break162-11-britan.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-12":{"name":"Bull Break","bpm":162,"file":"break162-12-bull-break.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-13":{"name":"Bullet","bpm":162,"file":"break162-13-bullet.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-14":{"name":"Centre","bpm":162,"file":"break162-14-centre.wav","loop":true,"stretch":true,"cueBars":4},
- "break162-15":{"name":"20th Century","bpm":162,"file":"break162-15-20th-century.wav","loop":true,"stretch":true,"cueBars":4},
+ "break162-01":{"name":"ABOM","bpm":162,"file":"break162-01-abom.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-02":{"name":"Apache","bpm":162,"file":"break162-02-apache.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-03":{"name":"Appointed","bpm":162,"file":"break162-03-appointed.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-04":{"name":"Appreciate","bpm":162,"file":"break162-04-appreciate.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-05":{"name":"Audio","bpm":162,"file":"break162-05-audio.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-06":{"name":"Automation","bpm":162,"file":"break162-06-automation.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-07":{"name":"Bass Drum","bpm":162,"file":"break162-07-bass-drum.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-08":{"name":"B-Boy","bpm":162,"file":"break162-08-b-boy.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-09":{"name":"Bob-Y-Head","bpm":162,"file":"break162-09-bob-y-head.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-10":{"name":"Bright","bpm":162,"file":"break162-10-bright.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-11":{"name":"Britan","bpm":162,"file":"break162-11-britan.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-12":{"name":"Bull Break","bpm":162,"file":"break162-12-bull-break.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-13":{"name":"Bullet","bpm":162,"file":"break162-13-bullet.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-14":{"name":"Centre","bpm":162,"file":"break162-14-centre.flac","loop":true,"stretch":true,"cueBars":4},
+ "break162-15":{"name":"20th Century","bpm":162,"file":"break162-15-20th-century.flac","loop":true,"stretch":true,"cueBars":4},
 
  'classic-a':{name:'Amen Break',bpm:140,file:'classic-loop-a.flac'},
  'classic-b':{name:'80s Beat',bpm:90,file:'classic-loop-b.flac'},
@@ -622,7 +631,7 @@ function bankAsset(id){
   if(!meta)return null;
   return {name:meta.name,file:meta.url,cloud:true,bpm:120,loop:false,stretch:false};
  }
- if(Object.hasOwn(classicLoops,id)){const info=classicLoops[id];return {...info,loop:true,stretch:info.stretch===true};}
+ if(Object.hasOwn(classicLoops,id)){const info=classicLoops[id];return {...info,name:id.startsWith('break162-')?info.name+' 162.flac':info.name,loop:true,stretch:info.stretch===true};}
  if(id.startsWith('bank-amen-')){const i=+id.slice(-1)-1;return {name:'Amen 175 · '+amenPadNames[i],file:'amen-break-175-'+String.fromCharCode(97+i)+'.wav',bpm:175,loop:false,stretch:false};}
  if(id.startsWith('bank-forge-')){const i=+id.slice(-1)-1;return {name:signalForgeSounds[i].name,file:signalForgeSounds[i].src,bpm:120,loop:false,stretch:false};}
  const key=id.slice('bank-breakcore-'.length);
@@ -1907,7 +1916,9 @@ const fragment='#ripper=';
 const shortFragment='#s=';
 const githubRemixPage='https://bomb20-ship-it.github.io/ripper/beat-lab.html';
 const originalGithubRemixPage='https://bomb20-ship-it.github.io/ripper/ux.html';
-const githubShortBase=githubRemixPage+'?v=gs'+shortFragment;
+const sharedBuildTag='bank-links-v2';
+const githubLegacyShortBase=githubRemixPage+'?v=gs'+shortFragment;
+const githubShortBase=githubRemixPage+'?v=gs&b='+sharedBuildTag+shortFragment;
 const shortCode=/^[A-Za-z0-9_-]{16}$/;
 const customKitHost='https://ripper-cloud-kits.davidskiba.chatgpt.site';
 const customKitFragment='#k=';
@@ -1987,13 +1998,13 @@ function shareTokenToBytes(token){
 async function shareURL(){
  const bytes=new TextEncoder().encode(capture());
  if(bytes.byteLength>maxSessionBytes)throw Error('This remix is too large for a link. Use Project → Export everything JSON.');
- const root=githubRemixPage, base=root+fragment;
+ const root=githubRemixPage, base=root+'?b='+sharedBuildTag+fragment;
  const old=bytesToShareToken(bytes);
  if(typeof CompressionStream!=='function')return base+old;
  try{
   const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
   const packed=compactMarker+bytesToShareToken(new Uint8Array(await new Response(stream).arrayBuffer()));
-  return packed.length+16<old.length?root+'?v=compact-share'+fragment+packed:base+old;
+  return packed.length+16<old.length?root+'?v=compact-share&b='+sharedBuildTag+fragment+packed:base+old;
  }catch{return base+old;}
 }
 async function readLimitedShareStream(stream){
@@ -2112,7 +2123,7 @@ async function shareRemix(){
    if(!r.ok)throw Error('Could not create a short link.');
    const x=await r.json(), issued=new URL(x.url);
    const id=issued.pathname.slice(1);
-   if(issued.origin!==nativeShortOrigin||!shortCode.test(id)||issued.search||issued.hash||x.githubUrl!==originalGithubRemixPage+'?v=gs'+shortFragment+id&&x.githubUrl!==githubShortBase+id)throw Error('Unexpected short link.');
+   if(issued.origin!==nativeShortOrigin||!shortCode.test(id)||issued.search||issued.hash||x.githubUrl!==originalGithubRemixPage+'?v=gs'+shortFragment+id&&x.githubUrl!==githubLegacyShortBase+id&&x.githubUrl!==githubShortBase+id)throw Error('Unexpected short link.');
    if(!$('dialog').open||$('remixShareUrl')!==field)return;
    savedShort=githubShortBase+id;
    await copyValue(savedShort,'Short link');
