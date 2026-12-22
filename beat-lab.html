@@ -448,6 +448,28 @@ let editorPop=null;
 const $=id=>document.getElementById(id)||editorPop?.doc.getElementById(id), colors=['#f0cd57','#63cddd','#ec85b7','#85d7a1'];
 const DEFAULT_VIDEO_VOLUME=100;
 const getVideoVolume=i=>sources[i].volume??DEFAULT_VIDEO_VOLUME;
+const groupVolumes={video:100,backing:100};
+const groupVolumeKeys=['video','backing'];
+const getGroupVolume=group=>groupVolumes[group];
+const groupGain=group=>getGroupVolume(group)/100;
+function refreshGroupVolumes(){
+ document.querySelectorAll('[data-group-volume]').forEach(el=>{el.value=getGroupVolume(el.dataset.groupVolume)});
+ document.querySelectorAll('[data-group-volume-readout]').forEach(el=>{el.textContent=getGroupVolume(el.dataset.groupVolumeReadout)+'%'});
+}
+function restoreGroupVolumes(saved){
+ for(const group of groupVolumeKeys)groupVolumes[group]=saved?.[group]??100;
+ refreshGroupVolumes();
+}
+function setGroupVolume(group,value){
+ if(!groupVolumeKeys.includes(group)||!Number.isFinite(value))return;
+ groupVolumes[group]=Math.max(0,Math.min(100,Math.round(value)));
+ refreshGroupVolumes();
+ if(group==='video')syncMediaMix();else{syncAudioBank();syncLoopMix();}
+}
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.matches?.('[data-group-volume]'))setGroupVolume(el.dataset.groupVolume,+el.value);
+});
 function videoVolumeFader(i){
  const level=getVideoVolume(i);
  return '<label class="field" style="display:block;margin:8px 0"><span class="label">Volume · <output data-video-level="'+i+'">'+level+'%</output></span><input type="range" min="0" max="100" step="1" value="'+level+'" aria-label="Video '+(i+1)+' volume" data-video-fader="'+i+'"></label>';
@@ -620,7 +642,7 @@ function syncLoopMix(){
   if(masterFx)routeMasterMedia(item.el);
   const cfg=state.loopMix[i];
   configureSound(item.el,i+factoryPadCount);
-  item.el.volume=window.ripperBeatLab?.isGroupMuted?.('backing')?0:cfg.volume/100;
+  item.el.volume=window.ripperBeatLab?.isGroupMuted?.('backing')?0:cfg.volume/100*groupGain('backing');
   if(soundSuppressed(i+factoryPadCount)||(item.owner!=null&&laneSilent(item.owner)))stopLoop(i);
  }
 }
@@ -651,7 +673,7 @@ function triggerLoop(i,cue,lane,manual){
  item.owner=lane;
  playFrom(item.el,getAudioOffset(i+6,Number(cue)||0,item.el.duration),false,true);
 }
-function syncAudioPeekMute(){if(audioPeek){audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing')||soundSuppressed(audioPeekSlot));audioPeek.volume=soundLevel(audioPeekSlot)/100;}}
+function syncAudioPeekMute(){if(audioPeek){audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing')||soundSuppressed(audioPeekSlot));audioPeek.volume=soundLevel(audioPeekSlot)/100*groupGain('backing');}}
 function previewAudio(slot,cue){
  if(soundSuppressed(slot))return;
  stopAudioPeek();
@@ -1669,7 +1691,7 @@ function check(d,kind){
  (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool))||
  (d.beatLab!=null&&(!num(d.beatLab.swing,50,66)||!list(d.beatLab.pads,6,v=>v===null||int(v,0,5))||['cut','length','motion'].some(k=>d.beatLab[k]!=null&&!int(d.beatLab[k],0,2))||(d.beatLab.manualVideo!=null&&!list(d.beatLab.manualVideo,4,bool)))))throw Error('Invalid Ripper '+kind+' data.');
  if(d.cueBanks!=null&&!list(d.cueBanks,16,row=>list(row,4,validCueBankEntry)))throw Error('Invalid saved video cue data.');
- if(kind==='session'&&(!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
+ if(kind==='session'&&((d.groupVolumes!=null&&(!int(d.groupVolumes.video,0,100)||!int(d.groupVolumes.backing,0,100)))||!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
  (d.videoVolume!=null&&!list(d.videoVolume,4,n=>int(n,0,100)))||
  !list(d.mix,4,s=>s&&num(s.vol,0,100)&&num(s.bpm,1,1000)&&bool(s.mute)&&bool(s.solo))||
  !list(d.chains,2,(row,i)=>list(row,16,n=>int(n,0,i===0?patterns.length:15)))||(d.arrangement!=null&&!validArrangement(d.arrangement))||
@@ -1691,6 +1713,7 @@ function capture(type='session'){
  const defaultMix=defaultLoopMix(),changedMix=(m,i)=>m.bpm!==120||m.volume!==defaultMix[i].volume||m.mute||m.solo===true;
  if(state.loopMix.some(changedMix))d.loopMix=state.loopMix.slice(0,state.loopMix.slice(2).some((m,i)=>changedMix(m,i+2))?loopLetters.length:2);
  if(type==='session'){
+  if(groupVolumeKeys.some(group=>getGroupVolume(group)!==100))d.groupVolumes={...groupVolumes};
   const banks=state.cueBanks.map((row,lane)=>row.map((entry,slot)=>state.assign[lane]!==slot&&entry&&entry[0]===cueSourceKey(slot)&&validCueBankEntry(entry)?entry:null));
   if(banks.some(row=>row.some(Boolean)))d.cueBanks=banks;
   if(loopDecks.some(Boolean)||missingLoops.size||pendingClassic.some(Boolean)){const refs=loopDecks.map((_,i)=>Boolean(loopRef(i))?loopRef(i):false);d.loopFiles=refs.slice(0,refs.slice(2).some(Boolean)?refs.length:2);}
@@ -1758,6 +1781,7 @@ function apply(d,label){
  const full=d.type==='session',missing=[];
  stop(); undo=[];redo=[];
  if(full){
+  restoreGroupVolumes(d.groupVolumes);
   restoreLoopFiles(d.loopFiles);
   state.videoLoopBars=d.videoLoopBars||[0,0,0,0];
   missingLoops.forEach(i=>missing.push('loop '+loopLetters[i]));
@@ -1806,7 +1830,7 @@ function apply(d,label){
  $('app').classList.remove('simple');$('mode').textContent='Studio ▾';
  if(typeof setMasterBpm==='function')setMasterBpm(d.bpm,full?d.tempoSource:-1);else $('bpm').value=d.bpm;
  if($('dialog').open)close();
- switchView($('app').classList.contains('ripper-quick')?'perform':'sequence',true);syncMediaMix();syncAudioBank();renderAll();
+ switchView($('app').classList.contains('ripper-quick')?'perform':'sequence',true);syncMediaMix();syncAudioBank();syncLoopMix();renderAll();
  if(full&&d.video.some(v=>v?.kind==='youtube'))ensureYouTube().then(()=>renderMonitor()).catch(()=>toast('Session restored, but YouTube is unavailable.'));
  if(full)window.ripperBeatLab?.restore(d.beatLab);
  if(full)cleanSession=capture();
@@ -3067,9 +3091,9 @@ function syncMediaMix(){
   for(const [i,item] of videoDecks.entries())if(item){
     if(masterFx&&item.el)routeMasterMedia(item.el);
     const muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('video')||startupMuted||sources[i].mute||(solo&&!sources[i].solo));
-    const level=getVideoVolume(i);
+    const level=getVideoVolume(i)*groupGain('video');
     if(item.kind==='youtube'){
-      for(const p of item.players.values())if(p.ready){p.player.setVolume(level);(muted||p===ytHandoff?.rec)?p.player.mute():p.player.unMute()}
+      for(const p of item.players.values())if(p.ready){p.player.setVolume(Math.round(level));(muted||p===ytHandoff?.rec)?p.player.mute():p.player.unMute()}
     }else{item.el.volume=level/100;item.el.muted=muted}
   }
 }
@@ -3281,12 +3305,12 @@ chokeSelect.onchange=()=>{cancelYtHandoff();try{localStorage.setItem(chokeKey,ch
 renderChokeStatus();
 function applyCrossChoke(group,index){
  const mode=chokeSelect.value;
- if(group==='audio'&&mode==='audio'&&!window.ripperBeatLab?.isGroupMuted?.('backing')){
+ if(group==='audio'&&mode==='audio'&&getGroupVolume('backing')>0&&!window.ripperBeatLab?.isGroupMuted?.('backing')){
   stopCuePreview();
   for(const d of videoDecks)if(d){clearTimeout(d.agentTail);d.catalogAutoStart=false;if(d.kind!=='youtube')d.el.pause();}
   pauseYouTube();
  }
- if(group==='video'&&mode==='video'&&getVideoVolume(index)>0&&!startupMuted&&!sources[index]?.mute&&!window.ripperBeatLab?.isGroupMuted?.('video')){
+ if(group==='video'&&mode==='video'&&getVideoVolume(index)*groupGain('video')>0&&!startupMuted&&!sources[index]?.mute&&!window.ripperBeatLab?.isGroupMuted?.('video')){
   if(sources.some(s=>s.solo)&&!sources[index]?.solo)return;
   stopAudioPeek();stopSynth();
   for(const sample of audioBank)sample?.el?.pause();
@@ -3436,7 +3460,7 @@ function cancelStutter(i){
 }
 function stutterVolume(i){
  if(window.ripperBeatLab?.isGroupMuted?.('backing'))return 0;
- return soundSuppressed(i)?0:soundLevel(i)/100;
+ return soundSuppressed(i)?0:soundLevel(i)/100*groupGain('backing');
 }
 function syncStutterVolumes(){
  timedWav.reconcile();
@@ -3962,7 +3986,7 @@ function audioBankMuted(i){return soundSuppressed(i)}
 function syncAudioBank(){
  syncStutterVolumes();syncAudioPeekMute();
   for(let i=0;i<6;i++){
-    const gain=(window.ripperBeatLab?.isGroupMuted?.('backing')||audioBankMuted(i))?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100));
+    const gain=(window.ripperBeatLab?.isGroupMuted?.('backing')||audioBankMuted(i))?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100))*groupGain('backing');
     for(const el of [audioBank[i]?.el,synthSoundFiles[i]])if(el){
       if(masterFx)routeMasterMedia(el);
       configureSound(el,i);el.volume=gain;
@@ -6867,7 +6891,25 @@ window.addEventListener('pagehide',()=>redockEditor());
 .stutter-step label{display:flex;align-items:center;gap:7px;min-height:30px}.stutter-step select{min-width:100px}.stutter-step .muted{margin:5px 0}.step.stutter-on::after{content:'·';position:absolute;top:0;right:2px;color:#ffe485;font-weight:900;line-height:1}.step.stutter-on{box-shadow:inset 0 -2px #e8ba5b}
 .seq .matrix{grid-template-columns:99px minmax(0,1fr)}.lane .lane-solo{padding:0 2px;flex:none;color:#a6bbc4}.lane .lane-solo.active{background:#f2d375;color:#1b1913;border-radius:3px}.lane.lane-inaudible .lane-key,.lane.lane-inaudible .lane-source{opacity:.55}
 .step-label.master-step-on{color:#ffdc7f;box-shadow:inset 0 -2px #e8ba5b}
-</style><script src="beat-lab.js?v=preset-lock-1"></script><script>
+</style><script src="beat-lab.js?v=preset-lock-1"></script>
+<style>
+.ripper-group-volumes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;align-items:center;margin:8px 0}
+.ripper-group-volumes label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;min-width:0;font-size:12px}
+.ripper-group-volumes input{grid-column:1/-1;width:100%;margin:0;min-width:0}
+.ripper-group-volumes output{font-variant-numeric:tabular-nums}
+@media(max-width:420px){.ripper-group-volumes{gap:8px}}
+</style><script>
+{
+ const fields=groupVolumeKeys.map(group=>{
+  const label=group==='video'?'Video master':'Samples + loops master';
+  return '<label class="field"><span>'+label+'</span><output data-group-volume-readout="'+group+'">100%</output><input type="range" min="0" max="100" step="1" value="100" aria-label="'+label+'" data-group-volume="'+group+'"></label>';
+ }).join('');
+ const controls='<div class="ripper-group-volumes" role="group" aria-label="Group master volume">'+fields+'</div>';
+ document.getElementById('blAudioGroups')?.insertAdjacentHTML('afterend',controls);
+ document.querySelector('#mixerView .view-title')?.insertAdjacentHTML('afterend','<div class="card"><h3>Group master volume</h3>'+controls+'</div>');
+ refreshGroupVolumes();
+}
+</script><script>
 {
  const share=document.getElementById("blShare");
  if(share){
