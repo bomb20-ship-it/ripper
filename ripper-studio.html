@@ -353,7 +353,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .sample:has(.slot-bank-controls)>:is([data-smute],[data-loop-mute]){grid-column:3;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-aud],[data-loop-aud]){grid-column:4;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-sound-cues],[data-loop-cues]){grid-column:5;grid-row:2}
-.source-dice-controls{display:flex;align-items:center;gap:4px;min-width:0}.source-dice-controls>button{padding:2px 6px;min-width:28px;font-size:15px;line-height:1.15;color:var(--focus-ink,var(--focus))}.source-dice-controls>select{min-width:0;flex:1;width:0;font-size:10px;padding:3px}.deck>.source-dice-controls{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.sample:has(.slot-bank-controls)>.source-dice-controls{grid-column:1/-1;grid-row:3}.source-dice-controls>button:disabled{opacity:.5}.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style></head>
+.source-dice-controls{display:flex;align-items:center;gap:4px;min-width:0}.source-dice-controls>button{padding:2px 6px;min-width:28px;font-size:15px;line-height:1.15;color:var(--focus-ink,var(--focus))}.source-dice-controls>select{min-width:0;flex:1;width:0;font-size:10px;padding:3px}.deck>.source-dice-controls{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.sample:has(.slot-bank-controls)>.source-dice-controls{grid-column:1/-1;grid-row:3}.source-dice-controls>button:disabled{opacity:.5}.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style><style>#localSave{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#localSongName{flex:1;min-width:120px}.header-actions #localOpen{white-space:nowrap}</style><style>#cloudShelf{padding:5px;border:1px solid var(--line);margin:4px 0;min-width:0}#cloudShelf summary{cursor:pointer;font-size:12px;color:var(--txt)}#cloudShelf .row{margin:4px 0;gap:4px}#cloudShelfBank{flex:1;min-width:0}#cloudShelfSearch,#cloudShelfLinks{width:100%;margin:4px 0}#cloudShelfList{display:grid;gap:2px;max-height:150px;overflow:auto;scrollbar-width:thin}#cloudShelfList button{font-size:11px;text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:26px;cursor:grab}#cloudShelfOwn[hidden]{display:none!important}</style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -393,13 +393,13 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="clock"><div><div class="label">Master BPM</div><input type="number" id="bpm" title="Master tempo (30–300 BPM). Editing selects SEQ and changes video speed relative to each Source BPM." value="110" min="30" max="300" aria-label="Master BPM"></div><div class="divider"></div><div><div class="label">Position</div><strong id="clockPos">01.01</strong></div><div class="divider"></div><div><div class="label">Sync</div><div class="mono" style="font-size:12px;color:var(--focus)" id="syncDisplay">SEQ</div></div></div>
  <div class="row"><button class="icon" id="undo" title="Undo">↶</button><button class="icon" id="redo" title="Redo">↷</button></div>
  <div class="project-title">UNTITLED SESSION <span class="muted">/</span> 01</div>
- <div class="header-actions"><button id="recSeq" class="record optional" title="Preview only: sequence recording is not connected">● Seq rec (preview)</button><button id="recOut" class="record" title="Export one selected range">● Export clip</button><button id="recSong" class="record" title="Export the whole arrangement">● Export song</button><button id="outWindow" class="optional" title="Layout preview, not a second live output">↗ Output layout</button><button id="project">☰ Project</button></div>
+ <div class="header-actions"><button id="recSeq" class="record optional" title="Preview only: sequence recording is not connected">● Seq rec (preview)</button><button id="recOut" class="record" title="Export one selected range">● Export clip</button><button id="recSong" class="record" title="Export the whole arrangement">● Export song</button><button id="outWindow" class="optional" title="Layout preview, not a second live output">↗ Output layout</button><button id="localSave" title="Save song locally with media">Save local</button><button id="localOpen" title="Open named local songs">Open local</button><button id="project">☰ Project</button></div>
 </header>
 <nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button type="button" class="small" id="studioVideoDock" aria-pressed="false" title="Move the output preview above the Inspector">Video: center</button><button type="button" class="small" id="studioLowFi" aria-pressed="false" title="Low-Fi mode: single video preview, reduced rendering, single video; YouTube controls stream quality">Low-Fi Off</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
  <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button></div><p class="tiny muted drop-help">Drop a video on any source.</p><div id="decks"></div>
- <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop one-shots onto A–F, or audio loops onto G or H.</p><div id="samples"></div></div>
+ <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
  <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Name current pattern</button></div>
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
 </aside>
@@ -2942,6 +2942,7 @@ function restoreSessionPads(d,missing){
    });
 }
 function apply(d,label){
+ activeLocalProject=null;localProjectButtons();
  const full=d.type==='session',missing=[];
  stop();resetEditHistory();state.textCues=d.textCues?.slice()||defaultTextCues();state.imageCues=d.imageCues?.map(v=>v?{...v}:null)||Array(8).fill(null);state.geometryCues=d.geometryCues||Array(8).fill(null);prepareImageCues();
  if(full){
@@ -3173,13 +3174,14 @@ async function shareRemix(){
   '<div class="share-remix-actions">'+
   '<button class="primary" type="button" id="remixShareShort" disabled>Copy short link</button>'+
   '<button class="ghost small rgs-full" type="button" id="remixShareCopy" disabled>Copy full link</button></div>'+
-  '<div class="field"><button type="button" id="remixSaveBrowser">Save link for myself</button>'+
+  '<div class="field"><button type="button" id="remixSaveNamed">Save local song…</button> <button type="button" id="remixSaveBrowser">Save link for myself</button>'+
   '<p class="tiny muted">Includes local media. Opens only in this browser profile. Nothing is uploaded.</p>'+
   '<div id="remixBrowserLinkRow" hidden><label for="remixBrowserLink">Browser-only link</label>'+
   '<input id="remixBrowserLink" type="text" readonly spellcheck="false"></div><p id="remixBrowserStatus" role="status"></p></div>'+
   '<div class="share-remix-copy" id="rgsLinkField" hidden><label for="remixShareUrl">GitHub link</label>'+
   '<input id="remixShareUrl" type="text" readonly spellcheck="false"></div><p id="shareRemixStatus" role="status"></p>');
  const field=$('remixShareUrl'),button=$('remixShareCopy'),short=$('remixShareShort'),status=$('shareRemixStatus');
+ $('remixSaveNamed').onclick=()=>{close();localProjectDialog(true)};
  const localSave=$('remixSaveBrowser'),localField=$('remixBrowserLink'),localStatus=$('remixBrowserStatus');
  const sameShareDialog=()=>$('dialog').open&&$('remixBrowserLink')===localField;
  localField.onclick=()=>localField.select();
@@ -3661,6 +3663,105 @@ async function installArchive(data,includeSong,guard){
  });
  return true;
 }
+// Named local project library: actual archive Blob and its metadata are saved atomically.
+// Separate database keeps existing #local= browser-only links compatible with older editors.
+let activeLocalProject=null,localProjectBusy=false;
+const localProjectDB='ripper.studio.named-projects.v1';
+function localProjectAction(action,value){
+ return new Promise((resolve,reject)=>{
+  const fail=err=>reject(Error(err?.name==='QuotaExceededError'?'Browser storage is full. Download a Kit & Song archive instead.':'Browser project storage is unavailable.'));
+  let open;try{open=indexedDB.open(localProjectDB,1)}catch(e){fail(e);return}
+  open.onupgradeneeded=()=>open.result.createObjectStore('projects',{keyPath:'id'});
+  open.onerror=()=>fail(open.error);open.onblocked=()=>fail();
+  open.onsuccess=()=>{
+   const db=open.result;let tx,op,result=[];
+   try{
+    tx=db.transaction('projects',['put','delete'].includes(action)?'readwrite':'readonly');const store=tx.objectStore('projects');
+    if(action==='list'){op=store.openCursor();op.onsuccess=()=>{const cursor=op.result;if(cursor){const {id,name,updated,size}=cursor.value;result.push({id,name,updated,size});cursor.continue();}}}
+    else if(action==='put')op=store.put(value);
+    else if(action==='delete')op=store.delete(value);
+    else op=store.get(value);
+    tx.oncomplete=()=>{db.close();resolve(action==='list'?result.sort((a,b)=>b.updated-a.updated):op.result)};
+    tx.onabort=()=>{db.close();fail(tx.error||op?.error)};
+   }catch(e){db.close();fail(e)}
+  };
+ });
+}
+function localProjectName(value){return String(value??'').trim().slice(0,80)||'Untitled song'}
+function localProjectButtons(){
+ const label=activeLocalProject?'Save local · '+activeLocalProject.name:'Save local';
+ const b=$('localSave');if(b){b.textContent=label;b.title=activeLocalProject?'Update '+activeLocalProject.name+' in this browser (including samples)':'Save a named song with samples in this browser';b.disabled=localProjectBusy;}
+ const o=$('localOpen');if(o)o.disabled=localProjectBusy;
+}
+async function saveLocalProject(name,id=null){
+ if(localProjectBusy)return null;
+ if(barRun||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy())throw Error('Stop song playback or recording before saving.');
+ localProjectBusy=true;localProjectButtons();
+ try{
+  const archive=await buildArchive(true),missing=archive.missingSlots||[];
+  if(missing.length)throw Error('Relink '+missing.join(', ')+' before saving. Your previous local save was not replaced.');
+  // The archive stores audio/video bytes; images currently retain their local cue reference only.
+  const rec={id:id||crypto.randomUUID().replaceAll('-',''),name:localProjectName(name),updated:Date.now(),size:archive.size,archive};
+  await localProjectAction('put',rec);
+  activeLocalProject={id:rec.id,name:rec.name};
+  toast('Saved locally · '+rec.name);
+  return rec;
+ }finally{localProjectBusy=false;localProjectButtons()}
+}
+async function openLocalProject(id,guard){
+ if(localProjectBusy)return false;
+ if(barRun||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy())throw Error('Stop song playback or recording first.');
+ if(!confirmInEditor('Open this local project and replace the current song? Unsaved edits will be lost.'))return false;
+ localProjectBusy=true;localProjectButtons();
+ const before=projectComparable(capture()),entries=()=>[...videoDecks,...audioBank,...loopDecks,...mediaRack],prior=entries();
+ const stable=()=>guard()&&entries().every((e,i)=>e===prior[i])&&projectComparable(capture())===before;
+ try{
+  const rec=await localProjectAction('get',id);
+  if(!rec||!(rec.archive instanceof Blob))throw Error('Local project not found in this browser.');
+  const data=await readArchive(rec.archive);
+  if(!data.song)throw Error('Local save does not contain a song.');
+  if(!stable())return false;
+  if(!await installArchive(data,true,stable))return false;
+  activeLocalProject={id:rec.id,name:rec.name};switchView('sequence',true);close();toast('Opened local project · '+rec.name);
+  return true;
+ }finally{localProjectBusy=false;localProjectButtons()}
+}
+function localProjectDialog(saveFirst=false){
+ if(localProjectBusy)return;
+ dialog('Local songs',
+ '<p class="tiny muted">Save the song, arrangement and local audio/video files in this browser. Linked media stays linked. Nothing uploads. Local image cues still require relinking. Keep a downloaded archive as a backup.</p>'+
+ '<div class="row"><input id="localSongName" aria-label="Local song name" maxlength="80" placeholder="Song name"><button id="localSongSaveAs" class="primary" type="button">Save as new</button><button id="localSongUpdate" type="button">Save current</button></div>'+
+ '<p id="localSongStatus" role="status" class="muted"></p><div id="localSongList" class="bar-saved-list" aria-label="Saved local songs"></div>');
+ const name=$('localSongName'),list=$('localSongList'),status=$('localSongStatus'),save=$('localSongSaveAs'),update=$('localSongUpdate');
+ name.value=activeLocalProject?.name||localProjectName(state.pattern);
+ update.hidden=!activeLocalProject;
+ const alive=()=>$('dialog').open&&$('localSongList')===list;
+ const say=t=>{if(alive())status.textContent=t};
+ const refresh=async()=>{
+  try{
+   const records=await localProjectAction('list');
+   if(!alive())return;
+   list.replaceChildren();if(!records.length)list.textContent='No named local songs saved yet.';
+   for(const rec of records){
+    const row=document.createElement('div');row.className='bar-saved-row';
+    const title=document.createElement('span');title.textContent=rec.name+' · '+new Date(rec.updated).toLocaleString()+' · '+(rec.size/1048576).toFixed(1)+' MB';
+    const b=document.createElement('button');b.type='button';b.textContent='Open';b.setAttribute('aria-label','Open '+rec.name);b.onclick=async()=>{if(localProjectBusy)return;say('Opening…');try{await openLocalProject(rec.id,alive)}catch(e){say(e.message)}};
+    const del=document.createElement('button');del.type='button';del.textContent='Delete';del.className='danger small';del.setAttribute('aria-label','Delete '+rec.name);del.onclick=async()=>{if(localProjectBusy||!confirmInEditor('Delete local save “'+rec.name+'”?'))return;try{await localProjectAction('delete',rec.id);if(activeLocalProject?.id===rec.id){activeLocalProject=null;localProjectButtons();update.hidden=true}await refresh();say('Deleted local save.')}catch(e){say(e.message)}};
+    row.append(title,b,del);list.append(row);
+   }
+  }catch(e){say(e.message)}
+ };
+ const run=async id=>{if(localProjectBusy)return;save.disabled=update.disabled=true;say('Packing local files…');try{const rec=await saveLocalProject(name.value,id);if(rec&&alive()){name.value=rec.name;update.hidden=false;say('Saved '+rec.name+' · '+(rec.size/1048576).toFixed(1)+' MB.');await refresh()}}catch(e){say(e.message)}finally{save.disabled=update.disabled=false}};
+ save.onclick=()=>run(null);update.onclick=()=>run(activeLocalProject?.id||null);void refresh();
+ if(saveFirst){name.focus();name.select()}
+}
+function quickLocalSave(){
+ if(!activeLocalProject){localProjectDialog(true);return}
+ void saveLocalProject(activeLocalProject.name,activeLocalProject.id).catch(e=>toast(e.message));
+}
+$('localSave').onclick=quickLocalSave;$('localOpen').onclick=()=>localProjectDialog();
+localProjectButtons();
+
 function setupArchiveControls(){
  const input=$('archiveFile'),note=$('archiveNote'),buttons=[$('archiveExport'),$('archiveImport'),$('archiveKitLoad'),$('archiveSongLoad')];
  const alive=()=>$('archiveFile')===input&&$('dialog').open;
@@ -8527,6 +8628,56 @@ function bankWithDrive(){
  const b=document.createElement('button');b.type='button';b.textContent='Cloud Kits';b.onclick=openDriveKit;bankActions.prepend(b);
 }
 $('audioSetup').onclick=$('loopOptions').onclick=bankWithDrive;
+// Persistent in-app browser, so the source pads remain reachable while dragging.
+function setupCloudShelf(){
+ const root=$('cloudShelf'),bank=$('cloudShelfBank'),search=$('cloudShelfSearch'),list=$('cloudShelfList'),target=$('cloudShelfTarget'),own=$('cloudShelfOwn'),status=$('cloudShelfStatus');
+ if(!root)return;
+ bank.replaceChildren(...bankLists.map((b,i)=>new Option(b.name,String(i))),new Option('My Cloud links','own'));bank.value=String(bankLists.findIndex(b=>b.name==='909'));
+ target.replaceChildren(...[...audioLetters].map((letter,i)=>new Option(letter,String(i))));target.value='0';
+ let active=null,ownItems=[],busy=false;
+ const choose=async(slot,entry)=>{
+  if(busy||!Number.isInteger(slot)||slot<0||slot>=audioLetters.length||!entry)return;
+  if(barRun||window.ripperRecorder?.isBusy()){status.textContent='Stop song playback or recording before loading samples.';return;}
+  if(entry.id){chooseBankAsset(slot,entry.id);status.textContent=entry.name+' → '+audioLetters[slot];return}
+  const prior=rackAudioEntry(slot),grid=state.grid;busy=true;status.textContent='Loading '+entry.name+'…';
+  try{
+   const spec={kind:'stream',media:'audio',name:rackName(entry.name),src:entry.url};
+   const item=await openRackMedia(spec,audioLetters[slot]);
+   if(prior!==rackAudioEntry(slot)||grid!==state.grid){disposeMedia(item);throw Error('The slot changed while loading. Try again.')}
+   stopSound(slot);installCustomShareSounds([item]);state.audioCues[slot].fill(0);state.soundModes[slot]={bpm:120,loop:false,stretch:false};if(slot>=6)state.loopMix[slot-6].bpm=120;
+   renderAll();if(state.view==='mixer')renderMix();status.textContent=entry.name+' → '+audioLetters[slot];toast(status.textContent);
+  }catch(e){status.textContent=e.message;toast(e.message)}finally{busy=false}
+ };
+ function refresh(){
+  own.hidden=bank.value!=='own';const q=search.value.trim().toLowerCase();
+  let entries=bank.value==='own'?ownItems:(bankLists[+bank.value]?.ids||[]).map(id=>({id,name:bankAsset(id)?.name||id}));
+  entries=entries.filter(x=>x.name.toLowerCase().includes(q));
+  list.replaceChildren();if(!entries.length){list.textContent=bank.value==='own'?'Add public direct audio links below.':'No matching samples.';return}
+  for(const entry of entries){
+   const b=document.createElement('button');b.type='button';b.draggable=true;b.className='cloud-shelf-item';b.textContent=entry.name;b.title='Drag to any sound A–X, or click to load into '+audioLetters[+target.value];
+   b.ondragstart=e=>{active=entry;e.dataTransfer.setData('application/x-ripper-shelf','ripper');e.dataTransfer.effectAllowed='copy'};
+   b.ondragend=()=>{active=null;setDropHighlight(null)};
+   b.onclick=()=>void choose(+target.value,entry);
+   list.append(b);
+  }
+  status.textContent=entries.length+' samples · drag onto a pad, or choose a destination and click.';
+ }
+ function loadOwn(){try{const raw=$('cloudShelfLinks').value.trim();ownItems=raw?parseOwnKit(raw):[];setOwnKit(raw);refresh()}catch(e){status.textContent=e.message}}
+ $('cloudShelfLinks').value=getOwnKit();try{ownItems=getOwnKit()?parseOwnKit(getOwnKit()):[]}catch{}
+ $('cloudShelfApply').onclick=loadOwn;bank.onchange=refresh;search.oninput=refresh;target.onchange=refresh;root.addEventListener('toggle',()=>{if(root.open)refresh()});
+ const isShelfDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('application/x-ripper-shelf')&&active;
+ const isURLDrag=e=>!dragHasFile(e)&&Array.from(e.dataTransfer?.types||[]).includes('text/uri-list');
+ const destination=e=>{const t=slotDropTarget(e.target);return t&&t.kind!=='video'?{card:t.card,slot:t.kind==='loop'?t.i+6:t.i}:null};
+ document.addEventListener('dragover',e=>{if(!isShelfDrag(e)&&!isURLDrag(e))return;const t=destination(e);if(!t)return;e.preventDefault();e.dataTransfer.dropEffect='copy';setDropHighlight(t.card)},true);
+ document.addEventListener('drop',e=>{
+  if(!isShelfDrag(e)&&!isURLDrag(e))return;const t=destination(e);if(!t)return;e.preventDefault();e.stopImmediatePropagation();setDropHighlight(null);
+  if(isShelfDrag(e)){const entry=active;active=null;void choose(t.slot,entry);return}
+  try{const raw=e.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(x=>x.trim()&&!x.startsWith('#'));const spec=parseOwnKit(raw||'')[0];spec.name=remoteName(spec.url);void choose(t.slot,spec)}
+  catch(err){toast(err.message)}
+ },true);
+}
+setupCloudShelf();
+
 })();
 </script>
 <style>.ripper-editor-placeholder{padding:10px 12px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}.ripper-editor-popup{height:100dvh;display:flex;flex-direction:column;min-width:0;gap:0;overflow:hidden}.ripper-editor-toolbar{position:relative;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}.ripper-editor-toolbar strong{margin-right:8px}.ripper-editor-body{padding:10px;display:flex;flex:1;min-height:0;min-width:0;overflow:auto}.ripper-editor-body>.seq,.ripper-editor-body>.other-view{flex:1;min-width:0;min-height:0!important}.ripper-editor-body .seq-top,.ripper-editor-body .tools,.ripper-editor-body .grid-bottom{flex-wrap:wrap;min-height:max-content}.ripper-editor-body .grid-wrap{height:auto!important;flex:1!important;max-height:none!important}.ripper-editor-body [hidden],.ripper-editor-body[hidden]{display:none!important}.ripper-editor-toolbar .editor-run-state{margin-left:auto;color:var(--muted);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}dialog #dialogTitle{margin-right:8px}</style><script>

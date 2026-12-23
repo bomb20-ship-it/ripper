@@ -1,5 +1,10 @@
 # Ripper changelog
 
+## December 23, 2026 · Local projects and sample shelf
+
+- Save local / Open local: named browser-only projects preserve arrangement and local audio/video assets using the existing archive format. Quick Save updates the active named project; Save as new keeps a separate version. Missing local files block overwriting a save. Direct cloud URLs remain linked; local image files still require relinking. Keep an archive backup for portability.
+- Expand the Sample shelf in Sources; browse/search existing banks, drag sounds onto any A–X slot or select a destination and click. My Cloud links and external direct HTTPS audio drops use the existing linked media loader. Google Drive sharing pages are not direct audio files. No authentication or upload is added.
+
 ## December 23, 2026 · Crisp independent overlays
 
 - Text and VFX have device-local FX resolution Low (up to 480 px), Auto (native pixel density, capped at 2560), High (supersampled, capped at 3840). Video Low-Fi no longer downscales or freezes overlays. Reduced-motion preference still freezes VFX.
