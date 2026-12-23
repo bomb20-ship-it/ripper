@@ -410,7 +410,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 </main>
 <aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–8</span> select the assigned source’s cue<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
 </div>
-<div class="bottom-dock"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Gentle brightness pulse on the video output">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
+<div class="bottom-dock" id="liveVfxStrip"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Soft dim pulse on the video output · motion preference respected">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
 <footer class="status"><span><i class="dot"></i>Music presets ready</span><span>·</span><span>MIDI: simulated</span><span>·</span><meter id="kitMeter" aria-label="Synthesized audio level" min="0" max="1" value="0" title="Synthesized audio level"></meter><span id="statusText">Lane Q · Source 01 · Segment 1</span><div class="spacer"></div><span>Local files and YouTube · recording, MIDI and chains are previews</span></footer>
 </div>
 <section id="ripperSpectrum" hidden aria-labelledby="spectrumTitle">
@@ -3166,23 +3166,26 @@ window.addEventListener('DOMContentLoaded',async ()=>{
 $('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">1–8</span> Select cue on the assigned sound or video<br><span class="key">Q W E R</span> Beat Lab front page: trigger Video 1–4 with the selected cue<br><span class="key">A S D F G H</span> Trigger sounds A–F<br><span class="key">Z X</span> Start or stop Loops G and H<br><span class="key">Lane letters</span> Full Studio: trigger the assigned lane. Click a grid letter to remap it. A ⇧ label means hold Shift.<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
 $('mode').onclick=()=>{state.simple=!state.simple;$('app').classList.toggle('simple',state.simple);$('mode').textContent=state.simple?'Quick ▾':'Studio ▾';if(state.simple)switchView('perform');else switchView('sequence')};
 const liveVfx={enabled:false,blur:false,strobe:false,armed:false,lastPulse:-Infinity};
-const continuousVfx=new Map(), beatVfx=new Map();
+const continuousVfx=new Map(), beatVfx=new Map(), styledVfx=new Set();
 const vfxTiming=document.querySelector('[aria-label="Strobe timing"]');
 const vfxRate=document.querySelector('[aria-label="Strobe rate"]');
 const reduceVfxMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function liveVfxMedia(){return Array.from(activeMonitor()?.querySelectorAll('video,iframe')||[])}
+// Apply the effect to stable output tiles, not replaceable YouTube iframes or local video elements.
+function liveVfxMedia(){return Array.from(activeMonitor()?.querySelectorAll(':scope > [data-monitor]')||[])}
 function vfxFilter(dim=false){
  const blur=liveVfx.enabled&&liveVfx.blur?'blur(5px) ':'';
- return blur+(dim?'brightness(.78)':'brightness(1)');
+ return blur+(dim?'brightness(.60)':'brightness(1)');
 }
 function applyLiveVfx(){
  const media=liveVfxMedia(), active=new Set(media);
  const moving=liveVfx.enabled&&liveVfx.strobe&&liveVfx.armed&&!reduceVfxMotion.matches&&!state.blackout;
  const continuous=moving&&vfxTiming.value==='Continuous';
+ for(const el of styledVfx)if(!active.has(el)){el.style.filter='';styledVfx.delete(el);}
+
  for(const [el,anim] of continuousVfx)if(!continuous||!active.has(el)){anim.cancel();continuousVfx.delete(el)}
  for(const [el,anim] of beatVfx)if(!moving||continuous||!active.has(el)){anim.cancel();beatVfx.delete(el)}
  for(const el of media){
-   el.style.filter=liveVfx.enabled&&liveVfx.blur?vfxFilter():'';
+   el.style.filter=liveVfx.enabled&&liveVfx.blur&&!state.blackout?vfxFilter():'';styledVfx.add(el);
    if(continuous&&!continuousVfx.has(el)&&el.animate){
      continuousVfx.set(el,el.animate([{filter:vfxFilter()},{filter:vfxFilter(true)},{filter:vfxFilter()}],{duration:1200,iterations:Infinity,easing:'ease-in-out'}));
    }
@@ -3199,7 +3202,7 @@ function pulseLiveVfx(step){
  liveVfx.lastPulse=now;
  for(const el of liveVfxMedia())if(el.animate){
    beatVfx.get(el)?.cancel();
-   const anim=el.animate([{filter:vfxFilter(true)},{filter:vfxFilter()}],{duration:230,easing:'ease-out'});
+   const anim=el.animate([{filter:vfxFilter(true)},{filter:vfxFilter()}],{duration:280,easing:'ease-out'});
    beatVfx.set(el,anim);
    anim.onfinish=()=>{if(beatVfx.get(el)===anim)beatVfx.delete(el)};
  }
@@ -3207,7 +3210,7 @@ function pulseLiveVfx(step){
 function updateVfxButtons(){
  $('allFx').classList.toggle('active',liveVfx.enabled);
  $('allFx').setAttribute('aria-pressed',String(liveVfx.enabled));
- $('allFx').textContent=liveVfx.enabled?'VFX On':'VFX Off';
+ $('allFx').textContent=liveVfx.enabled?'VFX On':'VFX Off';$('rdVfxPanel')?.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur));
  document.querySelectorAll('[data-fx]').forEach(b=>{
    const selected=liveVfx[b.dataset.fx.toLowerCase()];
    b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));
@@ -7654,7 +7657,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.studio-redesign #sequenceView .bar-workflow{border-color:var(--line);border-radius:4px;gap:4px;flex:1 1 540px}
 #app.studio-redesign #sequenceView .bar-workflow button{padding:4px 7px;min-height:28px}
 #app.studio-redesign #sequenceView .bar-workflow #showBarArrange{border-color:var(--line);color:var(--txt)}
-#app.studio-redesign[data-studio-view=sequence]>.bottom-dock,#app.studio-redesign[data-studio-view=arrange]>.bottom-dock{display:none!important}
+#app.studio-redesign[data-studio-vfx-panel=closed]>.bottom-dock,#app.studio-redesign[data-studio-view=sequence]:not([data-studio-vfx-panel=open])>.bottom-dock,#app.studio-redesign[data-studio-view=arrange]:not([data-studio-vfx-panel=open])>.bottom-dock{display:none!important}
+#app.studio-redesign #liveVfxStrip{overflow-x:auto;flex-shrink:0;white-space:nowrap}
+#app.studio-redesign #liveVfxStrip>*{flex-shrink:0}
 #app.studio-redesign .left #originalDecks,#app.studio-redesign .left #agentStudio,#app.studio-redesign .left #rCatalogOpen{background:var(--panel2);color:var(--txt);border-color:var(--line)}
 #app.studio-redesign .left .legacy-presets{display:grid;grid-template-columns:1fr;gap:4px}
 #app.studio-redesign #performView .perform-stage .monitor-view{max-height:100%}
@@ -7709,6 +7714,12 @@ document.addEventListener('DOMContentLoaded',()=>{
 document.addEventListener('DOMContentLoaded',()=>{
  const app=document.getElementById('app'),by=id=>document.getElementById(id);
  const strip=by('rlPanelStrip'),layout=by('rlPanel');if(strip&&layout)layout.append(strip);
+ const vfxStrip=by('liveVfxStrip'),dock=by('rdDock');
+ if(vfxStrip&&dock){const b=document.createElement('button');b.type='button';b.id='rdVfxPanel';b.textContent='VFX';b.title='Show or hide live video effects';b.setAttribute('aria-controls',vfxStrip.id);
+  const sync=()=>{b.setAttribute('aria-expanded',String(getComputedStyle(vfxStrip).display!=='none'));b.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur));};
+  b.onclick=()=>{app.dataset.studioVfxPanel=getComputedStyle(vfxStrip).display==='none'?'open':'closed';sync();};
+  by('rdClip')?.before(b);if(!b.parentNode)dock.append(b);new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['data-studio-view','data-studio-vfx-panel','class']});sync();
+ }
  const audio=app.querySelector('.left .audio-list');if(audio){
   const fold=document.createElement('details');fold.className='studio-audio-fold';
   const summary=document.createElement('summary');summary.textContent=editorSound()?'Sounds & samples · '+editorSound():'Sounds & samples';fold.append(summary);
