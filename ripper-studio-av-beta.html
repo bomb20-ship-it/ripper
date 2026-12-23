@@ -415,7 +415,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 <nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button type="button" class="small" id="studioVideoDock" aria-pressed="false" title="Move the output preview above the Inspector">Video: center</button><button type="button" class="small" id="studioLowFi" aria-pressed="false" title="Low-Fi mode: single video preview, reduced rendering, single video; YouTube controls stream quality">Low-Fi Off</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
- <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
+ <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button><button type="button" class="small" id="betaStarterVideos">Load starter videos</button><a class="tiny muted" href="./ripper-beta-video-credits.txt" target="_blank" rel="noopener">Starter video credits</a></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
  <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads or lanes</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
  <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Name current pattern</button></div>
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
@@ -2590,7 +2590,7 @@ function cutVideoCues(index,keepPlayer=null){
   if(d.kind==='youtube'){
    d.catalogAutoStart=false;
    for(const p of d.players.values())if(p!==keepPlayer&&p.ready)p.player.pauseVideo();
-  }else if(i!==index&&(incoming?.kind==='youtube'||incoming?.agentRef?.id?.startsWith('video-chop-demo-')||isVideoStarter()||videoLoopFit(i)||videoLoopFit(index))){
+  }else if(i!==index&&(incoming?.kind==='youtube'||(incoming?.agentRef?.id?.startsWith('video-chop-demo-')||incoming?.agentRef?.id?.startsWith('beta-starter-'))||isVideoStarter()||videoLoopFit(i)||videoLoopFit(index))){
    clearTimeout(d.agentTail);
    d.el.pause();
   }
@@ -4501,7 +4501,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 const slotLabel=(kind,i)=>kind==='video'?String(i+1).padStart(2,'0'):String.fromCharCode(65+i);
 const safeName=n=>n.slice(0,100).replace(/[<>"'&`]/g,'_');
 function validAgentRef(v){
- return v?.kind==='agent'&&typeof v.id==='string'&&/^(?:(?:pocket|flood|fault)-agent|video-chop-demo)-[1-4]$/.test(v.id)&&typeof v.title==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(v.title);
+ return v?.kind==='agent'&&typeof v.id==='string'&&/^(?:(?:pocket|flood|fault)-agent|video-chop-demo|beta-starter)-[1-4]$/.test(v.id)&&typeof v.title==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(v.title);
 }
 function makeAgentVideo(ref){
  if(!validAgentRef(ref))throw Error('Unknown agent clip.');
@@ -9289,7 +9289,7 @@ window.addEventListener('pagehide',()=>redockEditor());
 .stutter-step label{display:flex;align-items:center;gap:7px;min-height:30px}.stutter-step select{min-width:100px}.stutter-step .muted{margin:5px 0}.step.stutter-on::after{content:'·';position:absolute;top:0;right:2px;color:#ffe485;font-weight:900;line-height:1}.step.stutter-on{box-shadow:inset 0 -2px #e8ba5b}
 .seq .matrix{grid-template-columns:99px minmax(0,1fr)}.lane .lane-solo{padding:0 2px;flex:none;color:#a6bbc4}.lane .lane-solo.active{background:#f2d375;color:#1b1913;border-radius:3px}.lane.lane-inaudible .lane-key,.lane.lane-inaudible .lane-source{opacity:.55}
 .step-label.master-step-on{color:#ffdc7f;box-shadow:inset 0 -2px #e8ba5b}
-</style><script src="ripper-studio-performance-64.js?v=1"></script>
+</style><script src="ripper-av-beta-performance.js?v=1"></script>
 <style>
 .ripper-group-volumes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;align-items:center;margin:8px 0}
 .ripper-group-volumes label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;min-width:0;font-size:12px}
