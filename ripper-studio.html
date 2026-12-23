@@ -353,7 +353,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .sample:has(.slot-bank-controls)>:is([data-smute],[data-loop-mute]){grid-column:3;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-aud],[data-loop-aud]){grid-column:4;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-sound-cues],[data-loop-cues]){grid-column:5;grid-row:2}
-.source-dice-controls{display:flex;align-items:center;gap:4px;min-width:0}.source-dice-controls>button{padding:2px 6px;min-width:28px;font-size:15px;line-height:1.15;color:var(--focus-ink,var(--focus))}.source-dice-controls>select{min-width:0;flex:1;width:0;font-size:10px;padding:3px}.deck>.source-dice-controls{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.sample:has(.slot-bank-controls)>.source-dice-controls{grid-column:1/-1;grid-row:3}.source-dice-controls>button:disabled{opacity:.5}.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style><style>#localSave{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#app.rd-ready>.header>#localSave,#app.rd-ready>.header>#localOpen{display:inline-flex!important;align-items:center;order:3;min-height:38px;flex-shrink:0}@media(max-width:620px){#app.rd-ready>.header>#localSave,#app.rd-ready>.header>#localOpen{min-height:38px;max-width:110px}}#localSongName{flex:1;min-width:120px}.header-actions #localOpen{white-space:nowrap}</style><style>#cloudShelf{padding:5px;border:1px solid var(--line);margin:4px 0;min-width:0}#cloudShelf summary{cursor:pointer;font-size:12px;color:var(--txt)}#cloudShelf .row{margin:4px 0;gap:4px}#cloudShelfBank{flex:1;min-width:0}#cloudShelfSearch,#cloudShelfLinks{width:100%;margin:4px 0}#cloudShelfList{display:grid;gap:2px;max-height:150px;overflow:auto;scrollbar-width:thin}#cloudShelfList button{font-size:11px;text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:26px;cursor:grab}#cloudShelfOwn[hidden]{display:none!important}</style></head>
+.source-dice-controls{display:flex;align-items:center;gap:4px;min-width:0}.source-dice-controls>button{padding:2px 6px;min-width:28px;font-size:15px;line-height:1.15;color:var(--focus-ink,var(--focus))}.source-dice-controls>select{min-width:0;flex:1;width:0;font-size:10px;padding:3px}.deck>.source-dice-controls{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.sample:has(.slot-bank-controls)>.source-dice-controls{grid-column:1/-1;grid-row:3}.source-dice-controls>button:disabled{opacity:.5}.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style><style>#localSave{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#app.rd-ready>.header>#localSave,#app.rd-ready>.header>#localOpen{display:inline-flex!important;align-items:center;order:3;min-height:38px;flex-shrink:0}@media(max-width:620px){#app.rd-ready>.header>#localSave,#app.rd-ready>.header>#localOpen{min-height:38px;max-width:110px}}#localSongName{flex:1;min-width:120px}.header-actions #localOpen{white-space:nowrap}</style><style>#cloudShelf{padding:5px;border:1px solid var(--line);margin:4px 0;min-width:0}#cloudShelf summary{cursor:pointer;font-size:12px;color:var(--txt)}#cloudShelf .row{margin:4px 0;gap:4px}#cloudShelfBank{flex:1;min-width:0}#cloudShelfSearch,#cloudShelfLinks{width:100%;margin:4px 0}#cloudShelfList{display:grid;gap:2px;max-height:150px;overflow:auto;scrollbar-width:thin}#cloudShelfList button{font-size:11px;text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:26px;cursor:grab}#cloudShelfOwn[hidden]{display:none!important}</style><style>#rdPlay{min-width:116px;font-weight:800;border-color:var(--focus);color:var(--txt)}#rdPlay:hover,#inlinePlaySong:hover,#inlineLoopPattern:hover{outline:2px solid var(--focus);outline-offset:-2px}#rdPlay.transport-playing,#inlineSong .inline-song-tools #inlinePlaySong[aria-pressed=true],#inlineSong .inline-song-tools #inlineLoopPattern[aria-pressed=true]{background:var(--focus);border-color:var(--focus);color:var(--focus-on,#fff);font-weight:800}#inlinePlaySong,#inlineLoopPattern{min-width:104px;font-weight:700;border-color:var(--focus)}.cue-volume-control{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;padding:4px 0}.cue-volume-control input{width:62px}#alignmentRows input{width:66px}@media(max-width:620px){#rdPlay{min-width:90px}#inlinePlaySong,#inlineLoopPattern{min-width:90px}}</style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -430,7 +430,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  </div>
  </div>
 
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="alignLanes" title="Per-lane millisecond timing compensation">Align</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
  <section id="inlineSong" aria-label="Song order" class="inline-song">
  <div class="inline-song-tools"><strong>SONG ORDER</strong><button type="button" id="inlinePlaySong">▶ Play song</button><button type="button" id="inlineLoopPattern">Loop pattern</button><button type="button" id="inlineAddPattern" class="primary" title="Add a snapshot of the current play range to the song">+ Current pattern</button><button type="button" id="inlineAddPreset">+ Preset / saved</button><button type="button" id="inlineUpdate" hidden>Update part</button><button type="button" id="inlineCopy" aria-pressed="false" title="Drag to duplicate a pattern as an independent variation without Alt">Drag Copy</button><button type="button" id="inlineBank" aria-expanded="false">Pattern bank</button><button type="button" id="inlineExpand" aria-expanded="false" aria-controls="inlineSongSettings">Song settings ▾</button></div>
  <div id="inlineSongSlots" class="inline-song-slots" role="group" aria-label="Song positions"></div><div id="inlineSongStatus" class="inline-song-status" role="status"></div><div id="inlineSongSettings" hidden>
@@ -592,7 +592,7 @@ let inlineSoundCueCopy=false;
 function copySoundCue(slot,from,to){
  const row=state.audioCues[slot];if(!row||from===to||from<1||to<1||from>visibleCueCount||to>visibleCueCount)return false;
  const v=row[from-1]||0;
- if(row[to-1]!==v){checkpoint();row[to-1]=v}
+ const gain=state.cueVolumes.audio[slot];if(row[to-1]!==v||gain[to-1]!==gain[from-1]){checkpoint();row[to-1]=v;gain[to-1]=gain[from-1]}
  return true;
 }
 function copyVideoCue(lane,from,to,duration,start){
@@ -601,7 +601,7 @@ function copyVideoCue(lane,from,to,duration,start){
  // Explicit positions remain explicit; fraction-based cues keep the same relative position.
  const fraction=Number.isFinite(row[from-1])?null:Number.isFinite(fractions[from-1])?fractions[from-1]:null;
  const value=fraction===null?cueAt(lane,from,duration,start):null;
- if(row[to-1]!==value||fractions[to-1]!==fraction){checkpoint();row[to-1]=value;fractions[to-1]=fraction}
+ const gain=state.cueVolumes.video[lane];if(row[to-1]!==value||fractions[to-1]!==fraction||gain[to-1]!==gain[from-1]){checkpoint();row[to-1]=value;fractions[to-1]=fraction;gain[to-1]=gain[from-1]}
  return true;
 }
 
@@ -685,6 +685,23 @@ const grooveTemplates={
  ghost:{name:'Humanized ghosts',desc:'Deterministic microtiming with subtle alternating accents.',timing:[0,.05,.012,.09,.021,.065,.028,.11,.012,.08,.04,.05,.03,.09,.016,.06],gain:[1,.83,.94,.76,.96,.83,.92,.79,1,.82,.92,.85,.96,.76,.94,.82]}
 };
 const defaultGrooves=()=>Array(16).fill(null);
+const defaultAlignment=()=>Array(16).fill(0);
+const validAlignment=v=>Array.isArray(v)&&v.length===16&&v.every(n=>Number.isInteger(n)&&n>=-100&&n<=100);
+state.alignment=defaultAlignment();
+function alignmentLead(){return Math.max(0,-Math.min(...state.alignment));}
+function laneOffset(lane){return alignmentLead()+(state.alignment[lane]||0);}
+const defaultCueVolumes=()=>({audio:Array.from({length:24},()=>Array(10).fill(100)),video:Array.from({length:16},()=>Array(10).fill(100))});
+state.cueVolumes=defaultCueVolumes();
+function validCueVolumeData(v){
+ const valid=(rows,max)=>Array.isArray(rows)&&rows.length<=max*10&&rows.every(r=>Array.isArray(r)&&r.length===3&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<max&&Number.isInteger(r[1])&&r[1]>=1&&r[1]<=10&&Number.isInteger(r[2])&&r[2]>=0&&r[2]<=100)&&new Set(rows.map(r=>r[0]+':'+r[1])).size===rows.length;
+ return !!v&&valid(v.audio,24)&&valid(v.video,16);
+}
+function restoreCueVolumes(v){const next=defaultCueVolumes();if(validCueVolumeData(v))for(const k of ['audio','video'])for(const [slot,cue,gain] of v[k])next[k][slot][cue-1]=gain;return next;}
+function saveCueVolumes(){const d={audio:[],video:[]};for(const k of ['audio','video'])state.cueVolumes[k].forEach((row,i)=>row.forEach((v,j)=>{if(v!==100)d[k].push([i,j+1,v])}));return d.audio.length||d.video.length?d:undefined;}
+function cueVolume(kind,slot,cue){return cue>0?(state.cueVolumes[kind]?.[slot]?.[cue-1]??100)/100:1;}
+function cueVolumeField(kind,slot,cue){return '<label class="cue-volume-control">Cue '+cue+' volume <input type="number" aria-label="Cue volume" min="0" max="100" step="1" value="'+Math.round(cueVolume(kind,slot,cue)*100)+'"> % <button type="button" class="small" title="Reset cue volume to 100%">Reset</button></label>';}
+function bindCueVolume(root,kind,slot,cue,onChanged){const el=root.querySelector('.cue-volume-control');if(!el)return;const input=el.querySelector('input');const set=v=>{if(!Number.isFinite(v))return;const n=Math.min(100,Math.max(0,Math.round(v)));checkpoint();state.cueVolumes[kind][slot][cue-1]=n;input.value=n;onChanged?.();window.ripperDraft?.changed();};input.onchange=()=>set(input.valueAsNumber);el.querySelector('button').onclick=()=>set(100);}
+
 function validGrooveRow(v){return v===null||(Array.isArray(v)&&v.length===2&&typeof v[0]==='string'&&Object.hasOwn(grooveTemplates,v[0])&&Number.isInteger(v[1])&&v[1]>=0&&v[1]<=100)}
 function validGrooves(v){return Array.isArray(v)&&v.length===16&&v.every(validGrooveRow)}
 function normalizeGrooves(v){return validGrooves(v)?v.map(x=>!x||x[0]==='straight'||!x[1]?null:x.slice()):defaultGrooves()}
@@ -699,6 +716,15 @@ function grooveFeel(lane,pos,profiles=state.grooves,phase=state.groovePhase){
 const groovePending=new Set();
 function cancelGrooveHits(){for(const id of groovePending)clearTimeout(id);groovePending.clear()}
 function grooveAfter(delay,callback){const id=setTimeout(()=>{groovePending.delete(id);callback()},delay);groovePending.add(id)}
+$('alignLanes').onclick=()=>{
+ if(state.playing||barRun){toast('Stop playback before changing alignment.');return;}
+ dialog('Align lanes','<p class="tiny muted">Auto: decoded local one-shots use the shared audio clock. Streaming seek latency varies. Use a negative offset to advance a lane relative to the rest, or positive to delay it. Cue positions and grooves are unchanged.</p><div id="alignmentRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"></div><div class="row"><button id="alignReset">Reset all to Auto / 0</button><button id="alignDone" class="primary">Done</button></div>');
+ const box=$('alignmentRows');
+ for(let i=0;i<16;i++){const label=document.createElement('label');label.textContent='Lane '+laneKeys[i]+' · ms ';const input=document.createElement('input');input.type='number';input.min=-100;input.max=100;input.step=1;input.value=state.alignment[i];input.setAttribute('aria-label','Lane '+laneKeys[i]+' timing offset ms');input.onchange=()=>{const v=Math.max(-100,Math.min(100,Math.round(+input.value||0)));checkpoint();state.alignment[i]=v;input.value=v;window.ripperDraft?.changed()};label.append(input);box.append(label);}
+ $('alignReset').onclick=()=>{checkpoint();state.alignment=defaultAlignment();box.querySelectorAll('input').forEach(e=>e.value=0);window.ripperDraft?.changed()};
+ $('alignDone').onclick=close;
+};
+
 
 const videoFitLengths=[0,.5,1,2,4,8,16];
 state.videoLoopBars=[0,0,0,0];
@@ -1109,7 +1135,7 @@ document.addEventListener('click',event=>{
 });
 
 const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i]&&!loopDecks[i].remote)||missingLoops.has(i);
-let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1;
+let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1,audioPeekCue=0;
 const loopStep=v=>/^[G-X](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
 const audioStep=v=>/^[A-X](?:10|[0-9])?$/.test(v)||Boolean(readStutter(v));
 const masterFxCues=Object.freeze({
@@ -1534,19 +1560,19 @@ function triggerLoop(i,cue,lane,manual,velocity=1){
  if(manual){previewAudio(i+6,Number(cue)||0);return;}
  chokeAudioLane(lane);item.el.ripperVelocity=velocity;
  syncLoopMix();
- if(state.loopMix[i].volume>0&&item.el.duration>0)applyCrossChoke('audio');
+ if(velocity>0&&state.loopMix[i].volume>0&&item.el.duration>0)applyCrossChoke('audio');
  item.owner=lane;
  playFrom(item.el,getAudioOffset(i+6,Number(cue)||0,item.el.duration),false,true);
 }
-function syncAudioPeekMute(){if(audioPeek){audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing')||soundSuppressed(audioPeekSlot));audioPeek.volume=soundLevel(audioPeekSlot)/100*groupGain('backing');}}
+function syncAudioPeekMute(){if(audioPeek){audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing')||soundSuppressed(audioPeekSlot));audioPeek.volume=soundLevel(audioPeekSlot)/100*groupGain('backing')*cueVolume('audio',audioPeekSlot,audioPeekCue);}}
 function previewAudio(slot,cue){
  if(soundSuppressed(slot))return;
  stopAudioPeek();
  const item=slot<6?audioBank[slot]:loopDecks[slot-6];
- if(!item){if(slot<6&&!needsAudioRelink(slot))playSynth(slot,getAudioOffset(slot,cue,synthDurations[slot]),true);return;}
+ if(!item){if(slot<6&&!needsAudioRelink(slot))playSynth(slot,getAudioOffset(slot,cue,synthDurations[slot]),true,null,cueVolume('audio',slot,cue));return;}
  if(!Number.isFinite(item.el.duration))return;
  const el=new Audio();if(item.remote)el.crossOrigin='anonymous';el.src=item.el.currentSrc||item.el.src;
- audioPeek=el;audioPeekSlot=slot;syncAudioPeekMute();
+ audioPeek=el;audioPeekSlot=slot;audioPeekCue=cue;syncAudioPeekMute();
  configureSound(el,slot);el.loop=false;
  el.onloadedmetadata=()=>{
   if(audioPeek!==el)return;
@@ -1681,7 +1707,8 @@ function audioSetup(initial=0,initialCue=1){
    (isLoop?'<div class="cue-detail-row"><label>Volume <input id="ralVol" type="range" min="0" max="100" value="'+cfg.volume+'"></label><label><input id="ralMute" type="checkbox" '+(cfg.mute?'checked':'')+'> Mute</label></div><label for="ralFile">Load or relink a local loop</label><input id="ralFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff">':
    '<button type="button" class="small" id="ralSampleFile">Load or relink sample</button>')+
    '<p class="tiny muted" id="ralStatus" role="status">'+(duration?'':'Load or relink this sound to set its cues.')+'</p>';
-  const entries=state.audioCues[n],time=$('ralTime'),tracks=[$('ralOverview'),$('ralDetail')],ticks=[$('ralOverviewScale'),$('ralDetailScale')];
+  const cgHost=document.createElement('div');cgHost.className='cue-gain-modal-host';$('ralStatus').before(cgHost);
+ const entries=state.audioCues[n],time=$('ralTime'),tracks=[$('ralOverview'),$('ralDetail')],ticks=[$('ralOverviewScale'),$('ralDetailScale')];
   let drag=null;
   function bounds(which){
    if(!which||zoom===1)return [0,duration];
@@ -1690,6 +1717,7 @@ function audioSetup(initial=0,initialCue=1){
   }
   function draw(){
    const value=drag?.value??entries[selected-1];
+   if(cgHost.dataset.cue!==String(selected)){cgHost.dataset.cue=String(selected);cgHost.innerHTML=cueVolumeField('audio',n,selected);bindCueVolume(cgHost,'audio',n,selected,()=>syncAudioPeekMute());}else if(document.activeElement!==cgHost.querySelector('input'))cgHost.querySelector('input').value=Math.round(cueVolume('audio',n,selected)*100);
    time.max=String(clampAudioCue(duration,duration));if(document.activeElement!==time)time.value=Number(value).toFixed(3);
    $('ralPaint').textContent='Paint '+letter+selected;$('ralZoom').value=String(zoom);
    $('ralCues').querySelectorAll('button').forEach(b=>{const c=+b.dataset.ralCue;b.classList.toggle('active',c===selected);b.classList.toggle('marked',entries[c-1]>0);b.setAttribute('aria-pressed',String(c===selected));b.setAttribute('aria-label','Cue '+c+' at '+entries[c-1].toFixed(3)+' seconds')});
@@ -1815,7 +1843,7 @@ function reassignLaneVideo(lane,next,record=true){
  state.cueFractions[lane]=saved?saved[3].slice():Array(10).fill(null);
 }
 // A single edit journal for both Sequence and Arrange; UI focus and transport ticks are not edits.
-const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','textCues','imageCues','geometryCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','sampleMute','sampleSolo','sampleVolume','tempoSource'];
+const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','textCues','imageCues','geometryCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','sampleMute','sampleSolo','sampleVolume','tempoSource'];
 const journalObjects=new WeakMap();let journalObjectId=0,journalBaseline=null,journalReady=false,journalTimer=0;
 function journalMediaId(item){if(!item||typeof item!=='object')return 0;if(!journalObjects.has(item))journalObjects.set(item,++journalObjectId);return journalObjects.get(item)}
 function snapshot(){
@@ -1836,7 +1864,7 @@ function checkpoint(){if(!journalReady||barRun)return;journalObserve();journalPu
 function restore(j){
  const d=JSON.parse(j);
  if(barRun)stop();else if(state.playing)stop();
- Object.assign(state,d.edit);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
+ Object.assign(state,d.edit);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
  try{if(!location.hash)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
  d.mix.forEach((v,i)=>{Object.assign(sources[i],{bpm:v.bpm,volume:v.volume,mute:v.mute,solo:v.solo});if(videoDecks[i])videoDecks[i].manualTempo=v.manual});
  const route=state.tempoSource;setMasterBpm(d.bpm,-1);state.tempoSource=route;
@@ -1999,7 +2027,7 @@ function renderAudioLaneCue(letter){
  $('laneAudioSeconds').onchange=e=>set(e.target.valueAsNumber);
  $('laneAudioPreview').onclick=()=>previewAudio(slot,cue);
  $('laneAudioEdit').onclick=()=>audioSetup(slot,cue);
- renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel);
+ renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel);panel.insertAdjacentHTML('beforeend',cueVolumeField('audio',slot,cue));bindCueVolume(panel,'audio',slot,cue,()=>syncAudioPeekMute());
 }
 function renderCue(){
  const lane=state.lane,index=state.assign[lane],s=sources[index],entry=videoDecks[index];
@@ -2037,7 +2065,7 @@ function renderCue(){
    return '<line x1="'+x+'" y1="0" x2="'+x+'" y2="40" stroke="'+color(index)+'" stroke-width="'+(i+1===state.segment?2:1)+'" opacity=".65"/>';
  }).join('');
  $('wave').innerHTML=ticks;
- renderCueDetail(lane,index,duration,seconds,entry);
+ renderCueDetail(lane,index,duration,seconds,entry);const body=$('cueCard').querySelector('.cue-body');body.querySelector('.cue-volume-control')?.remove();body.insertAdjacentHTML('beforeend',cueVolumeField('video',lane,state.segment));bindCueVolume(body,'video',lane,state.segment);
 }
 state.lanePaints=Array(16).fill(null);
 state.lanePresetLocks=Array(16).fill(false);
@@ -2524,7 +2552,7 @@ const timedWav=(()=>{
   if(state.grid.some((row,i)=>i!==lane&&!laneSilent(i)&&dryStep(row[pos])?.[0]===event[0])){
    return null;
   }
-  const feel=grooveFeel(lane,pos),vol=stutterVolume(slot)*feel.velocity;
+  const feel=grooveFeel(lane,pos);feel.delay+=laneOffset(lane)/(15000/getMasterBpm());feel.velocity*=cueVolume('audio',slot,+event.slice(1)||0);const vol=stutterVolume(slot)*feel.velocity;
   if(!vol)return null;
   const buffer=stutterBuffer(slot);
   if(!buffer){warmStutter(slot);return null;}
@@ -2756,7 +2784,7 @@ function runClock(){
  if(chokeSelect.value!=='audio'&&!state.laneSolos.some(Boolean))window.ripperBeatLab?.fillStep(state.playhead);
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&laneSilent(item.owner))stopLoop(i);});
  renderSequencePosition(state.playhead);
- clickBeat();
+ if(alignmentLead()){const step=state.playhead;grooveAfter(alignmentLead(),()=>{if(state.playing)clickBeat(step)})}else clickBeat();
  pulseLiveVfx(state.playhead);
  paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerMasterStep(state.masterSteps[state.playhead]);triggerStepWithChoke(state.grid,state.playhead,null,{due:audioDue+missed*ms,profiles:state.grooves,phase:state.groovePhase,sequence:true});liveNotes.afterTick();state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
@@ -2837,7 +2865,7 @@ function check(d,kind){
  !list(d.cueOverrides,16,r=>list(r,10,n=>n===null||num(n,0,1e8)))||(d.cueFractions!=null&&!list(d.cueFractions,16,r=>list(r,10,n=>n===null||num(n,0,1))))||
  !list(d.mutes,16,bool)||(d.laneSolos!=null&&!list(d.laneSolos,16,bool))||(d.masterSteps!=null&&!list(d.masterSteps,d.grid[0].length,masterStepValid))||!list(d.sampleMute,6,bool)||
  (d.lanePaints!=null&&!list(d.lanePaints,16,v=>v===null||Boolean(v)&&cell(v)))||
- (d.lanePresetLocks!=null&&!list(d.lanePresetLocks,16,bool))||(d.grooves!=null&&!validGrooves(d.grooves))||(d.groovePhase!=null&&!int(d.groovePhase,0,15))||
+ (d.alignment!=null&&!validAlignment(d.alignment))||(d.cueGains!=null&&!validCueVolumeData(d.cueGains))||(d.lanePresetLocks!=null&&!list(d.lanePresetLocks,16,bool))||(d.grooves!=null&&!validGrooves(d.grooves))||(d.groovePhase!=null&&!int(d.groovePhase,0,15))||
  (d.textCues!=null&&!list(d.textCues,8,validTextCue))||(d.imageCues!=null&&!list(d.imageCues,8,validImageCue))||(d.geometryCues!=null&&!validGeometryCues(d.geometryCues))||
  (d.audioCues!=null&&(![legacySoundCount,16,audioLetters.length].includes(d.audioCues.length)||!list(d.audioCues,d.audioCues.length,row=>(row?.length===4||row?.length===audioCueCount)&&list(row,row.length,v=>num(v,0,43200)))))||
  (d.loopMix!=null&&(![2,10,loopLetters.length].includes(d.loopMix.length)||!list(d.loopMix,d.loopMix.length,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)&&(m.solo==null||bool(m.solo)))))||
@@ -2868,6 +2896,7 @@ function capture(type='session'){
  if(state.masterSteps.some(Boolean))d.masterSteps=state.masterSteps;
  if(state.lanePaints.some(Boolean))d.lanePaints=state.lanePaints;
  if(state.lanePresetLocks.some(Boolean))d.lanePresetLocks=state.lanePresetLocks;
+ if(state.alignment.some(Boolean))d.alignment=state.alignment.slice();if(saveCueVolumes())d.cueGains=saveCueVolumes();
  if(savedGrooves()){d.grooves=savedGrooves();if(state.groovePhase)d.groovePhase=state.groovePhase;}
  if(state.audioCues.some(row=>row.some(Boolean)))d.audioCues=savedAudioCues(state.audioCues);
  if(soundModesChanged())d.soundModes=state.soundModes;
@@ -2989,7 +3018,7 @@ function apply(d,label){
  state.cueFractions=d.cueFractions||emptyCueFractions();state.cueBanks=full&&d.cueBanks?d.cueBanks:freshCueBanks();
  state.audioCues=normalizeAudioCues(d.audioCues);state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes,d.loopFiles);
  state.lanePaints=d.lanePaints?.slice()||Array(16).fill(null);
- state.lanePresetLocks=d.lanePresetLocks?.slice()||Array(16).fill(false);state.grooves=normalizeGrooves(d.grooves);state.groovePhase=d.groovePhase??0;
+ state.lanePresetLocks=d.lanePresetLocks?.slice()||Array(16).fill(false);state.alignment=validAlignment(d.alignment)?d.alignment.slice():defaultAlignment();state.cueVolumes=restoreCueVolumes(d.cueGains);state.grooves=normalizeGrooves(d.grooves);state.groovePhase=d.groovePhase??0;
  const brush=savedLaneBrush(0);
  const output=full?d.output:null;
  Object.assign(state,{playhead:d.rangeStart,step:d.rangeStart,lane:0,source:output?.source??d.assign[0],ins:'lane',segment:Math.min(visibleCueCount,eventCue(brush)),paint:brush,solo:output?.solo??false,layout:output?.fourUp??false,blackout:false,simple:false});
@@ -3690,7 +3719,7 @@ function localProjectAction(action,value){
 function localProjectName(value){return String(value??'').trim().slice(0,80)||'Untitled song'}
 function localProjectButtons(){
  const label=activeLocalProject?'Save local · '+activeLocalProject.name:'Save local';
- const b=$('localSave');if(b){b.textContent=label;b.title=activeLocalProject?'Update '+activeLocalProject.name+' in this browser (including samples)':'Save a named song with samples in this browser';b.disabled=localProjectBusy;}
+ const b=$('localSave');if(b){b.textContent=label;b.title=activeLocalProject?'Update '+activeLocalProject.name+' in this browser (including samples)':'Save a named song with samples in this browser';b.title+=' · Ctrl+Shift+S';b.disabled=localProjectBusy;}
  const o=$('localOpen');if(o)o.disabled=localProjectBusy;
 }
 async function saveLocalProject(name,id=null){
@@ -4125,6 +4154,7 @@ function hitBeatLabLoop(i){
 function playRipperSound(slot){const hitAt=performance.now();triggerAudio(slot,true,0);liveNotes.sound(slot,audioLetters[slot],hitAt);}
 function handleRipperKeys(e){
  if(e.defaultPrevented||e.isComposing||$('dialog').open||e.altKey)return;
+ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();if(!e.repeat)quickLocalSave();return;}
  const target=e.target;
  if(target?.isContentEditable||target?.closest?.('input, textarea, select, [role="textbox"], [role="combobox"], [role="dialog"]'))return;
  // Keep browser shortcuts and native Space/Enter activation on focused buttons.
@@ -4439,7 +4469,7 @@ function syncMediaMix(){
   for(const [i,item] of videoDecks.entries())if(item){
     if(masterFx&&item.el)routeMasterMedia(item.el);
     const muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('video')||startupMuted||sources[i].mute||(solo&&!sources[i].solo));
-    const level=getVideoVolume(i)*groupGain('video');
+    const level=getVideoVolume(i)*groupGain('video')*(item.ripperCueGain??1);
     if(item.kind==='youtube'){
       for(const p of item.players.values())if(p.ready){p.player.setVolume(Math.round(level));(muted||p===ytHandoff?.rec)?p.player.mute():p.player.unMute()}
     }else{item.el.volume=level/100;item.el.muted=muted}
@@ -4450,8 +4480,8 @@ function pauseMedia(){
   timedWav.reset();stopMasterBuffer();
   stopCuePreview();stopSynth();stopAudioPeek();loopDecks.forEach((_,i)=>stopLoop(i));
   for(const entry of [...videoDecks,...audioBank]){clearTimeout(entry?.agentTail);entry?.el?.pause();}
-  for(const entry of videoDecks)if(entry?.kind==='youtube')entry.catalogAutoStart=false;
-  pauseYouTube();
+  for(const entry of videoDecks)if(entry){entry.ripperCueGain=1;if(entry.kind==='youtube')entry.catalogAutoStart=false;}
+  pauseYouTube();syncMediaMix();
 }
 function chooseMedia(kind,initialSlot=state.source){
   const isVideo=kind==='video', count=isVideo?4:6;
@@ -4874,7 +4904,7 @@ function renderStutterInspector(r,c){
   if(wakeSynth()){warmStutter(slot);await stutterBuffers.get(stutterItem(slot))?.job;}
   if(!$('stepStutterHear')||!div.isConnected)return;
   const fx=readStutter(state.grid[r][c]);
-  if(fx&&playStutter(slot,Number(note.slice(1))||0,fx,r,true))$('stepStutterNote').textContent='Playing stutter at '+getMasterBpm()+' BPM.';
+  if(fx&&playStutter(slot,Number(note.slice(1))||0,fx,r,true,cueVolume('audio',slot,+note.slice(1)||0)))$('stepStutterNote').textContent='Playing stutter at '+getMasterBpm()+' BPM.';
   else $('stepStutterNote').textContent='Stutter needs an audible, decodable sample and mix above 0%.';
  };
 }
@@ -4890,8 +4920,8 @@ function triggerStepWithChoke(grid,step,cues=null,timing=null){
    if(timing?.sequence)timedWav.begin(due,step);
    try{triggerLane(lane,event,false,cues?.[lane],feel.velocity);}finally{if(timing?.sequence)timedWav.end()}
   };
-  const wait=due+feel.delay*ms-performance.now();
-  if(feel.delay>0&&wait>1)grooveAfter(wait,fire);else fire();
+  const wait=due+feel.delay*ms+(timing?laneOffset(lane):0)-performance.now();
+  if(wait>1)grooveAfter(wait,fire);else fire();
  };
  for(let lane=0;lane<grid.length;lane++){
   const event=grid[lane][step];if(!event||visualCue(event))continue;
@@ -4905,13 +4935,13 @@ function triggerStepWithChoke(grid,step,cues=null,timing=null){
 }
 function triggerAudio(index,manual,cue=0,lane=null,velocity=1){
   if(audioBankMuted(index))return;
-  const item=audioBank[index];if(item?.cloudPending){if(manual)toast(item.cloudPending==='failed'?'Cloud sample unavailable. Reopen Cloud Kits to reload it.':'Cloud sample is still loading.');return}if(!item){if(cue&&needsAudioRelink(index))return;if(!manual)chokeAudioLane(lane);if(state.sampleVolume[index]>0)applyCrossChoke('audio');playSynth(index,getAudioOffset(index,cue,synthDurations[index]),false,lane,velocity);if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
+  const item=audioBank[index];if(item?.cloudPending){if(manual)toast(item.cloudPending==='failed'?'Cloud sample unavailable. Reopen Cloud Kits to reload it.':'Cloud sample is still loading.');return}if(!item){if(cue&&needsAudioRelink(index))return;if(!manual)chokeAudioLane(lane);if(velocity>0&&state.sampleVolume[index]>0)applyCrossChoke('audio');playSynth(index,getAudioOffset(index,cue,synthDurations[index]),false,lane,velocity);if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
   if(!manual)chokeAudioLane(lane);
-  if(state.sampleVolume[index]>0&&(item.labKit!=null||item.el?.duration>0))applyCrossChoke('audio');
+  if(velocity>0&&state.sampleVolume[index]>0&&(item.labKit!=null||item.el?.duration>0))applyCrossChoke('audio');
   item.ripperLane=lane;if(item.el){item.el.ripperVelocity=velocity;item.el.volume=stutterVolume(index)*velocity;}
   if(item.labKit!=null&&!state.soundModes[index].loop&&!state.soundModes[index].stretch&&window.ripperBeatLab){
    const count=synthActive.size;window.ripperBeatLab.playPad(index,item,cue);
-   if(synthActive.size>count){const node=Array.from(synthActive).at(-1);node.ripperLane=lane;node.ripperSlot=index;}
+   if(synthActive.size>count){const node=Array.from(synthActive).at(-1);node.ripperLane=lane;node.ripperSlot=index;if(velocity!==1){const accent=synthContext.createGain();accent.gain.value=velocity;node.disconnect();node.connect(accent).connect(synthChannels[index]);const ended=node.onended;node.onended=e=>{ended?.call(node,e);accent.disconnect()};}}
   }
   else {configureSound(item.el,index);playFrom(item.el,getAudioOffset(index,cue,item.el.duration),manual,true);}
   if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+samples[index]);
@@ -4932,15 +4962,15 @@ function triggerLane(lane,event,manual,barCue=null,velocity=1){
   const fx=readStutter(event);
   if(fx){
    event=fx[1];const i=audioLetters.indexOf(event[0]);
-   if(playStutter(i,Number(event.slice(1))||0,fx,lane,manual,velocity))return;
+   if(playStutter(i,Number(event.slice(1))||0,fx,lane,manual,velocity*cueVolume('audio',i,+event.slice(1)||0)))return;
   }
   if(audioStep(event)){
    const i=audioLetters.indexOf(event[0]),cue=event.slice(1);
    cancelStutter(i);
    if(cue==='0')stopSound(i);
-   else if(i>=factoryPadCount)triggerLoop(i-factoryPadCount,cue,lane,manual,velocity);
+   else if(i>=factoryPadCount)triggerLoop(i-factoryPadCount,cue,lane,manual,velocity*cueVolume('audio',i,+cue||0));
    else if(manual&&cue)previewAudio(i,Number(cue));
-   else triggerAudio(i,manual,Number(cue)||0,lane,velocity);
+   else triggerAudio(i,manual,Number(cue)||0,lane,velocity*cueVolume('audio',i,+cue||0));
    return;
   }
   const focus=!manual&&!barCue?window.ripperBeatLab?.cueFocusIndex?.():-1;
@@ -4950,7 +4980,7 @@ function triggerLane(lane,event,manual,barCue=null,velocity=1){
   if(!item){if(isVideoStarter()&&!manual)pauseStarterVideos();if(manual)toast('Load a local video into source '+slotLabel('video',index)+' first');return}
   // A real sequencer hit owns the media from here; a stale preview timer must not stop it.
   stopCuePreview();
-  item.ripperLane=lane;
+  item.ripperLane=lane;item.ripperCueGain=cueVolume('video',cueLane,Number(event)||1);
   if(item.kind==='youtube'){triggerYouTube(index,cueLane,event,manual,barCue);return}
   const shown=activeMonitor();if(shown?.classList.contains('solo')&&state.source!==index){state.source=index;renderMonitor();renderDecks()}
   if(item.el.duration>0)applyCrossChoke('video',index);
@@ -5461,14 +5491,14 @@ const CUE_PREVIEW_MS=750;
 function stopCuePreview(){
  const last=cuePreview;if(!last)return;
  cuePreview=null;clearTimeout(last.timer);$('cueCard').removeAttribute('data-previewing');
- if(videoDecks[last.index]===last.entry){try{last.pause()}catch{}}
+ if(videoDecks[last.index]===last.entry){try{last.pause()}catch{}last.entry.ripperCueGain=1;syncMediaMix();}
 }
 function previewSelectedCue(force=false,ms=CUE_PREVIEW_MS){
  if(!force&&!$('cuePreviewEnabled').checked)return;
  const snd=state.ins!=='source'&&soundBrush(savedLaneBrush(state.lane));if(snd){previewAudio(audioLetters.indexOf(snd),Math.min(visibleCueCount,state.segment||eventCue(savedLaneBrush(state.lane))));return;}
  const lane=state.lane,index=state.assign[lane],entry=videoDecks[index];
  if(!entry||!sources[index].duration||state.blackout)return;
- stopCuePreview();
+ stopCuePreview();entry.ripperCueGain=cueVolume('video',lane,state.segment);
  const monitor=activeMonitor();
  if(monitor?.classList.contains('solo')&&state.source!==index){state.source=index;renderMonitor();renderDecks()}
  const seconds=cueAt(lane,state.segment,sources[index].duration,entry.start||0);
@@ -6625,7 +6655,7 @@ function arrangementTick(missed,due=performance.now()){
  // The capture overlay hides the editor. Avoid costly full-grid repaints at every arrangement transition.
  if(!exporting){if(prev!==entry)renderMatrix();else paintSequencePlayhead(offset)}
  if(run.slot!==entry.slot||run.repeat!==repeat||run.bar!==bar){run.slot=entry.slot;run.repeat=repeat;run.bar=bar;if(!exporting)updateBarRunDisplay(entry,repeat,bar)}
- clickBeat(offset);pulseLiveVfx(offset);
+ if(alignmentLead())grooveAfter(alignmentLead(),()=>{if(barRun===run)clickBeat(offset)});else clickBeat(offset);pulseLiveVfx(offset);
  $('clockPos').textContent=String(Math.floor(run.step/16)+1).padStart(2,'0')+'.'+String(Math.floor(run.step%16/4)+1).padStart(2,'0');
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&laneSilent(item.owner))stopLoop(i)});
  triggerMasterStep(entry.set.masterSteps?.[offset]);triggerStepWithChoke(entry.set.grid,offset,entry.set.cues,{due,profiles:entry.set.grooves,phase:entry.set.groovePhase??0,sequence:false});
@@ -7795,7 +7825,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  back.title='Undo (Ctrl+Z)';back.setAttribute('aria-label','Undo');forward.title='Redo (Ctrl+Shift+Z or Ctrl+Y)';forward.setAttribute('aria-label','Redo');recover.disabled=true;
  dock.append(play,stopButton,time,mobile,combo,back,forward,recover,clip);app.append(dock);updateUndo();
  function update(){
-  play.textContent=state.playing?'Pause':'Play';
+  play.textContent=state.playing?'❚❚ '+(barRun&&!barRun.audition?'Song playing':'Pattern playing'):'▶ Play';play.classList.toggle('transport-playing',state.playing);play.setAttribute('aria-pressed',String(state.playing));
   if(document.activeElement!==tempo)tempo.value=getMasterBpm();
   shuffle.disabled=sample.disabled;
   shuffle.title=picker.selectedOptions[0].textContent;

@@ -1,5 +1,11 @@
 # Ripper changelog
 
+## December 23, 2026 · Cue gain, alignment and clearer transport
+
+- Each audio cue and each video lane cue has independent 0–100% gain; multiplied by existing mixer/master levels, copied with the cue. Named saves, archive and share state retain nondefault gains.
+- Align sets signed ±100 ms per sequencer lane. Negative values advance a lane relative to the others by shifting the common reference time; decoded local one-shots use the shared audio clock, native/streaming playback remains best effort. Auto/default 0 uses normal engine timing; no claim of automatic YouTube latency measurement. Cues and groove remain independent.
+- Wider sequencer playback buttons, solid accent and explicit playing state; Ctrl+Shift+S (or Cmd+Shift+S) saves the current named local song while the editor receives the shortcut.
+
 ## December 23, 2026 · Local projects and sample shelf
 
 - Save local / Open local: named browser-only projects preserve arrangement and local audio/video assets using the existing archive format. Quick Save updates the active named project; Save as new keeps a separate version. Missing local files block overwriting a save. Direct cloud URLs remain linked; local image files still require relinking. Keep an archive backup for portability.
