@@ -370,7 +370,7 @@ input::placeholder,textarea::placeholder{color:#a5afb3!important;opacity:1!impor
 select option,select optgroup{background:#181d21!important;color:#f2f4f4!important}
 input[type=file]::file-selector-button{background:#2b343a!important;color:#f2f4f4!important;border:1px solid #536067;padding:5px 8px;cursor:pointer}
 input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-webkit-text-fill-color:#f2f4f4!important}
-</style></head>
+</style><style>.slot-folder-controls{display:flex;gap:3px;align-items:center;margin-top:3px;flex-wrap:wrap}.slot-folder-controls button{min-width:24px;padding:2px 6px}.slot-folder-controls [data-local-folder]{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -1072,13 +1072,98 @@ function chooseBankAsset(slot,id){
  if(slot<factoryPadCount)installBankPad(slot,id);
  else{loadClassicLoop(slot-factoryPadCount,id,false,()=>{},()=>{renderSamples();toast('Could not load '+bankAsset(id).name+'. Choose again to retry.');});renderSamples();}
 }
+const localFolderPads=new Map(),localFolderBusy=new Set();
+let lastLocalFolder=null;
+const folderPadKey=(kind,slot)=>kind+':'+slot;
+const folderPadEntry=(kind,slot)=>kind==='video'?videoDecks[slot]:slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount];
+const folderPadName=(kind,slot)=>kind==='video'?'Video '+(slot+1):'Sound '+audioLetters[slot];
+function folderActive(kind,slot){
+ const rec=localFolderPads.get(folderPadKey(kind,slot));return rec&&rec.item===folderPadEntry(kind,slot)?rec:null;
+}
+function makeLocalFolder(files){
+ const supported=[...files].filter(f=>nativeMediaType(f)&&f.size>0&&f.size<=256*1024*1024);
+ const path=f=>f.webkitRelativePath||f.name;
+ supported.sort((a,b)=>path(a).localeCompare(path(b),undefined,{numeric:true,sensitivity:'base'}));
+ if(!supported.length)return null;
+ return {name:path(supported[0]).split('/').length>1?path(supported[0]).split('/')[0]:'Local files',files:supported};
+}
+function folderPadRender(kind){if(kind==='video')renderDecks();else renderSamples();}
+function folderCueState(kind,slot){
+ if(kind==='audio')return state.audioCues[slot].slice();
+ return state.assign.map((src,lane)=>src===slot?[state.pos[lane],state.cueOverrides[lane].slice(),state.cueFractions[lane].slice()]:null);
+}
+function restoreFolderCues(kind,slot,saved){
+ if(!saved)return;
+ if(kind==='audio')state.audioCues[slot]=saved.slice();
+ else saved.forEach((v,lane)=>{if(v&&state.assign[lane]===slot){state.pos[lane]=v[0];state.cueOverrides[lane]=v[1].slice();state.cueFractions[lane]=v[2].slice()}});
+}
+async function loadFolderPad(kind,slot,folder,index){
+ const key=folderPadKey(kind,slot);
+ if(localFolderBusy.has(key)||window.ripperRecorder?.isBusy()||barRun){toast('Wait for loading, or stop recording / song playback first.');return false;}
+ const old=localFolderPads.get(key),prior=folderPadEntry(kind,slot);
+ const cues=old?.folder===folder?old.cues:new Map();
+ if(old?.folder===folder&&old.item===prior)cues.set(old.index,folderCueState(kind,slot));
+ const file=folder.files[index];if(!file)return false;
+ localFolderBusy.add(key);folderPadRender(kind);toast('Loading '+folderPadName(kind,slot)+' · '+file.name+'…');
+ let item;
+ try{
+  const spec={kind:'file',media:nativeMediaType(file),name:safeName(file.name),bytes:file};
+  const api=window.ripperSoundDrop;
+  item=await api.open(spec,kind==='video'?'V'+(slot+1):audioLetters[slot]);
+  // Files are decoded before replacing a pad. Ignore stale loads if another picker changed it.
+  if(prior!==folderPadEntry(kind,slot)||barRun||window.ripperRecorder?.isBusy()){disposeMedia(item);return false;}
+  if(kind==='video')api.installVideo(slot,item,false);
+  else{stopAudioPeek();stopSound(slot);state.audioCues[slot].fill(0);api.install([item]);}
+  const installed=folderPadEntry(kind,slot);
+  localFolderPads.set(key,{folder,index,item:installed,cues});
+  restoreFolderCues(kind,slot,cues.get(index));
+  renderAll();window.ripperDraft?.changed();toast(folderPadName(kind,slot)+' · '+(index+1)+'/'+folder.files.length+' · '+file.name);
+  return true;
+ }catch(e){toast(e.message||'Could not play this file.');return false;}
+ finally{localFolderBusy.delete(key);folderPadRender(kind);}
+}
+function pickLocalFolder(kind,slot,wholeFolder=true){
+ if(localFolderBusy.has(folderPadKey(kind,slot))||window.ripperRecorder?.isBusy()||barRun){toast('Stop recording / song playback or wait for the media to load.');return;}
+ const input=document.createElement('input');input.type='file';input.multiple=true;if(wholeFolder){input.webkitdirectory=true;input.setAttribute('webkitdirectory','');}else input.accept='audio/*,video/*,.wav,.mp3,.flac,.mp4,.webm,.mov';input.hidden=true;
+ document.body.append(input);
+ const remove=()=>input.remove();
+ input.oncancel=remove;
+ input.onchange=()=>{const folder=makeLocalFolder(input.files);remove();if(!folder){toast('No supported audio or video files found in this folder.');folderPadRender(kind);return;}lastLocalFolder=folder;void loadFolderPad(kind,slot,folder,0);};
+ input.click();
+}
+function useLocalFolder(kind,slot){
+ const previous=localFolderPads.get(folderPadKey(kind,slot)),folder=previous?.folder||lastLocalFolder;
+ if(!folder){pickLocalFolder(kind,slot);return;}
+ void loadFolderPad(kind,slot,folder,previous?.index??0);
+}
+function stepLocalFolder(kind,slot,delta){
+ const rec=localFolderPads.get(folderPadKey(kind,slot));if(!rec)return;
+ const count=rec.folder.files.length,index=(rec.index+delta+count)%count;
+ void loadFolderPad(kind,slot,rec.folder,index);
+}
+function folderVideoMarkup(slot){
+ const rec=localFolderPads.get(folderPadKey('video',slot)),active=folderActive('video',slot),busy=localFolderBusy.has(folderPadKey('video',slot));
+ const title=rec?rec.folder.name+' · '+(rec.index+1)+'/'+rec.folder.files.length:'Choose a local audio/video folder';
+ return '<div class="slot-folder-controls"><button type="button" class="small" data-local-folder="video:'+slot+'" title="'+catalogEscape(title)+'">'+(active?catalogEscape((active.index+1)+'/'+active.folder.files.length):'Folder…')+'</button>'+
+ '<button type="button" class="small" data-local-files="video:'+slot+'" title="Choose a set of files instead of a folder">Files…</button>'+ (lastLocalFolder&&!rec?'<button type="button" class="small" data-folder-reuse="video:'+slot+'" title="Reuse last selected local folder">Use last</button>':'')+
+ '<button type="button" class="small" data-folder-nav="video:'+slot+'" data-folder-dir="-1" aria-label="Previous local file V'+(slot+1)+'"'+(!rec||busy?' disabled':'')+'>‹</button><button type="button" class="small" data-folder-nav="video:'+slot+'" data-folder-dir="1" aria-label="Next local file V'+(slot+1)+'"'+(!rec||busy?' disabled':'')+'>›</button></div>';
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-local-folder],[data-local-files],[data-folder-reuse],[data-folder-nav]');if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ const [kind,slot]=(b.dataset.localFolder||b.dataset.localFiles||b.dataset.folderReuse||b.dataset.folderNav).split(':');
+ if(b.dataset.folderNav)stepLocalFolder(kind,+slot,+b.dataset.folderDir);
+ else if(b.dataset.folderReuse)useLocalFolder(kind,+slot);
+ else pickLocalFolder(kind,+slot,!b.dataset.localFiles);
+},true);
 function stepBank(slot,delta){
+ if(folderActive('audio',slot)){stepLocalFolder('audio',slot,delta);return;}
  const id=slotBankId(slot),bank=bankLists.find(b=>b.ids.includes(id));if(!bank)return;
  chooseBankAsset(slot,bank.ids[(bank.ids.indexOf(id)+delta+bank.ids.length)%bank.ids.length]);
 }
 function bankPicker(slot){
- const id=slotBankId(slot),selected=bankLists.findIndex(bank=>bank.ids.includes(id)),asset=id?bankAsset(id):null,letter=audioLetters[slot];
- return '<span class="slot-bank-controls"><select aria-label="Sound '+letter+' bank" data-slot-bank="'+slot+'"><option value="" disabled'+(selected<0?' selected':'')+'>Bank…</option>'+bankLists.map((bank,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+bank.name+'</option>').join('')+'</select><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="-1" aria-label="Previous sound '+letter+'"'+(selected<0?' disabled':'')+'>‹</button><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="1" aria-label="Next sound '+letter+'"'+(selected<0?' disabled':'')+'>›</button></span>';
+ const id=slotBankId(slot),selected=bankLists.findIndex(bank=>bank.ids.includes(id)),asset=id?bankAsset(id):null,letter=audioLetters[slot],local=folderActive('audio',slot),remembered=localFolderPads.get(folderPadKey('audio',slot)),busy=localFolderBusy.has(folderPadKey('audio',slot)),nav=!!local||selected>=0;
+ return '<span class="slot-bank-controls"><select aria-label="Sound '+letter+' bank" data-slot-bank="'+slot+'"><option value="" disabled'+(selected<0&&!local?' selected':'')+'>Bank…</option>'+(local?'<option value="folder-active" selected>'+catalogEscape(local.folder.name+' · '+(local.index+1)+'/'+local.folder.files.length)+'</option>':'')+((remembered||lastLocalFolder)&&!local?'<option value="folder-reuse">Use '+catalogEscape((remembered?.folder||lastLocalFolder).name)+'</option>':'')+'<option value="folder-pick">Local folder…</option><option value="files-pick">Local files…</option>'+bankLists.map((bank,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+bank.name+'</option>').join('')+'</select><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="-1" aria-label="Previous sound '+letter+'"'+(!nav||busy?' disabled':'')+'>‹</button><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="1" aria-label="Next sound '+letter+'"'+(!nav||busy?' disabled':'')+'>›</button></span>';
 }
 // Independent, local-only dice pools. Choosing a pool never loads a new clip or sound.
 const sourceDiceKey='ripper.studio.source-dice.v1';
@@ -1970,7 +2055,7 @@ function revealEditorSound(force=false){
   }
  });
 }
-function renderDecks(){if(window.ripperRecorder?.isCapturing?.())return;syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(editorVideo()===i?'selected':'')+'" data-deck="'+i+'" title="Drop local audio or video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted"><span data-source-bpm="'+i+'">'+sourceBpmDisplay(i)+'</span> BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono" data-video-level="'+i+'">'+getVideoVolume(i)+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div>'+sourceDiceMarkup('video',i)+'</div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind],[data-source-dice]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
+function renderDecks(){if(window.ripperRecorder?.isCapturing?.())return;syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(editorVideo()===i?'selected':'')+'" data-deck="'+i+'" title="Drop local audio or video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted"><span data-source-bpm="'+i+'">'+sourceBpmDisplay(i)+'</span> BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono" data-video-level="'+i+'">'+getVideoVolume(i)+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+folderVideoMarkup(i)+'</div>'+sourceDiceMarkup('video',i)+'</div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind],[data-source-dice]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
 // Cues belong to lanes, not source slots. Prefer a lane that actually cuts this source.
 function sourceCueLane(index,preferred=state.lane){
  const start=state.rangeStart,end=start+state.range;
@@ -1998,7 +2083,7 @@ function selectSource(i){
 function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Media pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop audio or video in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button><button type="button" class="small" data-universal-load="'+i+'">Load</button>'+bankPicker(i)+sourceDiceMarkup('audio',i)+'</div>').join('')+'<span class="rgh-group">Media pads G–X</span>'+loopLetters.split('').map((letter,i)=>{
  const item=loopDecks[i],name=pendingClassic[i]?bankAsset(pendingClassic[i]).name+' · loading':item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
  return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop audio or video into pad '+letter+'"><span class="sample-id">'+letter+'</span><button type="button" class="sample-name rsb-loop-name" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'" title="Choose sound · '+catalogEscape(name)+'">'+catalogEscape(item||pendingClassic[i]?name:missingLoops.has(i)?'Relink':'Choose')+'</button><button type="button" class="small '+(soundMute(i+factoryPadCount)?'active':'')+'" data-loop-mute="'+i+'" aria-label="Mute loop '+letter+'" aria-pressed="'+soundMute(i+factoryPadCount)+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" data-loop-aud="'+i+'" aria-label="Play or stop loop '+letter+'" title="Play or stop sound '+letter+'">▶</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button><button type="button" class="small" data-universal-load="'+(i+factoryPadCount)+'">Load</button>'+bankPicker(i+factoryPadCount)+sourceDiceMarkup('audio',i+factoryPadCount)+'</div>';
- }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-loop-mute]').forEach(el=>el.onclick=()=>{const i=+el.dataset.loopMute;state.loopMix[i].mute=!state.loopMix[i].mute;syncLoopMix();renderSamples()});document.querySelectorAll('[data-loop-aud]').forEach(el=>el.onclick=()=>hitBeatLabLoop(+el.dataset.loopAud));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips();syncEditorSourceSelection();document.querySelectorAll('[data-slot-bank]').forEach(el=>el.onchange=()=>{const bank=bankLists[+el.value];if(bank)chooseBankAsset(+el.dataset.slotBank,bank.ids[0])});document.querySelectorAll('[data-bank-step]').forEach(el=>el.onclick=()=>stepBank(+el.dataset.bankStep,+el.dataset.bankDir))}
+ }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-loop-mute]').forEach(el=>el.onclick=()=>{const i=+el.dataset.loopMute;state.loopMix[i].mute=!state.loopMix[i].mute;syncLoopMix();renderSamples()});document.querySelectorAll('[data-loop-aud]').forEach(el=>el.onclick=()=>hitBeatLabLoop(+el.dataset.loopAud));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips();syncEditorSourceSelection();document.querySelectorAll('[data-slot-bank]').forEach(el=>el.onchange=()=>{const slot=+el.dataset.slotBank;if(el.value==='folder-pick'||el.value==='files-pick'){pickLocalFolder('audio',slot,el.value==='folder-pick');renderSamples();return;}if(el.value==='folder-reuse'){useLocalFolder('audio',slot);return;}if(el.value==='folder-active')return;const bank=bankLists[+el.value];if(bank)chooseBankAsset(slot,bank.ids[0])});document.querySelectorAll('[data-bank-step]').forEach(el=>el.onclick=()=>stepBank(+el.dataset.bankStep,+el.dataset.bankDir))}
 
 function renderMonitor(){
  for(const m of [$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean)){
@@ -3871,7 +3956,7 @@ function quickLocalSave(){
 $('localSave').onclick=quickLocalSave;$('localOpen').onclick=()=>localProjectDialog();
 localProjectButtons();
 
-window.ripperSoundDrop=Object.freeze({item:rackAudioEntry,name:rackName,remoteName,open:openRackMedia,install:installCustomShareSounds,archiveLimit:archiveMax});
+window.ripperSoundDrop=Object.freeze({item:rackAudioEntry,name:rackName,remoteName,open:openRackMedia,install:installCustomShareSounds,installVideo:installRackVideo,archiveLimit:archiveMax});
 function setupArchiveControls(){
  const input=$('archiveFile'),note=$('archiveNote'),buttons=[$('archiveExport'),$('archiveImport'),$('archiveKitLoad'),$('archiveSongLoad')];
  const alive=()=>$('archiveFile')===input&&$('dialog').open;
@@ -4433,9 +4518,9 @@ function refreshVisualLayers(){
  for(const m of [$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean)){
   m.classList.toggle('layered-video-output',on);
   for(const tile of m.querySelectorAll(':scope > [data-monitor]')){
-   const entry=videoDecks[+tile.dataset.monitor],lane=layeredVideos.get(entry),active=on&&m===target&&Number.isInteger(lane)&&!laneSilent(lane)&&!state.blackout;
-   if(on){tile.style.setProperty('z-index',String(active?visualPriority(lane):0));tile.style.opacity=active?'1':'0';tile.style.background=active&&state.videoLayers.keys[lane]!=='off'&&entry?.el?.tagName==='VIDEO'?'transparent':'';if(active&&entry?.el?.tagName==='VIDEO')setChroma(entry.el,state.videoLayers.keys[lane],tile);}
-   else{tile.style.removeProperty('z-index');tile.style.opacity='';tile.style.background='';if(entry?.el)releaseKey(entry.el);}
+   const entry=videoDecks[+tile.dataset.monitor],lane=layeredVideos.get(entry),preview=cuePreview?.entry===entry&&!!entry,selectedFallback=on&&layeredVideos.size===0&&!cuePreview&&state.source===Number(tile.dataset.monitor),active=on&&m===target&&!state.blackout&&(preview||selectedFallback||Number.isInteger(lane)&&!laneSilent(lane));
+   if(on){tile.style.setProperty('z-index',String(active?(preview?30:selectedFallback?1:visualPriority(lane)):0));tile.style.opacity=active?'1':'0';tile.style.pointerEvents=active?'auto':'none';tile.style.background=active&&(state.videoLayers.keys[lane]||'off')!=='off'&&entry?.el?.tagName==='VIDEO'?'transparent':'';if(active&&entry?.el?.tagName==='VIDEO')setChroma(entry.el,state.videoLayers.keys[lane]||'off',tile);}
+   else{tile.style.removeProperty('z-index');tile.style.opacity='';tile.style.pointerEvents='';tile.style.background='';if(entry?.el)releaseKey(entry.el);}
   }
  }
  // Letter-bank videos get their own layers while numbered decks retain their normal embed containers.
@@ -5307,7 +5392,7 @@ function mountYouTube(entry,index,tile,monitorID){
   rec.player=new realm.YT.Player(frame,{events:{
     onReady:e=>{if(!isCurrent())return;rec.ready=true;requestLowFiQuality(rec);window.ripperPopout?.resumeYT(entry,index,rec,monitorID);const d=e.target.getDuration();if(d>0)sources[index].duration=d;applyVideoTempo(index,rec);syncMediaMix();renderDecks();renderCue();renderTempoRates(index);if(entry.catalogAutoStart){entry.catalogAutoStart=false;if(!state.blackout&&activeMonitor()?.id===monitorID&&(entry.catalogFollowTransport?state.playing:!state.playing)){cutVideoCues(index,rec);e.target.playVideo?.()}}},
     onPlaybackRateChange:()=>{if(isCurrent())renderTempoRates(index)},
-    onStateChange:e=>{if(!isCurrent())return;if(e.data===1){requestLowFiQuality(rec);if(entry.shuffleWarm)entry.shufflePlayed=true;completeYtHandoff(rec);}if(visualLayerOn()&&activeMonitor()?.id===monitorID&&(e.data===0||e.data===2)&&e.target.getPlayerState?.()!==1){layeredVideos.delete(entry);refreshVisualLayers();}if(e.data===1||e.data===5)applyVideoTempo(index,rec);renderTempoRates(index);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
+    onStateChange:e=>{if(!isCurrent())return;if(e.data===1){requestLowFiQuality(rec);if(entry.shuffleWarm)entry.shufflePlayed=true;completeYtHandoff(rec);if(visualLayerOn()&&activeMonitor()?.id===monitorID&&!layeredVideos.has(entry)&&cuePreview?.entry!==entry&&state.source===index){registerLayer(entry,entry.ripperLane??sourceCueLane(index));refreshVisualLayers();}}if(visualLayerOn()&&activeMonitor()?.id===monitorID&&e.data===0){layeredVideos.delete(entry);refreshVisualLayers();}if(e.data===1||e.data===5)applyVideoTempo(index,rec);renderTempoRates(index);const d=e.target.getDuration();if(d>0&&d!==sources[index].duration){sources[index].duration=d;renderDecks();renderCue()}},
     onError:e=>{if(!isCurrent())return;if(ytHandoff?.rec===rec)cancelYtHandoff();window.ripperPopout?.embedError(monitorID,e.data);const message={100:'Video unavailable or private.',101:'This video does not allow embedding.',150:'This video does not allow embedding.',153:'YouTube could not verify the embed. Try the full browser tab.'}[e.data]||'YouTube could not play this clip.';
       toast('Source '+slotLabel('video',index)+': '+message+' Try another URL or a local file.')},
     onAutoplayBlocked:()=>{if(!isCurrent())return;if(ytHandoff?.rec===rec)cancelYtHandoff();toast('Click ▶ in the YouTube player first to enable playback.')}
@@ -5698,24 +5783,25 @@ const CUE_PREVIEW_MS=750;
 function stopCuePreview(){
  const last=cuePreview;if(!last)return;
  cuePreview=null;clearTimeout(last.timer);$('cueCard').removeAttribute('data-previewing');
- if(videoDecks[last.index]===last.entry){try{last.pause()}catch{}last.entry.ripperCueGain=1;syncMediaMix();}
+ if(videoDecks[last.index]===last.entry){try{last.pause()}catch{}last.entry.ripperCueGain=1;syncMediaMix();}if(visualLayerOn())refreshVisualLayers();
 }
 function previewSelectedCue(force=false,ms=CUE_PREVIEW_MS){
  if(!force&&!$('cuePreviewEnabled').checked)return;
  const snd=state.ins!=='source'&&soundBrush(savedLaneBrush(state.lane));if(snd){previewAudio(audioLetters.indexOf(snd),Math.min(visibleCueCount,state.segment||eventCue(savedLaneBrush(state.lane))));return;}
  const lane=state.lane,index=state.assign[lane],entry=videoDecks[index];
- if(!entry||!sources[index].duration||state.blackout)return;
+ if(!entry||state.blackout)return;
+ if(!sources[index].duration&&entry.kind!=='youtube')return;
  stopCuePreview();entry.ripperCueGain=cueVolume('video',lane,state.segment);
  const monitor=activeMonitor();
  if(monitor?.classList.contains('solo')&&state.source!==index){state.source=index;renderMonitor();renderDecks()}
- const seconds=cueAt(lane,state.segment,sources[index].duration,entry.start||0);
- let start,pause;
+ const seconds=sources[index].duration?cueAt(lane,state.segment,sources[index].duration,entry.start||0):state.cueOverrides[lane]?.[state.segment-1]??entry.start??0;
+ let start,pause,ytPreview=null;
  if(entry.kind==='youtube'){
    const rec=entry.players.get(monitor?.id);
    if(!rec?.ready){if(force)toast('Press play in the YouTube preview to get it ready.');return}
    cutVideoCues(index,rec);
    pause=()=>rec.player.pauseVideo();
-   start=()=>{rec.player.seekTo(seconds,true);rec.player.playVideo()};
+   ytPreview=rec.player;start=()=>{rec.player.seekTo(seconds,true);rec.player.playVideo()};
    applyVideoTempo(index,rec);
  }else{
    cutVideoCues(index);
@@ -5726,8 +5812,9 @@ function previewSelectedCue(force=false,ms=CUE_PREVIEW_MS){
  }
  syncMediaMix();
  const current={entry,index,pause,timer:null};
- cuePreview=current;$('cueCard').setAttribute('data-previewing','true');
- current.timer=setTimeout(()=>{if(cuePreview===current)stopCuePreview()},ms);
+ cuePreview=current;$('cueCard').setAttribute('data-previewing','true');if(visualLayerOn())refreshVisualLayers();
+ const finish=()=>{if(cuePreview===current)stopCuePreview()};
+ if(ytPreview){const began=performance.now(),deadline=began+5000;let retried=false;const waitForPlayback=()=>{if(cuePreview!==current)return;let playing=false;try{const p=ytPreview.getPlayerState();playing=p===1&&Math.abs(ytPreview.getCurrentTime()-seconds)<1.5;if(!playing&&!retried&&performance.now()-began>1200&&[-1,2,5].includes(p)){retried=true;ytPreview.playVideo();}}catch{}if(playing)current.timer=setTimeout(finish,ms);else if(performance.now()<deadline)current.timer=setTimeout(waitForPlayback,80);else{finish();if(force)toast('YouTube cue did not start. Press Play in the preview and retry.')}};current.timer=setTimeout(waitForPlayback,80);}else current.timer=setTimeout(finish,ms);
  try{
    const pending=start();
    if(pending?.catch)pending.catch(e=>{if(cuePreview===current){stopCuePreview();if(force&&e.name!=='AbortError')toast('Playback needs a click on the video.')}});
