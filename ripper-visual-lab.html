@@ -27,6 +27,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .monitor-view.solo:has(iframe){min-height:200px;min-width:200px}
 
 .cue-actions{display:flex;align-items:end;gap:7px;flex-wrap:wrap}.cue-actions label{display:grid;gap:3px;color:var(--muted);font-size:10px}.cue-actions input{width:93px}.cue-body .timeline svg{opacity:1}.cue-points button.marked{border-width:2px}
+.cue-copy-source{outline:2px dashed #ddd;outline-offset:-2px}.cue-copy-target{outline:2px solid #e8f5a1!important;outline-offset:1px;box-shadow:0 0 0 2px #e8f5a155}
 #kitMeter{width:62px;height:9px;min-width:40px}
 .legacy-presets{display:grid;grid-template-columns:1fr;gap:4px;margin:0 0 8px}.legacy-presets button{text-align:left}.legacy-presets .primary{font-weight:750}.palette{flex-wrap:wrap}.videoPalette .paint-button{min-width:26px}
 .bar-chain-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.bar-chain-grid .chain-slot select{min-width:0;width:100%;margin-top:3px}.bar-chain-grid .bar-slot-empty{opacity:.76}.bar-chain-options{margin:8px 0 12px;flex-wrap:wrap}.bar-chain-options label{display:flex;align-items:center;gap:6px}.bar-chain-options #barRepeats{width:62px}.bar-chain-options #barLoop{min-width:0;width:auto}.bar-slot-nav{justify-content:space-between;margin:10px 0}.bar-slot-nav button{min-width:42px;min-height:40px}#barSlotGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.bar-save-tile{min-width:0;min-height:64px;display:grid;align-content:center;gap:3px;text-align:left;overflow-wrap:anywhere;white-space:normal}.bar-save-tile span{font-size:.76rem}.bar-save-tile[aria-pressed=true]{border-color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus)}#barSlotHint{margin:8px 0 12px}@media(max-width:520px){#barSlotGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -522,6 +523,60 @@ $('studioLowFi').onclick=()=>{
 updateLowFiControl();
 function dragCopyIntent(event,button){return Boolean(event.altKey||(!event.ctrlKey&&!event.metaKey&&button?.getAttribute('aria-pressed')==='true'));}
 function bindDragCopyToggle(button,onChange){if(!button)return;button.onclick=()=>{const on=button.getAttribute('aria-pressed')!=='true';button.setAttribute('aria-pressed',String(on));onChange?.(on);};}
+
+
+/* Copy cue definition into an explicit numbered destination, not a spare slot.
+   Pointer hit-testing still works while the source button holds capture. */
+function bindCueSlotCopy(group,attr,copyMode,onCopy){
+ if(!group)return;
+ let drag=null;
+ const selector='['+attr+']',slot=el=>Number(el?.getAttribute(attr));
+ const button=el=>{const b=el?.closest?.(selector);return b&&group.contains(b)&&!b.disabled?b:null};
+ const hit=e=>button(group.ownerDocument.elementFromPoint(e.clientX,e.clientY));
+ const clear=()=>{group.querySelectorAll('.cue-copy-target,.cue-copy-source').forEach(b=>b.classList.remove('cue-copy-target','cue-copy-source'));};
+ const reset=()=>{drag=null;clear()};
+ group.title='Alt-drag cue to cue to replace its position. Drag Copy enables the same gesture without Alt.';
+ group.onpointerdown=e=>{
+  group.__cueCopyBlockUntil=0;
+  if(e.button!==0||!e.isPrimary||!dragCopyIntent(e,copyMode()))return;
+  const b=button(e.target);if(!b)return;
+  drag={id:e.pointerId,from:b,x:e.clientX,y:e.clientY,active:false};
+  try{b.setPointerCapture(e.pointerId)}catch{}
+ };
+ group.onpointermove=e=>{
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  if(!group.contains(d.from)){reset();return;}
+  if(!d.active&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
+  d.active=true;e.preventDefault();clear();d.from.classList.add('cue-copy-source');
+  const to=hit(e);if(to&&to!==d.from)to.classList.add('cue-copy-target');
+ };
+ group.onpointerup=e=>{
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  const to=hit(e),from=slot(d.from),valid=d.active&&group.contains(d.from)&&to&&to!==d.from;
+  reset();
+  if(!d.active)return;
+  e.preventDefault();group.__cueCopyBlockUntil=Date.now()+350;
+  if(valid)onCopy(from,slot(to));
+ };
+ group.onpointercancel=group.onlostpointercapture=e=>{if(drag?.id===e.pointerId)reset()};
+ if(!group.__cueCopyClick){group.__cueCopyClick=e=>{if(Date.now()<group.__cueCopyBlockUntil){group.__cueCopyBlockUntil=0;e.preventDefault();e.stopImmediatePropagation()}};group.addEventListener('click',group.__cueCopyClick,true)}
+}
+let inlineSoundCueCopy=false;
+function copySoundCue(slot,from,to){
+ const row=state.audioCues[slot];if(!row||from===to||from<1||to<1||from>visibleCueCount||to>visibleCueCount)return false;
+ const v=row[from-1]||0;
+ if(row[to-1]!==v){checkpoint();row[to-1]=v}
+ return true;
+}
+function copyVideoCue(lane,from,to,duration,start){
+ if(from===to||from<1||to<1||from>visibleCueCount||to>visibleCueCount||!duration)return false;
+ const row=state.cueOverrides[lane],fractions=state.cueFractions[lane];
+ // Explicit positions remain explicit; fraction-based cues keep the same relative position.
+ const fraction=Number.isFinite(row[from-1])?null:Number.isFinite(fractions[from-1])?fractions[from-1]:null;
+ const value=fraction===null?cueAt(lane,from,duration,start):null;
+ if(row[to-1]!==value||fractions[to-1]!==fraction){checkpoint();row[to-1]=value;fractions[to-1]=fraction}
+ return true;
+}
 
 const DEFAULT_VIDEO_VOLUME=100;
 const getVideoVolume=i=>sources[i].volume??DEFAULT_VIDEO_VOLUME;
@@ -1457,7 +1512,7 @@ function audioSetup(initial=0,initialCue=1){
   const off=duration?'':' disabled',mode=state.soundModes[n];
   $('ralFields').style.setProperty('--sound-accent',soundColor(letter));$('ralFields').innerHTML='<p><strong>'+catalogEscape(name)+'</strong>'+(duration?' · '+duration.toFixed(3)+' s':'')+'</p>'+
    '<div class="cue-detail-row" id="ralCues" role="group" aria-label="Sound cues">'+Array.from({length:visibleCueCount},(_,c)=>'<button type="button" class="small" data-ral-cue="'+(c+1)+'">'+(c+1)+'</button>').join('')+'</div>'+
-   '<p class="tiny muted">Click the timeline to set the selected cue. Drag a marker to move it; enable Drag Copy or Alt-drag to copy to a free cue. Keys 1–8 select cues.</p>'+
+   '<p class="tiny muted">Alt-drag one numbered cue onto another to copy it exactly, or enable Drag Copy. Drag a timeline marker to move it; Alt-drag a marker to a free cue. Keys 1–8 select cues.</p>'+
    '<div id="ralOverview" class="sound-cue-track" aria-label="Full sound timeline"></div><div id="ralOverviewScale" class="cue-detail-ruler"></div>'+
    '<div class="cue-detail-row"><button type="button" class="small drag-copy-toggle" id="ralDragCopy" aria-pressed="'+copyMarkers+'" title="Copy the sound cue marker while dragging; Ctrl-drag moves">Drag Copy</button><label><input id="ralPeekOnPick" type="checkbox" '+(previewOnPick?'checked':'')+'> Preview on click</label><label>Detail zoom <select id="ralZoom"><option value="1">Off</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label></div>'+
    '<div id="ralDetail" class="sound-cue-track" aria-label="Zoomed sound timeline" hidden></div><div id="ralDetailScale" class="cue-detail-ruler" hidden></div>'+
@@ -1509,6 +1564,7 @@ function audioSetup(initial=0,initialCue=1){
    draw();status('Cue '+target+' · '+val.toFixed(3)+' s');
   }
   $('ralCues').querySelectorAll('button').forEach(b=>b.onclick=()=>select(+b.dataset.ralCue));
+  bindCueSlotCopy($('ralCues'),'data-ral-cue',()=>soundCopyButton,(from,to)=>{if(!duration||!copySoundCue(n,from,to))return;select(to,false);status('Copied cue '+from+' to '+to);preview();});
   $('ralZoom').onchange=e=>{zoom=+e.target.value;center=null;draw();};
   time.onchange=e=>{place(e.target.valueAsNumber);time.value=entries[selected-1].toFixed(3);};
   $('ralLess').onclick=()=>place(entries[selected-1]-.001);
@@ -1781,6 +1837,8 @@ function renderAudioLaneCue(letter){
  '<div class="timeline" id="laneAudioTimeline" title="Click to set the current sound cue" '+(!duration?'aria-disabled="true"':'')+'><div class="time-marker" style="left:'+(duration?100*value/duration:0)+'%"></div>'+state.audioCues[slot].slice(0,visibleCueCount).map((t,i)=>t&&duration?'<span class="lane-audio-tick" style="left:'+(100*t/duration)+'%" title="Cue '+(i+1)+'"></span>':'').join('')+'</div>'+
  '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
  const set=v=>{if(!duration||!Number.isFinite(v))return;checkpoint();state.audioCues[slot][cue-1]=clampAudioCue(v,duration);renderAudioLaneCue(letter);};
+ const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='small drag-copy-toggle';copyButton.textContent='Drag Copy';copyButton.title='Copy a numbered sound cue onto another cue';copyButton.setAttribute('aria-pressed',String(inlineSoundCueCopy));panel.querySelector('.cue-detail-row').append(copyButton);bindDragCopyToggle(copyButton,on=>inlineSoundCueCopy=on);
+ bindCueSlotCopy(panel.querySelector('.cue-points'),'data-lac',()=>copyButton,(from,to)=>{if(!duration||editorSound()!==letter||!copySoundCue(slot,from,to))return;setPaint(letter+to);toast('Copied '+letter+from+' to '+letter+to);});
  panel.querySelectorAll('[data-lac]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.lac));
  $('laneAudioTimeline').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect();set(duration*(e.clientX-rect.left)/rect.width)};
  $('laneAudioSeconds').onchange=e=>set(e.target.valueAsNumber);
@@ -1816,6 +1874,7 @@ function renderCue(){
    return '<button '+(!duration?'disabled ':'')+'class="'+(custom?'marked ':'')+(state.segment===n?'active':'')+'" data-cue="'+n+'" aria-label="'+(sourceStart?'Source start, no saved cue':'Cue '+n+(duration?' at '+c.toFixed(3)+' seconds':''))+'" title="'+(duration?(sourceStart?'Source start. Click the timeline to save a cue.':c.toFixed(3)+' seconds'):'No video loaded')+'">'+String(n).padStart(2,'0')+'</button>';
  }).join('');
  $('cues').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.segment=+b.dataset.cue;setPaint(String(state.segment),true);renderCue();previewSelectedCue();});
+ bindCueSlotCopy($('cues'),'data-cue',()=>$('cueDragCopy'),(from,to)=>{if(state.lane!==lane||state.assign[lane]!==index||!copyVideoCue(lane,from,to,duration,entry?.start||0))return;setPaint(String(to),true);previewSelectedCue();toast('Copied video cue '+from+' to '+to);});
  const ticks=Array.from({length:visibleCueCount},(_,i)=>{
    const t=cueAt(lane,i+1,duration,entry?.start||0);
    if(duration&&isSourceStartPlaceholder(lane,i+1,t,entry))return '';

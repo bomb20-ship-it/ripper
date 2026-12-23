@@ -1,5 +1,13 @@
 # Ripper changelog
 
+## December 23, 2026 · Studio and Visual Lab
+
+- **[Ripper Studio](https://bomb20-ship-it.github.io/ripper/ripper-studio.html)** is the primary working editor. The original `ux.html` and `beat-lab.html` links remain available; old remix URLs retain their original format.
+- Inline Song order above the sequencer; 242 rhythm templates, with selected lanes keeping their instruments and project BPM. Separate Arrange controls remain available.
+- Always-open cue zoom, draggable vertical scroll rail, a Low-Fi single-preview mode, and eight editable TXT and IMG cues. Top and bottom pirate tickers are optional. Low-Fi cannot guarantee a fixed YouTube resolution.
+- **[Visual Lab](https://bomb20-ship-it.github.io/ripper/ripper-visual-lab.html)** is a separate public experiment with eight sequenced geometry effects. Uses full links for now.
+- Alt-drag one numbered video or sound cue directly onto another to copy its position and replace the target, without changing the original cue or sequencer notes. Drag Copy provides the same gesture without Alt; undo restores the target. Existing timeline-marker gestures are unchanged.
+
 ## Clean up live audio FX routing
 
 - Saturation processes one full-band signal rather than mixing delayed and undelayed dry copies. Tempo changes retime the echo under a short wet-only fade.
