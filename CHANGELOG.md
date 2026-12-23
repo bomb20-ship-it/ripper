@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## December 23, 2026 · Single sequencer and song workspace
+
+- Retired the separate Arrange tab in Studio and the editor popout. Song order remains directly above the sequencer; use Song settings for repeat count, song looping, export, pattern/bar audition, saved-pattern management and the demo. Replace a song part from its options menu. Previous arrangements and remix links use the same schema; legacy Arrange navigation resolves to Sequence.
+
 ## December 23, 2026 · SVG / OBJ VFX imports and broadcast red
 
 - In Studio, any VFX cue can import a local SVG outline or OBJ wireframe and animate it with Rotate, Pulse or Orbit. Built-ins can be restored. Imported geometry is bounded (64 KB input, max 128 vertices / 192 edges per cue and shared aggregate limits); SVG executable or external markup is rejected, OBJ materials are ignored. No texture, text/font or material import.

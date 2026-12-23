@@ -373,7 +373,12 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .inline-song-slot[data-over=true]{outline:2px solid var(--focus);outline-offset:-2px}
 .inline-song-slot[data-empty=true]{border-style:dashed;border-left-width:1px}
 .inline-song-status{font-size:10px;color:var(--muted);min-height:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.inline-song-tools button[hidden]{display:none}
+.inline-song-tools button[hidden],#inlineSongSettings[hidden],#legacySongControls[hidden]{display:none!important}
+#inlineSongSettings{padding:5px 0;border-top:1px solid var(--line);display:grid;gap:6px;max-height:240px;overflow:auto}
+#inlineSongSettings .row{flex-wrap:wrap;margin:0}
+#inlineSongSettings details summary{cursor:pointer;color:var(--txt);font-size:12px}
+#inlineSongSettings #barChainStatus{margin:0;font-size:10px}
+#inlineSongSettings .bar-saved-list{max-height:140px;overflow:auto}
 .bar-workflow:not(.inline-bank-open){display:none!important}
 .bar-workflow.inline-bank-open{display:inline-flex!important}
 #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-gridheight) #sequenceView:has(>.seq)>.seq:not(:fullscreen):has(#inlineSong){min-height:390px!important}
@@ -390,7 +395,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="project-title">UNTITLED SESSION <span class="muted">/</span> 01</div>
  <div class="header-actions"><button id="recSeq" class="record optional" title="Preview only: sequence recording is not connected">● Seq rec (preview)</button><button id="recOut" class="record" title="Export one selected range">● Export clip</button><button id="recSong" class="record" title="Export the whole arrangement">● Export song</button><button id="outWindow" class="optional" title="Layout preview, not a second live output">↗ Output layout</button><button id="project">☰ Project</button></div>
 </header>
-<nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="arrange">Arrange</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button type="button" class="small" id="studioVideoDock" aria-pressed="false" title="Move the output preview above the Inspector">Video: center</button><button type="button" class="small" id="studioLowFi" aria-pressed="false" title="Low-Fi mode: single video preview, reduced rendering, single video; YouTube controls stream quality">Low-Fi Off</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
+<nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button type="button" class="small" id="studioVideoDock" aria-pressed="false" title="Move the output preview above the Inspector">Video: center</button><button type="button" class="small" id="studioLowFi" aria-pressed="false" title="Low-Fi mode: single video preview, reduced rendering, single video; YouTube controls stream quality">Low-Fi Off</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
  <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button></div><p class="tiny muted drop-help">Drop a video on any source.</p><div id="decks"></div>
@@ -425,19 +430,22 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  </div>
  </div>
 
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or the current Arrange slot. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
  <section id="inlineSong" aria-label="Song order" class="inline-song">
- <div class="inline-song-tools"><strong>SONG ORDER</strong><button type="button" id="inlinePlaySong">▶ Play song</button><button type="button" id="inlineLoopPattern">Loop pattern</button><button type="button" id="inlineAddPattern" class="primary" title="Add a snapshot of the current play range to the song">+ Current pattern</button><button type="button" id="inlineAddPreset">+ Preset / saved</button><button type="button" id="inlineUpdate" hidden>Update part</button><button type="button" id="inlineCopy" aria-pressed="false" title="Drag to duplicate a pattern as an independent variation without Alt">Drag Copy</button><button type="button" id="inlineBank" aria-expanded="false">Pattern bank</button><button type="button" id="inlineExpand">Arrange ↗</button></div>
- <div id="inlineSongSlots" class="inline-song-slots" role="group" aria-label="Song positions"></div><div id="inlineSongStatus" class="inline-song-status" role="status"></div>
+ <div class="inline-song-tools"><strong>SONG ORDER</strong><button type="button" id="inlinePlaySong">▶ Play song</button><button type="button" id="inlineLoopPattern">Loop pattern</button><button type="button" id="inlineAddPattern" class="primary" title="Add a snapshot of the current play range to the song">+ Current pattern</button><button type="button" id="inlineAddPreset">+ Preset / saved</button><button type="button" id="inlineUpdate" hidden>Update part</button><button type="button" id="inlineCopy" aria-pressed="false" title="Drag to duplicate a pattern as an independent variation without Alt">Drag Copy</button><button type="button" id="inlineBank" aria-expanded="false">Pattern bank</button><button type="button" id="inlineExpand" aria-expanded="false" aria-controls="inlineSongSettings">Song settings ▾</button></div>
+ <div id="inlineSongSlots" class="inline-song-slots" role="group" aria-label="Song positions"></div><div id="inlineSongStatus" class="inline-song-status" role="status"></div><div id="inlineSongSettings" hidden>
+ <div class="row bar-chain-options"><label>Repeat each part <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop song</label><button type="button" class="record small" id="exportBarChain">● Export song</button><button type="button" class="small ghost" id="clearBarChain">Clear song order</button></div>
+ <div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a pattern or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div>
+ <details><summary>Manage saved patterns</summary><div id="savedBarList" class="bar-saved-list"></div></details>
+ <div class="row"><button type="button" id="loadSignalRelay" class="small" title="Replace the open session with the Signal Relay demo">Load demo song</button><span id="barChainStatus" role="status"></span></div>
+ </div>
+ <div id="legacySongControls" hidden aria-hidden="true"><button id="playBarChain" type="button"></button><button id="arrangeDragCopy" type="button"></button><div id="barChain"></div></div>
  </section>
  <div class="tools"><span class="label" id="videoPaletteLabel">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move or swap a step; Alt still copies">Move</button><button type="button" class="small drag-copy-toggle" id="stepDragCopy" aria-pressed="false" title="Drag a step, selected block, ruler column or loop middle to copy it without Alt. Ctrl-drag moves.">Drag Copy</button><div class="range-edit-controls" role="group" aria-label="Edit selected steps"><button type="button" class="small" id="stepBoxMode" aria-pressed="false" title="Select Range: drag across steps for a rectangle, one lane, or drag the ruler for all lanes. Does not change the playback loop.">Select Range</button><button type="button" class="small" id="stepCopy" disabled title="Copy selected cells, including empty cells">Copy</button><button type="button" class="small" id="stepPaste" disabled title="Replace destination cells, including empty cells, starting from the selected top-left step">Paste</button><button type="button" class="small danger" id="stepDelete" disabled title="Delete notes in the selected cells only; master FX unchanged · Undo available">Delete</button><span class="range-edit-divider" aria-hidden="true"></span><button type="button" class="small" id="selectWholeLane" title="Select every step in the active lane">Select lane</button><button type="button" class="small danger" id="clearWholeLane" title="Clear every step of the named lane only; retain source, cues, mixer, other lanes and master FX · Undo available">Clear lane</button><span id="stepSelectionStatus" class="tiny muted" aria-live="polite"></span></div><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="64 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–64</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 64 steps · 4 bars</span></div>
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><section class="card live-note-card" id="liveNoteRecord" aria-label="Live sequencer recording"><div class="live-note-top"><button type="button" class="primary" id="liveNoteRecordButton" aria-pressed="false" title="Restart the active loop with four metronome clicks, then overdub hits">● Record hits</button><div class="live-note-count" id="liveNoteCount" aria-label="Count-in" hidden><span data-beat="1">1</span><span data-beat="2">2</span><span data-beat="3">3</span><span data-beat="4">4</span></div><label>Cue <select id="liveNoteCue" aria-label="Video cue to play"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><span id="liveNoteRecordStatus" role="status" class="muted" aria-live="polite">Record the active loop · 1 bar count-in · existing hits are kept.</span></div><div class="live-note-sounds" id="liveNoteSounds" aria-label="Video, sound and loop performance pads"></div></section><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Lane pads</h3><span class="muted tiny">Use Shift on marked shortcuts · lane routes in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(64)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
- <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><button class="small" type="button" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
- <div class="card"><div class="spread"><h3>Song order</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button><button type="button" id="exportBarChain" class="record" title="Record the whole arrangement once">● Export song</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button><button type="button" class="small drag-copy-toggle" id="arrangeDragCopy" aria-pressed="false" title="Drag to copy an arrangement slot without Alt. Ctrl-drag moves or swaps.">Drag Copy</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
- <div class="card"><h3>Pattern bank</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
 <aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–8</span> select the assigned source’s cue<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
@@ -2332,7 +2340,7 @@ function renderSequencePosition(step=state.playhead){
  setSequencePositionLabel('Bar '+bar,state.pattern);
 }
 function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();renderSequencePosition();updateUndo();updateInlineSong()}
-function switchView(v,quiet=false){if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;$('app').dataset.studioView=v;for(let w of ['sequence','perform','arrange','mixer'])if(w!=='arrange'||!editorPop)$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();
+function switchView(v,quiet=false){if(v==='arrange')v='sequence';if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;$('app').dataset.studioView=v;for(let w of ['sequence','perform','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();
  refreshSoundMeterActivity();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
@@ -2776,7 +2784,6 @@ function loadDialog(){chooseMedia("video")}
 const actions={mutate,randomCue,randomAll,range:setRange,undo:undoAction,close,load:loadDialog,audition:()=>triggerLane(state.lane,state.ins==='step'?state.grid[state.lane][state.step]:(state.ins!=='source'&&(soundBrush(savedLaneBrush(state.lane))||masterFxCue(savedLaneBrush(state.lane))))?savedLaneBrush(state.lane):String(state.segment),true),capture:captureMediaCue,resetCue:()=>{checkpoint();state.cueOverrides[state.lane][state.segment-1]=null;renderAll();toast('Reset cue '+state.segment+' to its default')},remap:()=>openLaneKey(state.lane),muteLane:()=>{state.mutes[state.lane]=!state.mutes[state.lane];renderAll()},preset};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
  const view=b.dataset.view;
- if(editorPop&&view==='arrange'){setPoppedEditorView('arrange',true);return}
  switchView(view);
  if(editorPop&&view==='sequence')setPoppedEditorView('sequence');
 });document.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{state.ins=b.dataset.ins;renderInspector();renderMatrix()});$('play').onclick=togglePlay;$('stop').onclick=stop;$('undo').onclick=undoAction;$('redo').onclick=redoAction;$('load').onclick=loadDialog;$('audioLoad').onclick=()=>chooseMedia('audio',0);$('audioSetup').onclick=$('loopOptions').onclick=()=>showSampleBank();$('videoLoopOptions').onclick=()=>openVideoLoopFit();
@@ -3744,8 +3751,8 @@ $('loadSignalRelay').onclick=()=>{
  if(!confirmInEditor('Load Signal Relay into this tab? This replaces the open session. Export first if you want to keep it.'))return;
  try{
   apply(check(JSON.parse(JSON.stringify(signalRelayDemo)),'session'),'Signal Relay loaded · 4 slots × 2 repeats');
-  switchView('arrange',true);
-  $('playBarChain').focus();
+  switchView('sequence',true);
+  $('inlinePlaySong').focus();
  }catch(e){report(e)}
 };
 // Local recovery is scoped to the opened URL; a shared remix remains untouched.
@@ -3790,8 +3797,8 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
   if(new URLSearchParams(location.search).get('song')==='signal-relay'){
-   apply(check(JSON.parse(JSON.stringify(signalRelayDemo)),'session'),'Signal Relay ready · press Play arrangement');
-   switchView('arrange',true);
+   apply(check(JSON.parse(JSON.stringify(signalRelayDemo)),'session'),'Signal Relay ready · press Play song');
+   switchView('sequence',true);
    return;
   }
   const savedBarSets=loadLocalBarSets(),url=new URL(location.href);
@@ -5926,7 +5933,7 @@ function inlineCheck(){
 }
 function inlinePlace(set,slot=inlineFreeSlot(),newSet=false,editing=false){
  if(!inlineCheck())return false;
- if(slot<0||slot>=16){toast('Song is full · remove a position in Arrange.');return false;}
+ if(slot<0||slot>=16){toast('Song is full · remove a position in Song order.');return false;}
  const slots=arrangement.slots.slice(),colors=arrangeCopyColors();
  slots[slot]=set.id;colors[slot]=null;
  const sets=newSet?[...arrangement.sets,set]:arrangement.sets;
@@ -6020,7 +6027,8 @@ function inlineRepeat(slot){
 function inlinePartMenu(slot){
  const set=inlineSet(arrangement.slots[slot]);if(!set||!inlineCheck())return;
  dialog('Song position '+inlineLabel(slot)+' · '+set.name,
- '<div class="row" style="flex-wrap:wrap"><button id="inlineMenuRepeat">Repeat (linked)</button><button id="inlineMenuVariation">Make independent variation</button><button id="inlineMenuRename">Rename pattern</button><button id="inlineMenuRemove" class="danger">Remove position</button></div><p class="muted">Repeat reuses the same pattern. A variation gets its own pattern in the bank. Removing a position keeps the saved pattern.</p>');
+ '<div class="row" style="flex-wrap:wrap"><button id="inlineMenuReplace">Replace part</button><button id="inlineMenuRepeat">Repeat (linked)</button><button id="inlineMenuVariation">Make independent variation</button><button id="inlineMenuRename">Rename pattern</button><button id="inlineMenuRemove" class="danger">Remove position</button></div><p class="muted">Repeat reuses the same pattern. A variation gets its own pattern in the bank. Removing a position keeps the saved pattern.</p>');
+ $('inlineMenuReplace').onclick=()=>{close();inlinePicker(slot)};
  $('inlineMenuRepeat').onclick=()=>{if(inlineRepeat(slot))close()};
  $('inlineMenuVariation').onclick=()=>{const id=inlineFreeSet();if(id==null){toast('Pattern bank full.');return;}
   const base=barColorIndex(set),clone={...JSON.parse(JSON.stringify(set)),id,name:inlineUniqueName(set.name+' variation'),color:base,copyColor:copyBorderIndex(base,set.copyColor,id-1)};
@@ -6049,7 +6057,7 @@ function renderInlineSong(){
   part.setAttribute('aria-label',set?'Edit song position '+inlineLabel(i)+' '+set.name:'Add song position '+inlineLabel(i));
   part.onclick=()=>inlineLoad(i);row.append(part);
   if(set){const play=document.createElement('button');play.type='button';play.textContent='▶';play.title='Loop this part';play.setAttribute('aria-label','Loop position '+inlineLabel(i));play.onclick=()=>auditionArrangeSlot(i);
-   const more=document.createElement('button');more.type='button';more.textContent='⋯';more.title='Repeat, variation, rename, remove';more.setAttribute('aria-label','Options for position '+inlineLabel(i));more.onclick=()=>inlinePartMenu(i);row.append(play,more)}
+   const more=document.createElement('button');more.type='button';more.textContent='⋯';more.title='Replace, repeat, variation, rename, remove';more.setAttribute('aria-label','Options for position '+inlineLabel(i));more.onclick=()=>inlinePartMenu(i);row.append(play,more)}
   box.append(row);
  }
  box.scrollLeft=scroll;updateInlineSong();
@@ -6084,7 +6092,7 @@ $('inlineLoopPattern').onclick=()=>{if(barRun){stop();togglePlay();}else toggleP
 $('inlineAddPattern').onclick=()=>inlineAddCurrent();
 $('inlineAddPreset').onclick=()=>inlinePicker();
 $('inlineUpdate').onclick=inlineUpdatePart;
-$('inlineExpand').onclick=()=>$('showBarArrange').click();
+$('inlineExpand').onclick=()=>{const settings=$('inlineSongSettings'),open=settings.hidden;settings.hidden=!open;$('inlineExpand').setAttribute('aria-expanded',String(open));$('inlineExpand').textContent=open?'Song settings ▴':'Song settings ▾'};
 $('inlineBank').onclick=()=>{const open=$('seqBarPicker').closest('.bar-workflow').classList.toggle('inline-bank-open');$('inlineBank').setAttribute('aria-expanded',String(open))};
 bindDragCopyToggle($('inlineCopy'));
 (()=>{
@@ -6204,7 +6212,7 @@ function saveBarDialog(existing=null,initialMode="new",initialId=null){
   input.disabled=copy||!ok;submit.disabled=!ok||(copy&&!copySource);
   submit.textContent=!ok?'Choose a slot':(copy?'Copy to slot ':mode==='save'?'Save to slot ':'Create in slot ')+slotLabel(selected);
   $('barSlotHint').textContent=copy?(emptySlot()?'Pick a saved set and an empty destination. Copy does not use the current grid.':'No empty slots available for copying.'):
-   mode==='save'?(ok?'Update '+saved.name+' from the current range'+(n?' and keep its '+n+' Arrange '+(n===1?'assignment':'assignments'):'')+'.':'Choose a saved set to update.'):
+   mode==='save'?(ok?'Update '+saved.name+' from the current range'+(n?' and keep its '+n+' song '+(n===1?'assignment':'assignments'):'')+'.':'Choose a saved set to update.'):
    emptySlot()?'Save the current range to an empty slot.':'No empty slots. Choose Save to update an existing set.';
   $('barSetFormStatus').textContent='';
  }
@@ -6463,7 +6471,7 @@ function updateBarRunDisplay(entry=barRun?.frame?.entry??null,repeat=barRun?.rep
   }
  }
  if(entry)progress.textContent=arrangePositionLabel(entry,bar)+' · '+entry.set.name+(!barRun?.audition&&arrangement.repeats>1?' · repeat '+repeat+'/'+arrangement.repeats:'');
- else progress.textContent=arrangement.slots.some(Boolean)?'Click a slot to loop it. When stopped, drag to move; enable Drag Copy or Alt-drag to copy.':'Choose saved bar sets in the slots below.';
+ else progress.textContent=arrangement.slots.some(Boolean)?'Use Song order to select, loop or reorder parts.':'Add a pattern to Song order.';
 }
 function endBarRun(){
  if(!barRun)return;
@@ -6508,7 +6516,7 @@ function startBarPlayback(entries,loop,audition=null,recorderStart=false){
  const record=$('recOut');
  if(recorderStart&&!window.ripperRecorder?.songArmed(entries))return;
  if(!recorderStart&&(window.ripperRecorder?.isBusy()||record?.classList.contains('rec-active')||record?.disabled||record?.textContent?.includes('Cancel armed'))){
-  toast('Finish or cancel Record Loop before playing in Arrange.');return;
+  toast('Finish or cancel recording before playing the song.');return;
  }
  if(!entries.length)return;
  stop();
@@ -6533,11 +6541,11 @@ $('loopSeqBar').onclick=()=>{
 };
 $('saveBarSet').onclick=()=>{const choice=sequenceBarChoice();if(choice)saveBarDialog(null,'save',choice.set.id);};
 $('saveSeqBarAs').onclick=()=>saveBarDialog();
-$('showBarArrange').onclick=()=>editorPop?setPoppedEditorView('arrange',true):switchView('arrange');
+$('exportBarChain').onclick=()=>$('recSong').click();
 $('playBarChain').onclick=playBarChain;
 $('barAuditionChoice').onchange=e=>{barAuditionKey=e.target.value;updateBarAuditionButton();loopSelectedBar()};
 $('playBarAudition').onclick=loopSelectedBar;
-$('clearBarChain').onclick=()=>persistBarSets({...arrangement,slots:Array(16).fill(null),slotCopyColors:null});
+$('clearBarChain').onclick=()=>{if(inlineCheck()&&confirmInEditor('Clear song order? Saved patterns will remain in the bank.'))persistBarSets({...arrangement,slots:Array(16).fill(null),slotCopyColors:null})};
 $('barRepeats').onchange=e=>persistBarSets({...arrangement,repeats:Math.max(1,Math.min(16,Number(e.target.value)||1))|0});
 $('barLoop').onchange=e=>persistBarSets({...arrangement,loop:e.target.checked});
 // Export Clip and Export Song share the recorder menu. Song playback uses a temporary non-looping chain.
@@ -8522,10 +8530,7 @@ function setEditorMinimized(hide){
 }
 function setPoppedEditorView(view,focus=false){
  const ed=editorPop;if(!ed)return;
- ed.view=view==='arrange'?'arrange':'sequence';
- ed.seq.hidden=ed.view!=='sequence';ed.arr.hidden=ed.view!=='arrange';
- ed.seqButton.classList.toggle('active',ed.view==='sequence');ed.arrButton.classList.toggle('active',ed.view==='arrange');
- ed.seqButton.setAttribute('aria-pressed',String(ed.view==='sequence'));ed.arrButton.setAttribute('aria-pressed',String(ed.view==='arrange'));
+ ed.view='sequence';ed.seq.hidden=false;
  if(focus){setEditorMinimized(false);ed.win.focus();}
 }
 function redockEditor(closeWindow=true){
@@ -8533,22 +8538,21 @@ function redockEditor(closeWindow=true){
  ed.docking=true;clearInterval(ed.watch);
  ed.themeObserver.disconnect();
  if(ed.panel.ownerDocument===ed.doc){if(ed.panel.open)ed.panel.close();ed.dialogAnchor.after(ed.panel)}
- ed.seq.hidden=false;ed.arr.hidden=false;ed.seqAnchor.after(ed.seq);ed.arrAnchor.after(ed.arr);
- ed.seqAnchor.remove();ed.arrAnchor.remove();ed.dialogAnchor.remove();ed.notice.remove();
+ ed.seq.hidden=false;ed.seqAnchor.after(ed.seq);
+ ed.seqAnchor.remove();ed.dialogAnchor.remove();ed.notice.remove();
  editorPop=null;
- ed.arr.classList.toggle('hidden',state.view!=='arrange');
  editorOpenButtons.forEach(b=>{b.hidden=false;b.setAttribute('aria-expanded','false')});
  if(closeWindow&&!ed.win.closed)ed.win.close();
 }
 function openEditorPopout(){
  if(editorPop&&!editorPop.win.closed){setEditorMinimized(false);editorPop.win.focus();return;}
  if(editorPop)redockEditor(false);
- const seq=$('matrix').closest('.seq'),arr=$('arrangeView'),panel=$('dialog');
+ const seq=$('matrix').closest('.seq'),panel=$('dialog');
  if(panel.open)return;
- const start=state.view==='arrange'?'arrange':'sequence';
+ const start='sequence';
  const win=window.open('','ripper-editor-'+Date.now(),'popup,width=1120,height=740,resizable=yes,scrollbars=yes');
  if(!win){toast('Popup blocked. Allow pop-ups for Ripper and try again.');return;}
- const doc=win.document;doc.title='Ripper · Sequence & Arrange';doc.documentElement.lang='en';
+ const doc=win.document;doc.title='Ripper · Sequencer';doc.documentElement.lang='en';
  const meta=doc.createElement('meta');meta.name='viewport';meta.content='width=device-width, initial-scale=1';doc.head.append(meta);
  document.querySelectorAll('style').forEach(style=>doc.head.append(style.cloneNode(true)));
  const toolbar=doc.createElement('header');toolbar.className='ripper-editor-toolbar';
@@ -8557,25 +8561,23 @@ function openEditorPopout(){
  const modalHost=doc.createElement('div');
  const title=doc.createElement('strong');title.textContent='Ripper Editor';toolbar.append(title);
  const btn=(name,action,cls='')=>{const el=doc.createElement('button');el.type='button';el.textContent=name;el.className=cls;el.onclick=action;toolbar.append(el);return el};
- const seqButton=btn('Sequence',()=>{setEditorMinimized(false);setPoppedEditorView('sequence')}),arrButton=btn('Arrange',()=>{setEditorMinimized(false);setPoppedEditorView('arrange')});
  const playButton=btn('Play Sequence',toggleEditorSequence,'primary');
  btn('Stop',()=>stop(),'danger');const minButton=btn('Minimize',()=>setEditorMinimized(!editorPop.minimized));minButton.setAttribute('aria-controls',host.id);minButton.setAttribute('aria-expanded','true');btn('Dock editor',()=>redockEditor());
  const run=doc.createElement('span');run.className='editor-run-state';toolbar.append(run);
  app.append(toolbar,host,modalHost);doc.body.replaceChildren(app);
  const pin=(el)=>{const a=document.createComment('Ripper editor dock');el.before(a);return a};
- const seqAnchor=pin(seq),arrAnchor=pin(arr),dialogAnchor=pin(panel);
+ const seqAnchor=pin(seq),dialogAnchor=pin(panel);
  const notice=document.createElement('div');notice.className='ripper-editor-placeholder';
- const note=document.createElement('span');note.textContent='Sequence and Arrange are open in the editor window.';
+ const note=document.createElement('span');note.textContent='The sequencer and song order are open in the editor window.';
  const refocus=document.createElement('button');refocus.type='button';refocus.textContent='Show editor';refocus.onclick=()=>{setEditorMinimized(false);win.focus();};
  const dock=document.createElement('button');dock.type='button';dock.textContent='Dock editor';dock.onclick=()=>redockEditor();
  notice.append(note,refocus,dock);seqAnchor.after(notice);
  const syncTheme=()=>{for(const root of [document.documentElement,document.body])for(const a of root.attributes)if(a.name==='style'||a.name.includes('theme'))(root===document.body?doc.body:doc.documentElement).setAttribute(a.name,a.value)};
  syncTheme();const themeObserver=new MutationObserver(syncTheme);themeObserver.observe(document.documentElement,{attributes:true});themeObserver.observe(document.body,{attributes:true});
- const ed={win,doc,seq,arr,panel,modalHost,seqAnchor,arrAnchor,dialogAnchor,notice,seqButton,arrButton,themeObserver,host,minButton,minimized:false};
+ const ed={win,doc,seq,panel,modalHost,seqAnchor,dialogAnchor,notice,themeObserver,host,minButton,minimized:false};
  editorPop=ed;
  win.actions=actions;
- if(start==='arrange')switchView('sequence',true);
- arr.classList.remove('hidden');host.append(seq,arr);
+ host.append(seq);
  window.ripperScrollRail?.mount(doc,host,true);
  setPoppedEditorView(start);
  win.addEventListener('keydown',handleRipperKeys);
@@ -9214,7 +9216,7 @@ function mount(doc,base,popup=false){
  function choices(){
   const full=doc.fullscreenElement;
   const grid=doc.getElementById('matrix')?.closest('.grid-wrap');
-  const workspace=[base,...find(['#arrangeView:not(.hidden):not([hidden])','#mixerView:not(.hidden):not([hidden])','#performView:not(.hidden):not([hidden])'])].find(scrolls);
+  const workspace=[base,...find(['#mixerView:not(.hidden):not([hidden])','#performView:not(.hidden):not([hidden])'])].find(scrolls);
   const items={W:workspace,G:scrolls(grid)?grid:null,C:find(['#cueCard']).find(scrolls),S:find(['#studioSourcePanel']).find(scrolls),I:find(['.studio-inspector-content','#studioInspectorPanel']).find(scrolls)};
   if(full)for(const id in items)if(items[id]&&!full.contains(items[id]))items[id]=null;
   return items;
@@ -9272,7 +9274,7 @@ function mount(doc,base,popup=false){
  const mo=new win.MutationObserver(schedule);mo.observe(base,{childList:true,subtree:true});mo.observe(app,{attributes:true,attributeFilter:['data-studio-view','data-studio-drawer','data-rl-sources','data-rl-inspector','data-rl-grid','data-rl-cue','data-rl-output','data-video-dock','class']});
  for(const node of find(['#studioSourcePanel','#studioInspectorPanel']))mo.observe(node,{childList:true,subtree:true});
  doc.addEventListener('toggle',schedule,true);
- const ro=new win.ResizeObserver(schedule);for(const node of new Set([base,app,...find(['#cueCard','.grid-wrap','#sequenceView','#studioSourcePanel','#studioInspectorPanel','.studio-inspector-content','#arrangeView','#mixerView','#performView'])]))ro.observe(node);
+ const ro=new win.ResizeObserver(schedule);for(const node of new Set([base,app,...find(['#cueCard','.grid-wrap','#sequenceView','#studioSourcePanel','#studioInspectorPanel','.studio-inspector-content','#mixerView','#performView'])]))ro.observe(node);
  // In a popup the same grid DOM is moved back later; teardown automatically with the window.
  win.addEventListener('pagehide',()=>{mo.disconnect();ro.disconnect()},{once:true});
  update();
