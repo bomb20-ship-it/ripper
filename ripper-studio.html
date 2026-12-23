@@ -225,7 +225,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 #matrix .step.rstep-box{outline:2px solid #70d7ff;outline-offset:-2px;background-image:linear-gradient(#70d7ff24,#70d7ff24)}
 #matrix .step.rstep-box-replace{outline:2px dashed var(--amber);outline-offset:-2px;background-image:linear-gradient(#ffc57032,#ffc57032)}
 #stepBoxMode[aria-pressed="true"]{border-color:#70d7ff;background:#183847;color:#bcecff;font-weight:700}.range-edit-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap;border-left:1px solid var(--line);padding-left:6px;min-width:0}.range-edit-controls button:disabled{opacity:.42}.range-edit-divider{height:20px;width:1px;background:var(--line)}.grid-wrap.rstep-box-mode .step,.grid-wrap.rstep-box-mode .step-label{cursor:crosshair;touch-action:none}
-#stepSelectionStatus:empty{display:none}
+#stepSelectionStatus:empty{display:block}.range-edit-controls #stepSelectionStatus{display:block;flex:0 0 165px;width:165px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.range-edit-controls #selectWholeLane{flex:0 0 94px;width:94px;white-space:nowrap}.range-edit-controls #clearWholeLane{flex:0 0 88px;width:88px;white-space:nowrap}
 #matrix,#timeline,#cueDetailTrack{user-select:none}
 #timeline,#cueDetailTrack{touch-action:pan-y}
 #timeline #marker,#cueDetailTickLayer .cue-detail-mark.current{pointer-events:auto;cursor:grab;touch-action:none}
@@ -351,7 +351,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .sample:has(.slot-bank-controls)>:is([data-smute],[data-loop-mute]){grid-column:3;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-aud],[data-loop-aud]){grid-column:4;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-sound-cues],[data-loop-cues]){grid-column:5;grid-row:2}
-.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style></head>
+.source-dice-controls{display:flex;align-items:center;gap:4px;min-width:0}.source-dice-controls>button{padding:2px 6px;min-width:28px;font-size:15px;line-height:1.15;color:var(--focus)}.source-dice-controls>select{min-width:0;flex:1;width:0;font-size:10px;padding:3px}.deck>.source-dice-controls{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.sample:has(.slot-bank-controls)>.source-dice-controls{grid-column:1/-1;grid-row:3}.source-dice-controls>button:disabled{opacity:.5}.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style></head>
 <body><div class="wrap studio-redesign" id="app" data-studio-view="sequence">
 <header class="header">
  <div class="brand"><div class="mark">R</div><div><strong>THE RIPPER</strong><small>BOMB20 ELECTRONICS</small></div></div>
@@ -858,6 +858,78 @@ function bankPicker(slot){
  const id=slotBankId(slot),selected=bankLists.findIndex(bank=>bank.ids.includes(id)),asset=id?bankAsset(id):null,letter=audioLetters[slot];
  return '<span class="slot-bank-controls"><select aria-label="Sound '+letter+' bank" data-slot-bank="'+slot+'"><option value="" disabled'+(selected<0?' selected':'')+'>Bank…</option>'+bankLists.map((bank,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+bank.name+'</option>').join('')+'</select><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="-1" aria-label="Previous sound '+letter+'"'+(selected<0?' disabled':'')+'>‹</button><button type="button" class="small" data-bank-step="'+slot+'" data-bank-dir="1" aria-label="Next sound '+letter+'"'+(selected<0?' disabled':'')+'>›</button></span>';
 }
+// Independent, local-only dice pools. Choosing a pool never loads a new clip or sound.
+const sourceDiceKey='ripper.studio.source-dice.v1';
+const sourceDicePrefs={video:Array(4).fill('global'),audio:Array(audioLetters.length).fill('current')};
+try{
+ const raw=JSON.parse(localStorage.getItem(sourceDiceKey)||'null');
+ for(const kind of ['video','audio'])if(Array.isArray(raw?.[kind]))sourceDicePrefs[kind]=sourceDicePrefs[kind].map((v,i)=>typeof raw[kind][i]==='string'&&raw[kind][i].length<100?raw[kind][i]:v);
+}catch{}
+const sourceDiceBusy=new Set();
+function sourceDiceGroups(kind,slot){
+ if(kind==='video'){
+  const groups=window.ripperCatalog?.diceGroups?.()||[],current=groups.find(g=>g.id===window.ripperCatalog?.diceGlobalGroup?.());
+  return [{id:'global',name:'Global'+(current?' · '+current.name:'')},...groups];
+ }
+ const current=slotBankId(slot),bank=bankLists.find(b=>b.ids.includes(current));
+ return [{id:'current',name:'Current: '+(bank?.name||'all banks')},{id:'all',name:'All banks'},...bankLists.map(b=>({id:'bank:'+b.name,name:b.name}))];
+}
+function sourceDiceGroup(kind,slot){
+ const value=sourceDicePrefs[kind]?.[slot];
+ return sourceDiceGroups(kind,slot).some(g=>g.id===value)?value:kind==='video'?'global':'current';
+}
+function sourceDiceMarkup(kind,slot){
+ const group=sourceDiceGroup(kind,slot),label=kind==='video'?'Video '+(slot+1):'Sound '+audioLetters[slot];
+ const options=sourceDiceGroups(kind,slot).map(g=>'<option value="'+catalogEscape(g.id)+'"'+(g.id===group?' selected':'')+'>'+catalogEscape(g.name)+'</option>').join('');
+ const busy=sourceDiceBusy.has(kind+slot);
+ return '<div class="source-dice-controls" data-source-dice><button type="button" class="small" data-source-dice-roll="'+kind+'" data-dice-slot="'+slot+'" title="Roll only '+label+' from its dice group" aria-label="Roll '+label+'"'+(busy?' disabled aria-busy="true"':'')+'>⚄</button><select data-source-dice-group="'+kind+'" data-dice-slot="'+slot+'" title="Choose dice pool; does not replace the current source" aria-label="'+label+' dice pool">'+options+'</select></div>';
+}
+function saveSourceDiceGroup(kind,slot,value){
+ if(!['video','audio'].includes(kind)||!Number.isInteger(slot)||slot<0||slot>=sourceDicePrefs[kind].length||!sourceDiceGroups(kind,slot).some(g=>g.id===value))return false;
+ sourceDicePrefs[kind][slot]=value;try{localStorage.setItem(sourceDiceKey,JSON.stringify(sourceDicePrefs));}catch{}
+ return true;
+}
+function audioDicePool(slot,group=sourceDiceGroup('audio',slot)){
+ const current=slotBankId(slot);
+ const banks=group==='all'?bankLists:group==='current'?(bankLists.find(b=>b.ids.includes(current))?[bankLists.find(b=>b.ids.includes(current))]:bankLists):bankLists.filter(b=>'bank:'+b.name===group);
+ return [...new Set(banks.flatMap(b=>b.ids))].filter(id=>id!==current&&Boolean(bankAsset(id)));
+}
+function rollAudioDice(slot){
+ const available=audioDicePool(slot);
+ if(!available.length){toast('No other loadable sounds in this dice pool. Choose another bank.');return false;}
+ // Prefer a new sound when possible, but small kits can legitimately be reused on more than one pad.
+ const occupied=new Set([...audioLetters].map((_,i)=>slotBankId(i)).filter(Boolean));
+ const fresh=available.filter(id=>!occupied.has(id)),pool=fresh.length?fresh:available;
+ const id=pool[Math.floor(Math.random()*pool.length)],asset=bankAsset(id);
+ chooseBankAsset(slot,id);
+ toast((slot<factoryPadCount?'Rolled ':'Loading ')+asset.name+' → Sound '+audioLetters[slot]+' · pattern unchanged.');
+ return id;
+}
+async function rollVideoDice(slot){
+ const key='video'+slot;
+ if(sourceDiceBusy.has(key))return false;
+ if(!window.ripperCatalog?.shuffleOneSlot){toast('Video catalog is still loading. Try again.');return false;}
+ sourceDiceBusy.add(key);renderDecks();
+ try{
+  const pick=await window.ripperCatalog.shuffleOneSlot(slot,window.ripperSourceDice.videoGroup(slot));
+  if(pick)toast('Rolled Video '+(slot+1)+' · '+pick.artist+' — '+pick.title+' · pattern unchanged.');
+  return pick;
+ }catch(error){toast(error.message||'No video could be rolled.');return false;}
+ finally{sourceDiceBusy.delete(key);renderDecks();}
+}
+window.ripperSourceDice={refreshVideoGroups:()=>{for(const picker of document.querySelectorAll('[data-source-dice-group="video"]')){const slot=Number(picker.dataset.diceSlot),global=sourceDiceGroups('video',slot)[0],option=picker.querySelector('option[value="global"]');if(option)option.textContent=global.name;}},videoGroup:slot=>{const group=sourceDiceGroup('video',slot);return group==='global'?null:group;},saveGroup:saveSourceDiceGroup,rollAudio:rollAudioDice,rollVideo:rollVideoDice};
+document.addEventListener('change',event=>{
+ const node=event.target.closest?.('[data-source-dice-group]');if(!node)return;
+ saveSourceDiceGroup(node.dataset.sourceDiceGroup,Number(node.dataset.diceSlot),node.value);
+});
+document.addEventListener('click',event=>{
+ const node=event.target.closest?.('[data-source-dice-roll]');if(!node)return;
+ event.preventDefault();event.stopPropagation();
+ const kind=node.dataset.sourceDiceRoll,slot=Number(node.dataset.diceSlot);
+ if(!['video','audio'].includes(kind)||!Number.isInteger(slot)||slot<0||slot>=sourceDicePrefs[kind].length)return;
+ if(kind==='video')void rollVideoDice(slot);else rollAudioDice(slot);
+});
+
 const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i]&&!loopDecks[i].remote)||missingLoops.has(i);
 let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1;
 const loopStep=v=>/^[G-X](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
@@ -1209,7 +1281,7 @@ let toastTimer;function toast(s){$('toast').textContent=s;$('toast').classList.r
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function color(i){return colors[i]||colors[0]}
 function catalogEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function renderDecks(){syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(state.source===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted"><span data-source-bpm="'+i+'">'+sourceBpmDisplay(i)+'</span> BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono" data-video-level="'+i+'">'+getVideoVolume(i)+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div></div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
+function renderDecks(){syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(state.source===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted"><span data-source-bpm="'+i+'">'+sourceBpmDisplay(i)+'</span> BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono" data-video-level="'+i+'">'+getVideoVolume(i)+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div>'+sourceDiceMarkup('video',i)+'</div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind],[data-source-dice]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
 // Cues belong to lanes, not source slots. Prefer a lane that actually cuts this source.
 function sourceCueLane(index,preferred=state.lane){
  const start=state.rangeStart,end=start+state.range;
@@ -1234,9 +1306,9 @@ function selectSource(i){
  state.ins='source';renderAll();
  if(lane<0)toast('Video '+(i+1)+' has no sequencer lane. Assign it to a lane to edit its cues.');
 }
-function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Kit pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button>'+bankPicker(i)+'</div>').join('')+'<span class="rgh-group">Extra sounds G–X</span>'+loopLetters.split('').map((letter,i)=>{
+function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Kit pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop a local audio file in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button>'+bankPicker(i)+sourceDiceMarkup('audio',i)+'</div>').join('')+'<span class="rgh-group">Extra sounds G–X</span>'+loopLetters.split('').map((letter,i)=>{
  const item=loopDecks[i],name=pendingClassic[i]?bankAsset(pendingClassic[i]).name+' · loading':item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
- return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop a local audio file into Loop '+letter+'"><span class="sample-id">'+letter+'</span><button type="button" class="sample-name rsb-loop-name" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'" title="Choose sound · '+catalogEscape(name)+'">'+catalogEscape(item||pendingClassic[i]?name:missingLoops.has(i)?'Relink':'Choose')+'</button><button type="button" class="small '+(soundMute(i+factoryPadCount)?'active':'')+'" data-loop-mute="'+i+'" aria-label="Mute loop '+letter+'" aria-pressed="'+soundMute(i+factoryPadCount)+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" data-loop-aud="'+i+'" aria-label="Play or stop loop '+letter+'" title="Play or stop sound '+letter+'">▶</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button>'+bankPicker(i+factoryPadCount)+'</div>';
+ return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop a local audio file into Loop '+letter+'"><span class="sample-id">'+letter+'</span><button type="button" class="sample-name rsb-loop-name" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'" title="Choose sound · '+catalogEscape(name)+'">'+catalogEscape(item||pendingClassic[i]?name:missingLoops.has(i)?'Relink':'Choose')+'</button><button type="button" class="small '+(soundMute(i+factoryPadCount)?'active':'')+'" data-loop-mute="'+i+'" aria-label="Mute loop '+letter+'" aria-pressed="'+soundMute(i+factoryPadCount)+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" data-loop-aud="'+i+'" aria-label="Play or stop loop '+letter+'" title="Play or stop sound '+letter+'">▶</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button>'+bankPicker(i+factoryPadCount)+sourceDiceMarkup('audio',i+factoryPadCount)+'</div>';
  }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-loop-mute]').forEach(el=>el.onclick=()=>{const i=+el.dataset.loopMute;state.loopMix[i].mute=!state.loopMix[i].mute;syncLoopMix();renderSamples()});document.querySelectorAll('[data-loop-aud]').forEach(el=>el.onclick=()=>hitBeatLabLoop(+el.dataset.loopAud));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips();document.querySelectorAll('[data-slot-bank]').forEach(el=>el.onchange=()=>{const bank=bankLists[+el.value];if(bank)chooseBankAsset(+el.dataset.slotBank,bank.ids[0])});document.querySelectorAll('[data-bank-step]').forEach(el=>el.onclick=()=>stepBank(+el.dataset.bankStep,+el.dataset.bankDir))}
 
 function renderMonitor(){
@@ -5510,7 +5582,7 @@ $('barLoop').onchange=e=>persistBarSets({...arrangement,loop:e.target.checked});
 // Export Clip and Export Song share the recorder menu. Song playback uses a temporary non-looping chain.
 
 renderBarSets();renderAll();
-</script><script src="track-picker.js?v=whosampled-clips"></script>
+</script><script src="ripper-studio-track-picker-dice.js?v=source-dice-1"></script>
 <script>(() => {
 'use strict';
 const q=id=>document.getElementById(id), app=q('app'), shell=app?.querySelector('.shell');
@@ -6677,7 +6749,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const hits=b?boxHits(b).length:0,clipboard=clipboardBox?clipboardBox.rows.length+' × '+clipboardBox.rows[0].length+' copied':'',
    text=b?((b.r0===b.r1?'Lane '+laneKeys[b.r0]:'Lanes '+laneKeys[b.r0]+'–'+laneKeys[b.r1])+' · steps '+(b.c0+1)+'–'+(b.c1+1)+' · '+hits+' hits'):
     selectMode()?'Drag grid cells or the step ruler to select.':'';
-  selectionStatus.textContent=[text,clipboard].filter(Boolean).join(' · ');
+  selectionStatus.textContent=[text,clipboard].filter(Boolean).join(' · ');selectionStatus.title=selectionStatus.textContent;
   const anchor=b?{r:b.r0,c:b.c0}:(state.ins==='step'?{r:state.lane,c:state.step}:null),allow=mayEdit(),lane=laneForAction(b),laneHasNotes=state.grid[lane]?.some(Boolean);
   copyButton.disabled=!allow||!anchor;
   deleteButton.disabled=!allow||!anchor||!(b?hits:state.grid[anchor.r]?.[anchor.c]);
