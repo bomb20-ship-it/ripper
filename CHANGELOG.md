@@ -1,5 +1,10 @@
 # Ripper changelog
 
+## December 23, 2026 · Crisp independent overlays
+
+- Text and VFX have device-local FX resolution Low (up to 480 px), Auto (native pixel density, capped at 2560), High (supersampled, capped at 3840). Video Low-Fi no longer downscales or freezes overlays. Reduced-motion preference still freezes VFX.
+- Tickers now render at the active monitor pixel density, refreshing every display frame rather than 15 FPS in Low-Fi. Cache scrolling text instead of rasterizing it each frame; re-render it directly at export resolution.
+
 ## December 23, 2026 · Single sequencer and song workspace
 
 - Retired the separate Arrange tab in Studio and the editor popout. Song order remains directly above the sequencer; use Song settings for repeat count, song looping, export, pattern/bar audition, saved-pattern management and the demo. Replace a song part from its options menu. Previous arrangements and remix links use the same schema; legacy Arrange navigation resolves to Sequence.
