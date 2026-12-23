@@ -353,7 +353,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .sample:has(.slot-bank-controls)>:is([data-smute],[data-loop-mute]){grid-column:3;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-aud],[data-loop-aud]){grid-column:4;grid-row:2}
 .sample:has(.slot-bank-controls)>:is([data-sound-cues],[data-loop-cues]){grid-column:5;grid-row:2}
-.source-dice-controls{display:flex;align-items:center;gap:4px;min-width:0}.source-dice-controls>button{padding:2px 6px;min-width:28px;font-size:15px;line-height:1.15;color:var(--focus-ink,var(--focus))}.source-dice-controls>select{min-width:0;flex:1;width:0;font-size:10px;padding:3px}.deck>.source-dice-controls{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.sample:has(.slot-bank-controls)>.source-dice-controls{grid-column:1/-1;grid-row:3}.source-dice-controls>button:disabled{opacity:.5}.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style><style>#localSave{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#localSongName{flex:1;min-width:120px}.header-actions #localOpen{white-space:nowrap}</style><style>#cloudShelf{padding:5px;border:1px solid var(--line);margin:4px 0;min-width:0}#cloudShelf summary{cursor:pointer;font-size:12px;color:var(--txt)}#cloudShelf .row{margin:4px 0;gap:4px}#cloudShelfBank{flex:1;min-width:0}#cloudShelfSearch,#cloudShelfLinks{width:100%;margin:4px 0}#cloudShelfList{display:grid;gap:2px;max-height:150px;overflow:auto;scrollbar-width:thin}#cloudShelfList button{font-size:11px;text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:26px;cursor:grab}#cloudShelfOwn[hidden]{display:none!important}</style></head>
+.source-dice-controls{display:flex;align-items:center;gap:4px;min-width:0}.source-dice-controls>button{padding:2px 6px;min-width:28px;font-size:15px;line-height:1.15;color:var(--focus-ink,var(--focus))}.source-dice-controls>select{min-width:0;flex:1;width:0;font-size:10px;padding:3px}.deck>.source-dice-controls{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.sample:has(.slot-bank-controls)>.source-dice-controls{grid-column:1/-1;grid-row:3}.source-dice-controls>button:disabled{opacity:.5}.sample:has(.slot-bank-controls)>button{padding:2px 4px}.slot-bank-controls button:disabled{opacity:.42}@media(max-width:520px){.slot-bank-controls{margin-left:auto}}</style><style>#localSave{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#app.rd-ready>.header>#localSave,#app.rd-ready>.header>#localOpen{display:inline-flex!important;align-items:center;order:3;min-height:38px;flex-shrink:0}@media(max-width:620px){#app.rd-ready>.header>#localSave,#app.rd-ready>.header>#localOpen{min-height:38px;max-width:110px}}#localSongName{flex:1;min-width:120px}.header-actions #localOpen{white-space:nowrap}</style><style>#cloudShelf{padding:5px;border:1px solid var(--line);margin:4px 0;min-width:0}#cloudShelf summary{cursor:pointer;font-size:12px;color:var(--txt)}#cloudShelf .row{margin:4px 0;gap:4px}#cloudShelfBank{flex:1;min-width:0}#cloudShelfSearch,#cloudShelfLinks{width:100%;margin:4px 0}#cloudShelfList{display:grid;gap:2px;max-height:150px;overflow:auto;scrollbar-width:thin}#cloudShelfList button{font-size:11px;text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:26px;cursor:grab}#cloudShelfOwn[hidden]{display:none!important}</style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -7748,6 +7748,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   ['YouTube presets',()=>native('sourcePresets')]
  ]),'rdPresets');
  const tools=btn('⋯',()=>list('Ripper tools',[
+  ['Save local song',()=>native('localSave')],['Open local songs',()=>native('localOpen')],
   ['Project import / export',()=>native('project')],
   ['Live Spectrum',()=>window.openRipperSpectrum?.()],
   ['Pop out / return Output',()=>native('outWindow')],
@@ -7757,7 +7758,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   ['Recover local draft',()=>window.ripperDraft?.recover()],['Discard old local draft → keep current project',()=>window.ripperDraft?.discard()]
  ]),'rdTools');
  tools.setAttribute('aria-label','More Ripper tools');
- header.append(presets,tools);
+ header.append(presets,by('localSave'),by('localOpen'),tools);
  const dock=document.createElement('section');dock.id='rdDock';dock.setAttribute('aria-label','Playback and clipping');
  const play=btn('Play',()=>native(quick()?'rqPlay':'play'),'rdPlay');
  const stopButton=btn('Stop',()=>{native('rqStop')},'rdStop','rd-desktop');
