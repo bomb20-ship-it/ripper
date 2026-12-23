@@ -6859,7 +6859,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  function scrollBox(){
   boxScrollFrame=0;if(!box||!boxPointer||box.grid!==state.grid)return;
   const rect=wrap.getBoundingClientRect(),edge=28,speed=12;
-  const dx=boxPointer.clientX<rect.left+edge?-speed:boxPointer.clientX>rect.right-edge?speed:0,dy=boxPointer.clientY<rect.top+edge?-speed:boxPointer.clientY>rect.bottom-edge?speed:0;
+  const xMove=boxPointer.clientX-box.startX,yMove=boxPointer.clientY-box.startY;
+  const dx=xMove<-6&&boxPointer.clientX<rect.left+edge?-speed:xMove>6&&boxPointer.clientX>rect.right-edge?speed:0,dy=yMove<-6&&boxPointer.clientY<rect.top+edge?-speed:yMove>6&&boxPointer.clientY>rect.bottom-edge?speed:0;
   if(!dx&&!dy)return;
   const beforeX=wrap.scrollLeft,beforeY=wrap.scrollTop;wrap.scrollLeft+=dx;wrap.scrollTop+=dy;
   updateBoxPointer(boxPointer);
@@ -6987,7 +6988,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if((e.shiftKey||selectMode())&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
    if(!mayEdit())return;
    e.preventDefault();suppressBoxClick=true;tap=null;
-   box={id:e.pointerId,start:p,end:p,grid:state.grid};
+   box={id:e.pointerId,start:p,end:p,grid:state.grid,startX:e.clientX,startY:e.clientY};
    selectBox(p,p);
    try{matrix.setPointerCapture(e.pointerId)}catch{}
    return;
@@ -7784,4 +7785,77 @@ document.addEventListener('DOMContentLoaded',()=>{
 #laneAudioCuePanel:not([hidden]){display:grid;gap:8px;padding:8px 10px}
 #laneAudioCuePanel .lane-audio-tick{position:absolute;height:100%;border-left:1px solid #e8b57788;pointer-events:none}
 #laneAudioCuePanel .cue-detail-row{flex-wrap:wrap}
-</style></body></html>
+</style><style id="studio-workspace-width-style">
+/* Desktop workspace dividers; preferences are independent of project state. */
+.studio-width-divider{display:none;position:absolute;top:0;bottom:0;width:10px;transform:translateX(-50%);z-index:20;cursor:col-resize;touch-action:none;user-select:none;outline:none}
+.studio-width-divider::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:2px;background:#62757788;transition:background .12s}
+.studio-width-divider::before{content:"⋮";position:absolute;top:50%;left:0;width:10px;height:26px;margin-top:-13px;background:#354244;color:#dce7e1;text-align:center;line-height:26px;border-radius:4px;z-index:1}
+.studio-width-divider:hover::after,.studio-width-divider:focus-visible::after,.studio-width-divider.resizing::after{background:var(--focus)}
+.studio-width-divider:hover::before,.studio-width-divider:focus-visible::before,.studio-width-divider.resizing::before{background:var(--focus);color:#182124}
+@media(min-width:1201px){
+ #app.studio-redesign[data-studio-view=sequence] .shell{position:relative}
+ #app.studio-redesign[data-studio-view=sequence]:not([data-rl-inspector=off]) .shell>#studioInspectorWidth:not([hidden]){display:block}
+ #app.studio-redesign.rl-ready[data-studio-view=sequence]:not([data-rl-inspector=off])[data-studio-inspector-width=custom] .shell{grid-template-columns:clamp(170px,15vw,220px) minmax(0,1fr) var(--studio-inspector-width)}
+ #app.studio-redesign.rl-ready[data-studio-view=sequence][data-rl-sources=off]:not([data-rl-inspector=off])[data-studio-inspector-width=custom] .shell{grid-template-columns:minmax(0,1fr) var(--studio-inspector-width)}
+ #app.studio-redesign[data-studio-view=sequence]:not([data-video-dock=right]):not([data-rl-cue=off]):not([data-rl-output=off]) #sequenceView>.stage{position:relative}
+ #app.studio-redesign[data-studio-view=sequence]:not([data-video-dock=right]):not([data-rl-cue=off]):not([data-rl-output=off]) #sequenceView>.stage>#studioVideoWidth:not([hidden]){display:block}
+ #app.studio-redesign[data-studio-view=sequence]:not([data-video-dock=right]):not([data-rl-cue=off]):not([data-rl-output=off])[data-studio-video-width=custom] #sequenceView>.stage{grid-template-columns:minmax(0,var(--studio-video-width)) minmax(0,var(--studio-cue-width))}
+}
+</style>
+<script id="studio-workspace-width-script">
+document.addEventListener('DOMContentLoaded',()=>{
+ const app=document.getElementById('app'),shell=app.querySelector('.shell'),inspector=document.getElementById('studioInspectorPanel'),sources=document.getElementById('studioSourcePanel'),stage=document.querySelector('#sequenceView>.stage'),monitor=stage?.querySelector('.monitor'),cue=document.getElementById('cueCard');
+ if(!shell||!inspector||!sources||!stage||!monitor||!cue)return;
+ const wide=matchMedia('(min-width:1201px)'),prefix='ripper.studio.workspaceWidth.v1.',clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ const get=k=>{try{const v=localStorage.getItem(prefix+k);return v!==null&&Number.isFinite(+v)?+v:null}catch{return null}};
+ const put=(k,v)=>{try{if(v===null)localStorage.removeItem(prefix+k);else localStorage.setItem(prefix+k,String(v))}catch{}};
+ const pref={inspector:get('inspector'),video:get('video')};
+ const property=(name,value)=>{if(app.style.getPropertyValue(name)!==value)app.style.setProperty(name,value)};
+ const visible=el=>!!el.getClientRects().length;
+ const active=k=>wide.matches&&app.dataset.studioView==='sequence'&&(k==='inspector'?app.dataset.rlInspector!=='off'&&visible(inspector):app.dataset.videoDock!=='right'&&app.dataset.rlCue!=='off'&&app.dataset.rlOutput!=='off'&&visible(stage)&&visible(monitor)&&visible(cue)&&!document.fullscreenElement);
+ function metrics(k){
+  if(k==='inspector'){
+   const available=shell.clientWidth-(app.dataset.rlSources==='off'||!visible(sources)?0:sources.getBoundingClientRect().width);
+   const min=app.dataset.videoDock==='right'?280:215,max=Math.max(min,Math.min(720,available-560));
+   return {min,max,value:inspector.getBoundingClientRect().width,total:1,sign:-1};
+  }
+  const total=Math.max(1,stage.clientWidth-(parseFloat(getComputedStyle(stage).columnGap)||0));
+  const min=Math.min(.40,Math.max(.22,180/total)),max=1-min;
+  return {min,max,value:monitor.getBoundingClientRect().width/total,total,sign:1};
+ }
+ function apply(k){
+  const enabled=active(k), m=metrics(k), v=pref[k], handle=handles[k], key=k==='inspector'?'studioInspectorWidth':'studioVideoWidth';
+  if(enabled&&v!==null){
+   app.dataset[key]='custom';
+   const n=clamp(v,m.min,m.max);
+   if(k==='inspector')property('--studio-inspector-width',Math.round(n)+'px');
+   else {property('--studio-video-width',n+'fr');property('--studio-cue-width',(1-n)+'fr')}
+  }else if(app.dataset[key])delete app.dataset[key];
+  handle.hidden=!enabled;
+  if(!enabled)return;
+  const r=k==='inspector'?inspector.getBoundingClientRect():cue.getBoundingClientRect(),base=(k==='inspector'?shell:stage).getBoundingClientRect(),edge=k==='inspector'?r.left:(r.left+monitor.getBoundingClientRect().right)/2;
+  handle.style.left=(edge-base.left)+'px';
+  const actual=metrics(k), factor=k==='video'?100:1, unit=k==='video'?'%':' pixels';
+  for(const [a,n] of Object.entries({min:actual.min,max:actual.max,now:clamp(actual.value,actual.min,actual.max)}))handle.setAttribute('aria-value'+a,Math.round(n*factor));
+  handle.setAttribute('aria-valuetext',Math.round(actual.value*factor)+unit);
+ }
+ const handles={};
+ for(const [k,parent,id,label] of [['inspector',shell,'studioInspectorWidth','Inspector width'],['video',stage,'studioVideoWidth','Video preview width']]){
+  const h=document.createElement('div');h.id=id;h.className='studio-width-divider';h.tabIndex=0;h.hidden=true;h.setAttribute('role','separator');h.setAttribute('aria-orientation','vertical');h.setAttribute('aria-label',label);h.setAttribute('aria-controls',k==='inspector'?'studioInspectorPanel':'sequenceView');h.title=label+' · drag left/right · arrow keys · double-click to reset';parent.append(h);handles[k]=h;
+  let drag=null;
+  const change=v=>{const m=metrics(k);pref[k]=clamp(v,m.min,m.max);apply(k)};
+  const reset=()=>{pref[k]=null;put(k,null);apply(k)};
+  h.addEventListener('pointerdown',e=>{if(e.button!==0||!active(k))return;e.preventDefault();e.stopPropagation();const m=metrics(k);drag={id:e.pointerId,x:e.clientX,value:m.value,total:m.total,sign:m.sign};h.focus({preventScroll:true});h.setPointerCapture?.(e.pointerId);h.classList.add('resizing')});
+  h.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||!active(k))return;e.preventDefault();e.stopPropagation();change(drag.value+drag.sign*(e.clientX-drag.x)/drag.total)});
+  function end(e){if(!drag||drag.id!==e.pointerId)return;drag=null;h.classList.remove('resizing');put(k,pref[k]);if(h.hasPointerCapture?.(e.pointerId))h.releasePointerCapture(e.pointerId)}
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);h.addEventListener('lostpointercapture',end);
+  h.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();reset()});
+  h.addEventListener('keydown',e=>{if(!active(k)||!['ArrowLeft','ArrowRight','Home','End','Enter'].includes(e.key))return;e.preventDefault();e.stopPropagation();const m=metrics(k),step=(e.shiftKey?40:12)/m.total;if(e.key==='Home')change(m.min);else if(e.key==='End')change(m.max);else if(e.key==='Enter'){reset();return}else change(m.value+(e.key==='ArrowRight'?1:-1)*m.sign*step);put(k,pref[k])});
+ }
+ const update=()=>{apply('inspector');apply('video')};
+ new MutationObserver(update).observe(app,{attributes:true,attributeFilter:['data-studio-view','data-rl-sources','data-rl-inspector','data-rl-output','data-rl-cue','data-video-dock','class']});
+ const observer=new ResizeObserver(update);for(const el of [shell,inspector,sources,stage,monitor,cue])observer.observe(el);
+ wide.addEventListener('change',update);window.addEventListener('resize',update);document.addEventListener('fullscreenchange',update);update();
+},{once:true});
+</script>
+</body></html>
