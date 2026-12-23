@@ -416,7 +416,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
  <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button><button type="button" class="small" id="betaStarterVideos">Load starter videos</button><button type="button" class="small" id="betaTestSources">AV test signals</button><a class="tiny muted" href="./ripper-beta-video-credits.txt" target="_blank" rel="noopener">Starter video credits</a></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
- <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads or lanes</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
+ <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads or lanes</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio or video URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
  <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Name current pattern</button></div>
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
 </aside>
@@ -1077,8 +1077,22 @@ let lastLocalFolder=null;
 const folderPadKey=(kind,slot)=>kind+':'+slot;
 const folderPadEntry=(kind,slot)=>kind==='video'?videoDecks[slot]:slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount];
 const folderPadName=(kind,slot)=>kind==='video'?'Video '+(slot+1):'Sound '+audioLetters[slot];
+function folderFileIndex(folder,item){
+ const bytes=item?.rackOrigin?.bytes||item?.sourceFile||item?.file;
+ if(!folder||!bytes)return -1;
+ const exact=folder.files.indexOf(bytes);if(exact>=0)return exact;
+ const matches=folder.files.map((f,i)=>f.name===bytes.name&&f.size===bytes.size&&f.lastModified===bytes.lastModified?i:-1).filter(i=>i>=0);
+ return matches.length===1?matches[0]:-1;
+}
 function folderActive(kind,slot){
- const rec=localFolderPads.get(folderPadKey(kind,slot));return rec&&rec.item===folderPadEntry(kind,slot)?rec:null;
+ const key=folderPadKey(kind,slot),rec=localFolderPads.get(key),item=folderPadEntry(kind,slot);
+ if(rec&&rec.item===item)return rec;
+ // A separately loaded file may still be one of the files already granted by the user.
+ // Restore the binding using file identity (not a filename alone).
+ const folder=rec?.folder||lastLocalFolder,index=folderFileIndex(folder,item);
+ if(index<0)return null;
+ const active={folder,index,item,cues:rec?.folder===folder?rec.cues:new Map()};
+ localFolderPads.set(key,active);return active;
 }
 function makeLocalFolder(files){
  const supported=[...files].filter(f=>nativeMediaType(f)&&f.size>0&&f.size<=256*1024*1024);
@@ -1178,9 +1192,15 @@ async function loadFolderFiles(kind,slot,files,folderName){
  if(folder&&folderName)folder.name=folderName;
  if(!folder){toast('No supported audio or video files found.');folderPadRender(kind);return false;}
  lastLocalFolder=folder;
- const current=folderPadEntry(kind,slot),name=current?.name||(kind==='video'?sources[slot]?.name:slot<factoryPadCount?samples[slot]:null);
- const index=folder.files.findIndex(f=>safeName(f.name)===name);
- return loadFolderPad(kind,slot,folder,index<0?0:index);
+ const current=folderPadEntry(kind,slot),index=folderFileIndex(folder,current);
+ // Granting access to a folder containing the current file must not erase its cue map.
+ if(index>=0){
+  const key=folderPadKey(kind,slot),old=localFolderPads.get(key),cues=old?.folder===folder?old.cues:new Map();
+  cues.set(index,folderCueState(kind,slot));localFolderPads.set(key,{folder,index,item:current,cues});
+  folderPadRender(kind);toast(folderPadName(kind,slot)+' · '+(index+1)+'/'+folder.files.length+' · '+folder.files[index].name);
+  return true;
+ }
+ return loadFolderPad(kind,slot,folder,0);
 }
 function useLocalFolder(kind,slot){
  const previous=localFolderPads.get(folderPadKey(kind,slot)),folder=previous?.folder||lastLocalFolder;
@@ -1188,21 +1208,14 @@ function useLocalFolder(kind,slot){
  void loadFolderPad(kind,slot,folder,previous?.index??0);
 }
 function stepLocalFolder(kind,slot,delta){
- const key=folderPadKey(kind,slot),rec=localFolderPads.get(key),current=folderPadEntry(kind,slot);
- // A previously permitted folder stays usable even if another file was loaded.
- // Never invoke a picker from a navigation arrow.
- const folder=rec?.folder||lastLocalFolder;
+ const key=folderPadKey(kind,slot),rec=folderActive(kind,slot),remembered=localFolderPads.get(key);
+ // Navigation arrows never open the picker or guess an unrelated folder.
+ const folder=rec?.folder||remembered?.folder||lastLocalFolder;
  if(!folder){toast('Choose Folder… or Files… once to enable previous/next.');return Promise.resolve(false);}
  const count=folder.files.length;
  if(count<=1){toast('Only one file selected. Choose a folder or at least two files to step.');return Promise.resolve(false);}
- let at=rec?.item===current?rec.index:-1;
- if(at<0&&current){
-  const bytes=current.rackOrigin?.bytes||current.file,name=current.name||(kind==='video'?sources[slot]?.name:(slot<factoryPadCount?samples[slot]:null));
-  // Match a file in a granted folder; do not silently assume an unrelated folder.
-  at=folder.files.findIndex(f=>f===bytes||(bytes&&safeName(f.name)===name&&f.size===bytes.size&&f.lastModified===bytes.lastModified));
- }
- if(at<0){toast('Choose Folder… or Files… for this slot, or Use last to reuse the previously chosen folder.');return Promise.resolve(false);}
- return loadFolderPad(kind,slot,folder,(at+delta+count)%count,delta);
+ if(!rec){toast('Choose Folder… or Files… for this slot, or Use last to reuse the previously chosen folder.');return Promise.resolve(false);}
+ return loadFolderPad(kind,slot,folder,(rec.index+delta+count)%count,delta);
 }
 function folderVideoMarkup(slot){
  const rec=localFolderPads.get(folderPadKey('video',slot)),active=folderActive('video',slot),busy=localFolderBusy.has(folderPadKey('video',slot));
@@ -1699,7 +1712,7 @@ function getAudioOffset(slot,cue,duration){
 }
 function stopAudioPeek(){
  clearTimeout(audioPeekTimer);audioPeekTimer=null;
- if(audioPeek){disconnectMasterMedia(audioPeek);audioPeek.pause();audioPeek.removeAttribute('src');audioPeek.load();audioPeek.remove();audioPeek=null;}
+ if(audioPeek){const el=audioPeek;audioPeek=null;el.onloadedmetadata=el.onplaying=el.onended=el.onerror=null;hideUniversalVideo(el);disconnectMasterMedia(el);el.pause();el.removeAttribute('src');el.load();el.remove();}
 }
 function stopLoop(i){
  const item=loopDecks[i];
@@ -1749,18 +1762,32 @@ function syncAudioPeekMute(){if(audioPeek){audioPeek.muted=Boolean(window.ripper
 function previewAudio(slot,cue){
  if(soundSuppressed(slot))return;
  stopAudioPeek();
- const item=slot<6?audioBank[slot]:loopDecks[slot-6];
- if(!item){if(slot<6&&!needsAudioRelink(slot))playSynth(slot,getAudioOffset(slot,cue,synthDurations[slot]),true,null,cueVolume('audio',slot,cue));return;}
- if(!Number.isFinite(item.el.duration))return;
- const el=item.el.tagName==='VIDEO'?document.createElement('video'):new Audio();el.playsInline=true;if(item.remote)el.crossOrigin='anonymous';el.src=item.el.currentSrc||item.el.src;
+ const item=slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount];
+ if(!item){if(slot<factoryPadCount&&!needsAudioRelink(slot))playSynth(slot,getAudioOffset(slot,cue,synthDurations[slot]),true,null,cueVolume('audio',slot,cue));return;}
+ const source=item.el,src=source?.currentSrc||source?.src;
+ if(!src||!Number.isFinite(source.duration)||source.duration<=0)return;
+ const isVideo=source.tagName==='VIDEO',el=isVideo?document.createElement('video'):new Audio();
+ el.playsInline=true;if(item.remote)el.crossOrigin='anonymous';el.preload='auto';
  audioPeek=el;audioPeekSlot=slot;audioPeekCue=cue;syncAudioPeekMute();
  configureSound(el,slot);el.loop=false;
- el.onloadedmetadata=()=>{
-  if(audioPeek!==el)return;
-  playFrom(el,getAudioOffset(slot,cue,el.duration),true,true);
-  audioPeekTimer=setTimeout(stopAudioPeek,750);
- };
- el.onended=()=>{if(audioPeek===el)stopAudioPeek()};
+ const seconds=getAudioOffset(slot,cue,source.duration);
+ let started=false;
+ const active=()=>audioPeek===el;
+ const fail=()=>{if(active()){stopAudioPeek();toast('Sound preview could not start. Try Audition again.');}};
+ // A click can grant playback permission only in this event, not after metadata.
+ // Install handlers before setting src and start immediately. Start the short
+ // preview timer only once the media has actually begun playing at the cue.
+ el.onloadedmetadata=()=>{if(active()&&Math.abs(el.currentTime-seconds)>.02)el.currentTime=getAudioOffset(slot,cue,el.duration);};
+ el.onplaying=()=>{if(!active()||started)return;started=true;clearTimeout(audioPeekTimer);audioPeekTimer=setTimeout(()=>{if(active())stopAudioPeek();},750);};
+ el.onended=()=>{if(active())stopAudioPeek();};el.onerror=fail;
+ audioPeekTimer=setTimeout(fail,5000);
+ el.src=src;
+ try{
+  if(!masterFx&&hasMasterEffects())wakeSynth();if(masterFx)routeMasterMedia(el);
+  if(isVideo)showUniversalVideo(el);else{el.hidden=true;document.body.append(el);}
+  el.currentTime=seconds;
+  el.play()?.catch(fail);
+ }catch{fail();}
 }
 function nativeMediaType(file){
  const mime=String(file?.type||'').toLowerCase();
@@ -1777,8 +1804,8 @@ function loadLoop(i,file,onDone,onError){
  if(!file||!nativeMediaType(file)){onError('Choose an audio or video file.');return;}
  const url=URL.createObjectURL(file);
  loadLoopMedia(i,url,safeName(file.name),null,url,false,()=>{
-  if(loopDecks[i]?.url===url&&nativeMediaType(file)==='audio'&&localWavBytes(file,file.name)){loopDecks[i].timedLocalWav=true;wakeSynth();warmStutter(i+factoryPadCount);}
-  onDone();
+  if(loopDecks[i]?.url===url){loopDecks[i].sourceFile=file;if(nativeMediaType(file)==='audio'&&localWavBytes(file,file.name)){loopDecks[i].timedLocalWav=true;wakeSynth();warmStutter(i+factoryPadCount);}}
+  renderSamples();onDone();
  },onError,nativeMediaType(file));
 }
 function loadClassicLoop(i,id,restoring,onDone=()=>{},onError=toast){
@@ -2149,7 +2176,7 @@ function selectSource(i){
 function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Media pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop audio or video in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button><button type="button" class="small" data-universal-load="'+i+'">Load</button>'+bankPicker(i)+sourceDiceMarkup('audio',i)+'</div>').join('')+'<span class="rgh-group">Media pads G–X</span>'+loopLetters.split('').map((letter,i)=>{
  const item=loopDecks[i],name=pendingClassic[i]?bankAsset(pendingClassic[i]).name+' · loading':item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
  return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop audio or video into pad '+letter+'"><span class="sample-id">'+letter+'</span><button type="button" class="sample-name rsb-loop-name" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'" title="Choose sound · '+catalogEscape(name)+'">'+catalogEscape(item||pendingClassic[i]?name:missingLoops.has(i)?'Relink':'Choose')+'</button><button type="button" class="small '+(soundMute(i+factoryPadCount)?'active':'')+'" data-loop-mute="'+i+'" aria-label="Mute loop '+letter+'" aria-pressed="'+soundMute(i+factoryPadCount)+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" data-loop-aud="'+i+'" aria-label="Play or stop loop '+letter+'" title="Play or stop sound '+letter+'">▶</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button><button type="button" class="small" data-universal-load="'+(i+factoryPadCount)+'">Load</button>'+bankPicker(i+factoryPadCount)+sourceDiceMarkup('audio',i+factoryPadCount)+'</div>';
- }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-loop-mute]').forEach(el=>el.onclick=()=>{const i=+el.dataset.loopMute;state.loopMix[i].mute=!state.loopMix[i].mute;syncLoopMix();renderSamples()});document.querySelectorAll('[data-loop-aud]').forEach(el=>el.onclick=()=>hitBeatLabLoop(+el.dataset.loopAud));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips();syncEditorSourceSelection();document.querySelectorAll('[data-slot-bank]').forEach(el=>el.onchange=()=>{const slot=+el.dataset.slotBank;if(el.value==='folder-pick'||el.value==='files-pick'){pickLocalFolder('audio',slot,el.value==='folder-pick');renderSamples();return;}if(el.value==='folder-reuse'){useLocalFolder('audio',slot);return;}if(el.value==='folder-active')return;const bank=bankLists[+el.value];if(bank)chooseBankAsset(slot,bank.ids[0])});document.querySelectorAll('[data-bank-step]').forEach(el=>el.onclick=()=>stepBank(+el.dataset.bankStep,+el.dataset.bankDir))}
+ }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-loop-mute]').forEach(el=>el.onclick=()=>{const i=+el.dataset.loopMute;state.loopMix[i].mute=!state.loopMix[i].mute;syncLoopMix();renderSamples()});document.querySelectorAll('[data-loop-aud]').forEach(el=>el.onclick=()=>hitBeatLabLoop(+el.dataset.loopAud));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips();syncEditorSourceSelection();document.querySelectorAll('[data-slot-bank]').forEach(el=>el.onchange=()=>{const slot=+el.dataset.slotBank;if(el.value==='folder-pick'||el.value==='files-pick'){void pickLocalFolder('audio',slot,el.value==='folder-pick').finally(()=>renderSamples());return;}if(el.value==='folder-reuse'){useLocalFolder('audio',slot);return;}if(el.value==='folder-active')return;const bank=bankLists[+el.value];if(bank)chooseBankAsset(slot,bank.ids[0])});document.querySelectorAll('[data-bank-step]').forEach(el=>el.onclick=()=>stepBank(+el.dataset.bankStep,+el.dataset.bankDir))}
 
 function renderMonitor(){
  for(const m of [$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean)){
@@ -2211,10 +2238,11 @@ function renderAudioLaneCue(letter){
  panel.innerHTML='<div class="cue-points">'+Array.from({length:visibleCueCount},(_,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(state.audioCues[slot][i]?'marked':'')+'" data-lac="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+
  '<div class="timeline" id="laneAudioTimeline" title="Click to set the current sound cue" '+(!duration?'aria-disabled="true"':'')+'><div class="time-marker" style="left:'+(duration?100*value/duration:0)+'%"></div>'+state.audioCues[slot].slice(0,visibleCueCount).map((t,i)=>t&&duration?'<span class="lane-audio-tick" style="left:'+(100*t/duration)+'%" title="Cue '+(i+1)+'"></span>':'').join('')+'</div>'+
  '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
- const set=v=>{if(!duration||!Number.isFinite(v))return;checkpoint();state.audioCues[slot][cue-1]=clampAudioCue(v,duration);renderAudioLaneCue(letter);};
+ const autoPreview=target=>{if($('cuePreviewEnabled').checked)previewAudio(slot,target);};
+ const set=v=>{if(!duration||!Number.isFinite(v))return;checkpoint();state.audioCues[slot][cue-1]=clampAudioCue(v,duration);renderAudioLaneCue(letter);autoPreview(cue);};
  const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='small drag-copy-toggle';copyButton.textContent='Drag Copy';copyButton.title='Copy a numbered sound cue onto another cue';copyButton.setAttribute('aria-pressed',String(inlineSoundCueCopy));panel.querySelector('.cue-detail-row').append(copyButton);bindDragCopyToggle(copyButton,on=>inlineSoundCueCopy=on);
  bindCueSlotCopy(panel.querySelector('.cue-points'),'data-lac',()=>copyButton,(from,to)=>{if(!duration||editorSound()!==letter||!copySoundCue(slot,from,to))return;setPaint(letter+to);toast('Copied '+letter+from+' to '+letter+to);});
- panel.querySelectorAll('[data-lac]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.lac));
+ panel.querySelectorAll('[data-lac]').forEach(b=>b.onclick=()=>{const target=+b.dataset.lac;setPaint(letter+target);autoPreview(target);});
  $('laneAudioTimeline').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect();set(duration*(e.clientX-rect.left)/rect.width)};
  $('laneAudioSeconds').onchange=e=>set(e.target.valueAsNumber);
  $('laneAudioPreview').onclick=()=>previewAudio(slot,cue);
@@ -4874,16 +4902,56 @@ function pauseMedia(){
   for(const entry of videoDecks)if(entry){entry.ripperCueGain=1;if(entry.kind==='youtube')entry.catalogAutoStart=false;}
   pauseYouTube();syncMediaMix();
 }
-function chooseMedia(kind,initialSlot=state.source){
-  const isVideo=kind==='video', count=isVideo?4:audioLetters.length;
-  dialog(isVideo?'Load number pad (audio / video)':'Load letter pad (audio / video)',
-    '<p class="muted">'+(isVideo?'Paste a YouTube URL or choose a local audio/video file.':'Choose an audio or video file. It stays in this tab and is not uploaded.')+'</p>'+
-    '<label for="mediaSlot">Slot</label><select id="mediaSlot">'+
-    Array.from({length:count},(_,i)=>'<option value="'+i+'"'+(i===initialSlot?' selected':'')+'>'+slotLabel(kind,i)+'</option>').join('')+
-    '</select>'+(isVideo?'<label for="mediaURL">YouTube URL or video ID</label><input id="mediaURL" type="text" inputmode="url" placeholder="https://youtu.be/…"><p class="muted">Or use a local file:</p>':'')+'<label for="mediaFile">Media file</label><input id="mediaFile" type="file" multiple accept="'+'audio/*,video/*,.wav,.mp3,.ogg,.flac,.m4a,.mp4,.webm,.mov,.m4v'+'">'+
-    '<div class="row" style="margin-top:13px"><button class="primary" id="mediaApply">Load file(s)</button><button type="button" id="mediaFolder">Folder…</button><button onclick="actions.close()">Cancel</button></div><p id="mediaStatus" role="status"></p>');
-  $('mediaFolder').onclick=()=>{const slot=+$('mediaSlot').value;close();pickLocalFolder(kind,slot);};
-  $('mediaApply').onclick=()=>{const files=Array.from($('mediaFile').files),file=files[0],slot=+$('mediaSlot').value,url=$('mediaURL')?.value.trim();if(file&&url){$('mediaStatus').textContent='Choose either a file or a YouTube URL.';return}if(url){const parsed=parseYouTube(url);if(!parsed){$('mediaStatus').textContent='Enter a YouTube video URL or 11-character video ID.';return}loadYouTube(slot,parsed);return}if(!file){$('mediaStatus').textContent=isVideo?'Enter a YouTube URL or choose a file first.':'Choose a file first.';return}if(files.length>1){close();void loadFolderFiles(kind,slot,files);return;}if(!isVideo&&slot>=factoryPadCount){loadLoop(slot-factoryPadCount,file,()=>{close();renderAll();toast('Loaded '+audioLetters[slot]);},msg=>$('mediaStatus').textContent=msg);return;}loadMedia(kind,slot,file)};
+function publicRemoteSpec(value,mediaChoice='auto',kind='audio'){
+ let direct=null;try{const u=new URL(value);if(value.length<=2048&&u.protocol==='https:'&&!u.username&&!u.password)direct=u.href;}catch{}
+ if(!direct)throw Error('Use a public HTTPS media file link.');
+ const u=new URL(direct);
+ if(/(?:^|\.)video\.nie\.edu\.sg$/i.test(u.hostname)&&u.pathname.startsWith('/media/'))throw Error('This is a Kaltura player page, not a direct video file. Ask the host for a public direct MP4 or supported embed link.');
+ if(/\/ks\//i.test(u.pathname)||Array.from(u.searchParams.keys()).some(k=>/^(?:ks|token|access_token|signature|x-amz-signature|x-goog-signature)$/i.test(k)))throw Error('Use a public media link without a session or signing token. These URLs expire and must not be shared.');
+ const media=mediaChoice==='auto'?(nativeMediaType({name:u.pathname})||(kind==='video'?'video':'audio')):mediaChoice;
+ if(!['audio','video'].includes(media))throw Error('Choose Audio or Video.');
+ return {kind:'stream',media,name:window.ripperSoundDrop.remoteName(direct),src:direct};
+}
+async function loadPublicRemotePad(kind,index,raw,choice,guard=()=>true){
+ if(barRun||window.ripperRecorder?.isBusy())throw Error('Stop song playback or recording before loading media.');
+ const isVideo=kind==='video',prior=isVideo?videoDecks[index]:window.ripperSoundDrop.item(index),grid=state.grid;
+ const spec=publicRemoteSpec(raw,choice,kind);
+ const item=await window.ripperSoundDrop.open(spec,isVideo?'V'+(index+1):audioLetters[index]);
+ if(!guard()||grid!==state.grid||prior!==(isVideo?videoDecks[index]:window.ripperSoundDrop.item(index))||barRun||window.ripperRecorder?.isBusy()){
+  disposeMedia(item);return false;
+ }
+ checkpoint();
+ if(isVideo)window.ripperSoundDrop.installVideo(index,item);
+ else{
+  stopSound(index);window.ripperSoundDrop.install([item]);state.audioCues[index].fill(0);state.soundModes[index]={bpm:120,loop:false,stretch:false};if(index>=factoryPadCount)state.loopMix[index-factoryPadCount].bpm=120;
+  renderAll();if(state.view==='mixer')renderMix();
+ }
+ window.ripperDraft?.changed();return true;
+}
+function chooseMedia(kind,initialSlot=state.source,initialURL=''){
+ const isVideo=kind==='video',count=isVideo?4:audioLetters.length;
+ dialog(isVideo?'Load number pad (audio / video)':'Load letter pad (audio / video)',
+  '<p class="muted">Choose a local file or stream directly from a public HTTPS audio/video file URL. '+(isVideo?'YouTube links also work.':'To use YouTube, choose a numbered pad.')+' Nothing uploads.</p>'+
+  '<label for="mediaSlot">Slot</label><select id="mediaSlot">'+Array.from({length:count},(_,i)=>'<option value="'+i+'"'+(i===initialSlot?' selected':'')+'>'+slotLabel(kind,i)+'</option>').join('')+'</select>'+
+  '<label for="mediaURL">'+(isVideo?'YouTube or direct media URL':'Direct media URL')+'</label><input id="mediaURL" type="text" inputmode="url" placeholder="https://…/clip.mp4"><label for="mediaURLType">Media type</label><select id="mediaURLType"><option value="auto">Auto</option><option value="video">Video</option><option value="audio">Audio</option></select><button type="button" class="primary" id="mediaApplyURL">Load URL</button><p class="tiny muted">Public file URL, not a webpage or private/signed link. The media host must permit browser access.</p>'+
+  '<label for="mediaFile">Local media file(s)</label><input id="mediaFile" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.ogg,.flac,.m4a,.mp4,.webm,.mov,.m4v">'+
+  '<div class="row" style="margin-top:13px"><button class="primary" id="mediaApply">Load file(s)</button><button type="button" id="mediaFolder">Folder…</button><button onclick="actions.close()">Cancel</button></div><p id="mediaStatus" role="status"></p>');
+ const field=$('mediaURL'),apply=$('mediaApplyURL'),status=$('mediaStatus');field.value=initialURL;
+ const alive=()=>$('mediaApplyURL')===apply&&$('dialog').open;
+ apply.onclick=async()=>{
+  const url=field.value.trim(),slot=+$('mediaSlot').value,choice=$('mediaURLType').value;
+  if(!url){status.textContent='Paste a public direct media URL first.';return;}
+  if($('mediaFile').files.length){status.textContent='Choose either a file or a URL.';return;}
+  const yt=parseYouTube(url);
+  if(yt){if(!isVideo){status.textContent='YouTube currently uses numbered video pads.';return;}loadYouTube(slot,yt);return;}
+  if(apply.disabled)return;apply.disabled=true;const fileApply=$('mediaApply'),folder=$('mediaFolder');fileApply.disabled=folder.disabled=true;status.textContent='Checking stream…';
+  try{if(await loadPublicRemotePad(kind,slot,url,choice,alive)){close();toast('Stream loaded · '+slotLabel(kind,slot));}}catch(err){if(alive())status.textContent=err.message;}
+  finally{if(alive())apply.disabled=fileApply.disabled=folder.disabled=false;}
+ };
+ field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply.click()}};
+ $('mediaFolder').onclick=()=>{const slot=+$('mediaSlot').value;close();pickLocalFolder(kind,slot);};
+ $('mediaApply').onclick=()=>{const files=Array.from($('mediaFile').files),file=files[0],slot=+$('mediaSlot').value,url=field.value.trim();if(file&&url){status.textContent='Choose either a file or a URL.';return}if(url){apply.click();return}if(!file){status.textContent='Enter a URL or choose a file first.';return}if(files.length>1){close();void loadFolderFiles(kind,slot,files);return;}if(!isVideo&&slot>=factoryPadCount){loadLoop(slot-factoryPadCount,file,()=>{close();renderAll();toast('Loaded '+audioLetters[slot]);},msg=>$('mediaStatus').textContent=msg);return;}loadMedia(kind,slot,file)};
+ if(initialURL)field.focus();
 }
 const pendingSlotLoads=new Map();
 function beginSlotLoad(kind,index,direct){
@@ -4905,7 +4973,7 @@ function acceptsMediaFile(kind,file){
 }
 function linkActions(i){
  const n=i+1, canCopy=videoDecks[i]?.kind==='youtube';
- return '<div class="slot-link-actions"><button type="button" class="small" data-slot-paste="'+i+'" aria-label="Paste YouTube URL into Video '+n+'">Paste URL</button><button type="button" class="small" data-slot-copy="'+i+'" title="'+(canCopy?'Copy this YouTube link':'No YouTube link in this slot')+'" aria-label="Copy YouTube URL from Video '+n+'" '+(canCopy?'':'disabled')+'>Copy URL</button></div>';
+ return '<div class="slot-link-actions"><button type="button" class="small" data-slot-paste="'+i+'" aria-label="Paste media URL into Video '+n+'">Paste URL</button><button type="button" class="small" data-slot-copy="'+i+'" title="'+(canCopy?'Copy this YouTube link':'No YouTube link in this slot')+'" aria-label="Copy YouTube URL from Video '+n+'" '+(canCopy?'':'disabled')+'>Copy URL</button></div>';
 }
 function syncLinkActions(){
  document.querySelectorAll('[data-slot-copy]').forEach(b=>{
@@ -5012,7 +5080,7 @@ document.addEventListener('drop',e=>{
 });
 document.addEventListener('click',async e=>{
  const paste=e.target.closest?.('[data-slot-paste]'), copy=e.target.closest?.('[data-slot-copy]');
- if(paste){showSlotLink(paste,+paste.dataset.slotPaste);return;}
+ if(paste){chooseMedia('video',+paste.dataset.slotPaste);$('mediaURL')?.focus();return;}
  if(!copy)return;
  const i=+copy.dataset.slotCopy, entry=videoDecks[i];
  if(entry?.kind!=='youtube')return;
@@ -5052,7 +5120,7 @@ function loadMedia(kind,index,file,direct=false){
     if(settled)return;settled=true;cleanup();
     if(!tx.active()){el.removeAttribute('src');el.load();URL.revokeObjectURL(url);tx.finish();return}
     const prior=bank[index];disposeMedia(prior);
-    bank[index]={kind:'file',el,url,timedLocalWav:kind==='audio'&&media==='audio'&&localWavBytes(file,file.name)};
+    bank[index]={kind:'file',el,url,sourceFile:file,timedLocalWav:kind==='audio'&&media==='audio'&&localWavBytes(file,file.name)};
     if(kind==='video'){bank[index].manualTempo=relinking&&sources[index].labManualPending===true;sources[index].labManualPending=false;}
     if(kind==='video'){if(!relinking)state.videoLoopBars[index]=0;sources[index].name=safeName(file.name);sources[index].detail=media==='audio'?'Local audio':'Local video';sources[index].duration=el.duration;sources[index].thumb='';focusSourceCues(index);if(!relinking){state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v)}applyVideoTempo(index);syncMediaMix()}
     else {missingLocalAudio.delete(index);samples[index]=safeName(file.name);if(!relinking)state.audioCues[index].fill(0);syncAudioBank()}
@@ -9110,7 +9178,7 @@ function setupCloudShelf(){
   own.hidden=bank.value!=='own';const q=search.value.trim().toLowerCase();
   let entries=bank.value==='own'?ownItems:(bankLists[+bank.value]?.ids||[]).map(id=>({id,name:bankAsset(id)?.name||id}));
   entries=entries.filter(x=>x.name.toLowerCase().includes(q));
-  list.replaceChildren();if(!entries.length){list.textContent=bank.value==='own'?'Add public direct audio links below.':'No matching samples.';return}
+  list.replaceChildren();if(!entries.length){list.textContent=bank.value==='own'?'Add public direct audio or video links below.':'No matching samples.';return}
   for(const entry of entries){
    const b=document.createElement('button');b.type='button';b.draggable=true;b.className='cloud-shelf-item';b.textContent=entry.name;b.title='Drag to any sound A–X, or click to load into '+audioLetters[+target.value];
    b.ondragstart=e=>{active=entry;e.dataTransfer.setData('application/x-ripper-shelf','ripper');e.dataTransfer.effectAllowed='copy'};
