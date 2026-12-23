@@ -415,7 +415,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 <nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button type="button" class="small" id="studioVideoDock" aria-pressed="false" title="Move the output preview above the Inspector">Video: center</button><button type="button" class="small" id="studioLowFi" aria-pressed="false" title="Low-Fi mode: single video preview, reduced rendering, single video; YouTube controls stream quality">Low-Fi Off</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
- <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button><button type="button" class="small" id="betaStarterVideos">Load starter videos</button><a class="tiny muted" href="./ripper-beta-video-credits.txt" target="_blank" rel="noopener">Starter video credits</a></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
+ <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button><button type="button" class="small" id="betaStarterVideos">Load starter videos</button><button type="button" class="small" id="betaTestSources">AV test signals</button><a class="tiny muted" href="./ripper-beta-video-credits.txt" target="_blank" rel="noopener">Starter video credits</a></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
  <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads or lanes</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
  <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Name current pattern</button></div>
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
@@ -1520,6 +1520,7 @@ const localCueImages=new Map(),safeCueImages=new Map(),normalCueImages=new Map()
 function imageDescriptor(n){return state.imageCues[n-1]||null;}
 function imageSrc(d){
  const i=animalCueIndex(d);if(i>=0)return new URL(animalCueFile(i),location.href).href;
+ if(d?.kind==='url'&&d.url===animalCueBase+'beta-tv-test-card.png')return new URL('beta-tv-test-card.png',location.href).href;
  return d?.kind==='url'?d.url:d?.kind==='file'?localCueImages.get(d.id)?.url:null;
 }
 function imageIssue(key,message){if(!imageErrors.has(key)){imageErrors.add(key);toast(message)}}
@@ -1590,10 +1591,11 @@ function attachLocalCueImage(n,file,fit='contain'){
 function renderImageLaneCue(){
  const lane=state.lane,n=editorImage()||1,panel=$('laneAudioCuePanel'),d=imageDescriptor(n),fit=d?.fit||'contain';
  $('cueCard').style.setProperty('--deck','#bce9ff');$('cueSource').textContent='IMG';$('cueSource').style.color='#bce9ff';$('cueTitle').textContent='Image instrument · pad '+laneKeys[lane];
- panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(n===i+1?'active ':'')+(state.imageCues[i]?'marked':'')+'" data-image-paint="'+(i+1)+'" title="'+catalogEscape(animalCueIndex(state.imageCues[i])>=0?animalCueNames[animalCueIndex(state.imageCues[i])]:'Image cue '+(i+1))+'">'+(i+1)+'</button>').join('')+'</div><p class="tiny muted">8 image cues. Paste a direct image URL or drop an image file. Paint consecutive steps to hold it.</p>'+ (animalCueIndex(d)>=0?'<p><strong>'+animalCueNames[animalCueIndex(d)]+'</strong> · reusable example</p>':'')+'<div class="cue-detail-row"><button type="button" id="animalCueLoad">Load 8 animal examples</button><a href="ripper-beta-image-credits.txt" target="_blank" rel="noopener">Photo credits</a></div><label>Image URL <input id="imageCueURL" maxlength="2048" placeholder="https://…" value="'+catalogEscape(d?.kind==='url'?d.url:'')+'"></label><div class="cue-detail-row"><button type="button" id="imageCueSet">Set URL</button><button type="button" id="imageCuePreview">▷ Preview cue '+n+'</button><button type="button" id="imageCueClear">Clear</button></div><div id="imageCueDrop" tabindex="0" role="button" title="Drop a file, or click to choose" style="border:1px dashed #7ab8ca;padding:10px;margin:6px 0;cursor:pointer">'+(d?.kind==='file'?catalogEscape(d.name)+(imageSrc(d)?' · local':' · relink required'):'Drop an image or click to choose a file')+'</div><input hidden type="file" id="imageCueFile" accept="image/*"><label>Scale <select id="imageCueFit"><option value="contain">Fit whole image</option><option value="cover">Fill / crop</option></select></label><p class="tiny muted">Public URL cues travel with shared remixes; don’t paste private or signed links. Local images need relinking after reload. Some sites block direct display or canvas export.</p>';
+ panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(n===i+1?'active ':'')+(state.imageCues[i]?'marked':'')+'" data-image-paint="'+(i+1)+'" title="'+catalogEscape(animalCueIndex(state.imageCues[i])>=0?animalCueNames[animalCueIndex(state.imageCues[i])]:'Image cue '+(i+1))+'">'+(i+1)+'</button>').join('')+'</div><p class="tiny muted">8 image cues. Paste a direct image URL or drop an image file. Paint consecutive steps to hold it.</p>'+ (animalCueIndex(d)>=0?'<p><strong>'+animalCueNames[animalCueIndex(d)]+'</strong> · reusable example</p>':'')+'<div class="cue-detail-row"><button type="button" id="animalCueLoad">Load 8 animal examples</button><button type="button" id="tvCardLoad">TV test card</button><a href="ripper-beta-image-credits.txt" target="_blank" rel="noopener">Photo credits</a></div><label>Image URL <input id="imageCueURL" maxlength="2048" placeholder="https://…" value="'+catalogEscape(d?.kind==='url'?d.url:'')+'"></label><div class="cue-detail-row"><button type="button" id="imageCueSet">Set URL</button><button type="button" id="imageCuePreview">▷ Preview cue '+n+'</button><button type="button" id="imageCueClear">Clear</button></div><div id="imageCueDrop" tabindex="0" role="button" title="Drop a file, or click to choose" style="border:1px dashed #7ab8ca;padding:10px;margin:6px 0;cursor:pointer">'+(d?.kind==='file'?catalogEscape(d.name)+(imageSrc(d)?' · local':' · relink required'):'Drop an image or click to choose a file')+'</div><input hidden type="file" id="imageCueFile" accept="image/*"><label>Scale <select id="imageCueFit"><option value="contain">Fit whole image</option><option value="cover">Fill / crop</option></select></label><p class="tiny muted">Public URL cues travel with shared remixes; don’t paste private or signed links. Local images need relinking after reload. Some sites block direct display or canvas export.</p>';
  panel.querySelectorAll('[data-image-paint]').forEach(b=>b.onclick=()=>setPaint('IM'+b.dataset.imagePaint));
  const url=$('imageCueURL'),select=$('imageCueFit'),drop=$('imageCueDrop'),file=$('imageCueFile');select.value=fit;
  $('animalCueLoad').onclick=()=>{if(state.imageCues.some((x,i)=>x&&animalCueIndex(x)!==i)&&!confirmInEditor('Replace all eight image cues with animal examples?'))return;checkpoint();state.imageCues=defaultAnimalCues();prepareImageCues();refreshImageCue();renderCue();renderInspector();window.ripperDraft?.changed();};
+ $('tvCardLoad').onclick=()=>putImageCue(n,{kind:'url',url:animalCueBase+'beta-tv-test-card.png',fit:'contain'});
  $('imageCueSet').onclick=()=>{const v=url.value.trim();if(!validImageURL(v)){toast('Use a direct public http(s) image URL.');return;}putImageCue(n,{kind:'url',url:v,fit:select.value});};
  url.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('imageCueSet').click()}};
  $('imageCuePreview').onclick=()=>previewImageCue(lane,n);$('imageCueClear').onclick=()=>putImageCue(n,null);
@@ -4544,7 +4546,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 const slotLabel=(kind,i)=>kind==='video'?String(i+1).padStart(2,'0'):String.fromCharCode(65+i);
 const safeName=n=>n.slice(0,100).replace(/[<>"'&`]/g,'_');
 function validAgentRef(v){
- return v?.kind==='agent'&&typeof v.id==='string'&&/^(?:(?:pocket|flood|fault)-agent|video-chop-demo|beta-starter)-[1-4]$/.test(v.id)&&typeof v.title==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(v.title);
+ return v?.kind==='agent'&&typeof v.id==='string'&&/^(?:(?:pocket|flood|fault)-agent|video-chop-demo|beta-starter|beta-test-signal)-[1-4]$/.test(v.id)&&typeof v.title==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(v.title);
 }
 function makeAgentVideo(ref){
  if(!validAgentRef(ref))throw Error('Unknown agent clip.');
@@ -10054,4 +10056,28 @@ document.addEventListener('DOMContentLoaded',()=>mount(document,document.querySe
 #matrix .layer-drop-target,.layer-chip.layer-drop-target{outline:2px solid #ffdf71!important;background:#584320!important;box-shadow:inset 0 0 0 1px #fff}
 .layer-dragging{opacity:.55}
 </style>
+<script>
+(()=>{
+ const by=id=>document.getElementById(id);
+ by('betaTestSources').onclick=()=>dialog('AV test signals','<p class="tiny muted">Choose a video slot. This replaces only that slot, not the notes or drum kit.</p><label>Replace source <select id="betaTestSlot">'+Array.from({length:4},(_,i)=>'<option value="'+i+'"'+(i===state.source?' selected':'')+'>Video '+(i+1)+'</option>').join('')+'</select></label><div class="row"><button id="betaTestLocal" type="button">Local 120 BPM sync test</button><button id="betaTestYouTube" type="button">YouTube beep + flash reference</button></div><p class="tiny muted">The local MP4 flashes with a 1 kHz beep every half second. The YouTube reference is the same clip used in earlier testing. <a href="./beta-tv-test-card.png" target="_blank" rel="noopener">View TV test card</a> (also available in IMG cues).</p>');
+ document.addEventListener('click',async e=>{
+  if(!['betaTestLocal','betaTestYouTube'].includes(e.target?.id))return;
+  if(window.ripperRecorder?.isBusy()){toast('Finish recording before replacing a video.');return;}
+  const index=+by('betaTestSlot').value,prior=videoDecks[index];
+  if(e.target.id==='betaTestYouTube'){
+   close();await loadYouTube(index,{id:'__2KL_YuFYA',start:0},true);return;
+  }
+  e.target.disabled=true;
+  const item=makeAgentVideo({kind:'agent',id:'beta-test-signal-1',title:'TV Sync Test 120 BPM'});
+  try{
+   await item.ready;
+   if(videoDecks[index]!==prior||window.ripperRecorder?.isBusy()){disposeMedia(item);return;}
+   item.name='TV Sync Test 120 BPM';checkpoint();window.ripperSoundDrop.installVideo(index,item,false,false);
+   sources[index].detail='Local reference · 120 BPM';sources[index].bpm=120;
+   for(const [lane,src] of state.assign.entries())if(src===index){state.pos[lane]=0;state.cueOverrides[lane]=Array.from({length:10},(_,i)=>i<8?i*2:null);state.cueFractions[lane]=Array(10).fill(null);}
+   syncMediaMix();renderAll();close();window.ripperDraft?.changed();toast('Sync test loaded · select 120 BPM to match the metronome.');
+  }catch(err){disposeMedia(item);toast(err.message||'Test video could not load.');}
+ });
+})();
+</script>
 </body></html>
