@@ -2064,6 +2064,7 @@ function reassignLaneVideo(lane,next,record=true){
 // A single edit journal for both Sequence and Arrange; UI focus and transport ticks are not edits.
 const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','textCues','imageCues','geometryCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
 const journalObjects=new WeakMap();let journalObjectId=0,journalBaseline=null,journalReady=false,journalTimer=0;
+let rhythmPreviewActive=false,finishRhythmPreview=null;
 function journalMediaId(item){if(!item||typeof item!=='object')return 0;if(!journalObjects.has(item))journalObjects.set(item,++journalObjectId);return journalObjects.get(item)}
 function snapshot(){
  const edit={};for(const k of journalFields)edit[k]=state[k];
@@ -2071,7 +2072,7 @@ function snapshot(){
 }
 function journalPush(stack,value){if(stack.at(-1)!==value)stack.push(value);if(stack.length>40)stack.shift()}
 function journalObserve(){
- if(!journalReady||barRun)return false;
+ if(!journalReady||barRun||rhythmPreviewActive)return false;
  const current=snapshot();
  if(!journalBaseline){journalBaseline=current;return false}
  if(current===journalBaseline)return false;
@@ -3053,12 +3054,13 @@ function mutate(){checkpoint();for(let i=0;i<14;i++){let r=Math.floor(Math.rando
 function randomCue(){const duration=sources[state.assign[state.lane]].duration;if(!duration){toast('Load a video before setting its cues');return}setCueAt(Math.random()*Math.max(0,duration-.08));toast('Randomized cue '+state.segment+' on lane '+laneKeys[state.lane])}
 function randomAll(){checkpoint();state.cueFractions=emptyCueFractions();state.pos=state.pos.map(()=>Math.random()*100);state.cueOverrides=state.cueOverrides.map(()=>Array(10).fill(null));renderAll();toast('All lane cue positions randomized')}
 function dialog(title,html){
+ if(finishRhythmPreview)finishRhythmPreview(false);
  const panel=$('dialog');
  if(editorPop&&!panel.open)moveEditorDialog(panel,editorPop.doc.hasFocus()?editorPop.doc:null);
  $('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;
  if(!panel.open)panel.showModal();
 }
-function close(){$('dialog').close()}
+function close(){if(finishRhythmPreview)finishRhythmPreview(false);$('dialog').close()}
 
 function preset(p){
  if(p===VIDEO_STARTER){
@@ -3965,7 +3967,7 @@ function localProjectAction(action,value){
    const db=open.result;let tx,op,result=[];
    try{
     tx=db.transaction('projects',['put','delete'].includes(action)?'readwrite':'readonly');const store=tx.objectStore('projects');
-    if(action==='list'){op=store.openCursor();op.onsuccess=()=>{const cursor=op.result;if(cursor){const {id,name,updated,size}=cursor.value;result.push({id,name,updated,size});cursor.continue();}}}
+    if(action==='list'){op=store.openCursor();op.onsuccess=()=>{const cursor=op.result;if(cursor){const {id,name,updated,size,missing}=cursor.value;result.push({id,name,updated,size,missing:Array.isArray(missing)?missing:[]});cursor.continue();}}}
     else if(action==='put')op=store.put(value);
     else if(action==='delete')op=store.delete(value);
     else op=store.get(value);
@@ -3976,6 +3978,10 @@ function localProjectAction(action,value){
  });
 }
 function localProjectName(value){return String(value??'').trim().slice(0,80)||'Untitled song'}
+function localProjectSavedMessage(rec,preservedOriginal=false){
+ const missing=rec.missing||[];
+ return missing.length?'Saved '+rec.name+' · Relink '+missing.join(', ')+' when available.'+(preservedOriginal?' Original save kept intact.':' All available media saved.'):'Saved locally · '+rec.name;
+}
 function localProjectButtons(){
  const label=activeLocalProject?'Save local · '+activeLocalProject.name:'Save local';
  const b=$('localSave');if(b){b.textContent=label;b.title=activeLocalProject?'Update '+activeLocalProject.name+' in this browser (including samples)':'Save a named song with samples in this browser';b.title+=' · Ctrl+Shift+S';b.disabled=localProjectBusy;}
@@ -3987,13 +3993,17 @@ async function saveLocalProject(name,id=null){
  localProjectBusy=true;localProjectButtons();
  try{
   const archive=await buildArchive(true),missing=archive.missingSlots||[];
-  if(missing.length)throw Error('Relink '+missing.join(', ')+' before saving. Your previous local save was not replaced.');
-  // The archive stores audio/video bytes; images currently retain their local cue reference only.
-  const rec={id:id||crypto.randomUUID().replaceAll('-',''),name:localProjectName(name),updated:Date.now(),size:archive.size,archive};
+  // A partial archive preserves the song and its missing-slot markers. Never
+  // replace a more complete prior save with one that has additional missing assets.
+  const previous=id&&missing.length?await localProjectAction('get',id):null;
+  const priorMissing=Array.isArray(previous?.missing)?previous.missing:[];
+  const preservedOriginal=!!(previous&&missing.some(slot=>!priorMissing.includes(slot)));
+  const label=localProjectName(name);
+  const rec={id:preservedOriginal?crypto.randomUUID().replaceAll('-',''):(id||crypto.randomUUID().replaceAll('-','')),name:preservedOriginal?localProjectName(label.slice(0,67)+' (partial)'):label,updated:Date.now(),size:archive.size,archive,missing:[...missing]};
   await localProjectAction('put',rec);
   activeLocalProject={id:rec.id,name:rec.name};
-  toast('Saved locally · '+rec.name);
-  return rec;
+  toast(localProjectSavedMessage(rec,preservedOriginal));
+  return {...rec,preservedOriginal};
  }finally{localProjectBusy=false;localProjectButtons()}
 }
 async function openLocalProject(id,guard){
@@ -4010,14 +4020,14 @@ async function openLocalProject(id,guard){
   if(!data.song)throw Error('Local save does not contain a song.');
   if(!stable())return false;
   if(!await installArchive(data,true,stable))return false;
-  activeLocalProject={id:rec.id,name:rec.name};switchView('sequence',true);close();toast('Opened local project · '+rec.name);
+  activeLocalProject={id:rec.id,name:rec.name};switchView('sequence',true);close();toast('Opened local project · '+rec.name+(data.missing.length?' · Relink '+data.missing.join(', '):''));
   return true;
  }finally{localProjectBusy=false;localProjectButtons()}
 }
 function localProjectDialog(saveFirst=false){
  if(localProjectBusy)return;
  dialog('Local songs',
- '<p class="tiny muted">Save the song, arrangement and local audio/video files in this browser. Linked media stays linked. Nothing uploads. Local image cues still require relinking. Keep a downloaded archive as a backup.</p>'+
+ '<p class="tiny muted">Save the song, arrangement and local audio/video files in this browser. Linked media stays linked. Nothing uploads. Local image cues still need relinking. Missing media does not block saving; any more complete previous save is kept. Keep a downloaded archive as a backup.</p>'+
  '<div class="row"><input id="localSongName" aria-label="Local song name" maxlength="80" placeholder="Song name"><button id="localSongSaveAs" class="primary" type="button">Save as new</button><button id="localSongUpdate" type="button">Save current</button></div>'+
  '<p id="localSongStatus" role="status" class="muted"></p><div id="localSongList" class="bar-saved-list" aria-label="Saved local songs"></div>');
  const name=$('localSongName'),list=$('localSongList'),status=$('localSongStatus'),save=$('localSongSaveAs'),update=$('localSongUpdate');
@@ -4032,14 +4042,14 @@ function localProjectDialog(saveFirst=false){
    list.replaceChildren();if(!records.length)list.textContent='No named local songs saved yet.';
    for(const rec of records){
     const row=document.createElement('div');row.className='bar-saved-row';
-    const title=document.createElement('span');title.textContent=rec.name+' · '+new Date(rec.updated).toLocaleString()+' · '+(rec.size/1048576).toFixed(1)+' MB';
+    const title=document.createElement('span');title.textContent=rec.name+' · '+new Date(rec.updated).toLocaleString()+' · '+(rec.size/1048576).toFixed(1)+' MB'+(rec.missing?.length?' · Relink '+rec.missing.join(', '):'');
     const b=document.createElement('button');b.type='button';b.textContent='Open';b.setAttribute('aria-label','Open '+rec.name);b.onclick=async()=>{if(localProjectBusy)return;say('Opening…');try{await openLocalProject(rec.id,alive)}catch(e){say(e.message)}};
     const del=document.createElement('button');del.type='button';del.textContent='Delete';del.className='danger small';del.setAttribute('aria-label','Delete '+rec.name);del.onclick=async()=>{if(localProjectBusy||!confirmInEditor('Delete local save “'+rec.name+'”?'))return;try{await localProjectAction('delete',rec.id);if(activeLocalProject?.id===rec.id){activeLocalProject=null;localProjectButtons();update.hidden=true}await refresh();say('Deleted local save.')}catch(e){say(e.message)}};
     row.append(title,b,del);list.append(row);
    }
   }catch(e){say(e.message)}
  };
- const run=async id=>{if(localProjectBusy)return;save.disabled=update.disabled=true;say('Packing local files…');try{const rec=await saveLocalProject(name.value,id);if(rec&&alive()){name.value=rec.name;update.hidden=false;say('Saved '+rec.name+' · '+(rec.size/1048576).toFixed(1)+' MB.');await refresh()}}catch(e){say(e.message)}finally{save.disabled=update.disabled=false}};
+ const run=async id=>{if(localProjectBusy)return;save.disabled=update.disabled=true;say('Packing local files…');try{const rec=await saveLocalProject(name.value,id);if(rec&&alive()){name.value=rec.name;update.hidden=false;say(localProjectSavedMessage(rec,rec.preservedOriginal));await refresh()}}catch(e){say(e.message)}finally{save.disabled=update.disabled=false}};
  save.onclick=()=>run(null);update.onclick=()=>run(activeLocalProject?.id||null);void refresh();
  if(saveFirst){name.focus();name.select()}
 }
@@ -4176,7 +4186,7 @@ function draftBegin(){
 }
 function draftSave(){
  draftTimer=0;
- if(!journalReady||barRun||draftIdentity()!==draftScope||draftPending)return;
+ if(!journalReady||barRun||rhythmPreviewActive||draftIdentity()!==draftScope||draftPending)return;
  try{
  const session=capture(),comparable=projectComparable(session);
  if(comparable===draftBaseline)return;
@@ -7194,7 +7204,7 @@ function rhythmLaneSelection(){
  }
  const count=rhythmSelected.size,generate=$('generate'),select=$('rhythmSelectAll'),groove=$('grooveButton');
  if(groove){const profiles=barRun?barRun.frame?.entry?.set?.grooves:state.grooves,n=normalizeGrooves(profiles).filter(Boolean).length;groove.textContent='Groove'+(n?' · '+n+'/16':'');groove.classList.toggle('active',n>0);groove.disabled=!!barRun;groove.title='Groove templates · global or selected lanes'+(count?' ('+count+' selected)':'');}
- if(generate){generate.textContent=count?'⤨ Generate · '+count+' lane'+(count===1?'':'s'):'⤨ Generate · A–X';generate.title=count?'Generate into selected lanes; keep their assigned sources':'No selected lanes: generate a complete audio beat from the A–X sample pool';generate.disabled=!!barRun}
+ if(generate){generate.textContent=count?'⤨ Generate · '+count+' lane'+(count===1?'':'s'):'⤨ Generate · Drums';generate.title=count?'Generate into selected lanes; keep their assigned sources':'No selected lanes: use existing drum lanes A–F only';generate.disabled=!!barRun}
  if(select){select.textContent=count?'Clear '+count+' selected':'Select all lanes';select.title=count?'Clear rhythm lane selection':'Select all 16 sequencer lanes for rhythm generation';select.disabled=!!barRun;}
 }
 function rhythmToggleLane(lane,shift=false){
@@ -7244,43 +7254,29 @@ function rhythmReady(){
  if(window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()){toast('Finish recording before generating rhythms.');return false}
  return true;
 }
+function rhythmDrumBrush(brush){
+ const letter=soundBrush(brush),i=audioLetters.indexOf(letter);
+ return i>=0&&i<factoryPadCount&&rackDrumAudio(i)?letter:null;
+}
+function rackDrumAudio(i){return audioBank[i]?.el?.tagName!=='VIDEO'&&!needsAudioRelink(i);}
 function rhythmAudioLanes(){
  return Array.from({length:16},(_,i)=>i).filter(i=>{
   if(lanePresetLocked(i)||state.mutes[i])return false;
-  const row=state.grid[i],hasNotes=row.some(Boolean),allAudio=row.every(v=>!v||audioStep(v));
-  return allAudio&&!visualCue(savedLaneBrush(i))&&!masterFxCue(savedLaneBrush(i))&&(Boolean(soundBrush(savedLaneBrush(i)))||!hasNotes&&i>=4);
+  const row=state.grid[i];
+  // Default generation only edits lanes already routed to A–F, and leaves
+  // lanes with any video, FX, or G–X notes entirely untouched.
+  return Boolean(rhythmDrumBrush(savedLaneBrush(i)))&&row.every(v=>!v||Boolean(rhythmDrumBrush(v)));
  });
 }
-function rhythmLoadedExtra(){
- return Array.from(audioLetters.slice(6)).filter((_,i)=>Boolean(loopDecks[i]||pendingClassic[i]));
-}
-// A–X mode uses the six intended drum roles and adds occasional backing samples from the loaded
-// wider bank. It does NOT reassign a deck or overwrite existing video/FX notes.
 function rhythmAudioPlan(profile){
- const available=rhythmAudioLanes(), remaining=new Set(available), plan=[];
- const take=letter=>{
-  const match=[...remaining].find(i=>soundBrush(savedLaneBrush(i))===letter)??[...remaining][0];
-  if(match!=null)remaining.delete(match);
-  return match;
- };
- for(let r=0;r<6;r++){
-  if(!profile.roles[r]?.length)continue;
-  const letter=audioLetters[r],lane=take(letter);
-  if(lane!=null)plan.push({lane,brush:letter+'1',role:r,hits:profile.roles[r]});
- }
- const pool=rhythmLoadedExtra().sort(()=>0); // stable pool; rotate using the chosen profile
- let seed=0;for(const c of profile.name)seed=(seed*31+c.charCodeAt(0))>>>0;
- if(pool.length){const n=seed%pool.length;pool.push(...pool.splice(0,n));}
- // At most six extra voices, one sparse cue per bar. All loaded G–X are eligible.
- for(let k=0;k<Math.min(6,pool.length)&&remaining.size;k++){
-  const letter=pool[k],lane=take(letter),role=rhythmAvailableRole(profile,3+k%3);
-  const hits=profile.roles[role].filter((v,i,a)=>a.findIndex(x=>Math.floor(x/16)===Math.floor(v/16))===i)
-    .filter((v,i)=>((Math.floor(v/16)+k)%3===0)||k<2);
-  if(hits.length&&lane!=null)plan.push({lane,brush:letter+'1',role,hits});
+ const available=rhythmAudioLanes(),plan=[];
+ for(const lane of available){
+  const letter=rhythmDrumBrush(savedLaneBrush(lane)),role=audioLetters.indexOf(letter);
+  if(profile.roles[role]?.length)plan.push({lane,brush:letter+'1',role,hits:profile.roles[role]});
  }
  return {available,plan};
 }
-function rhythmApply(profile,lanes,roles,scope='full'){
+function rhythmApply(profile,lanes,roles,scope='full',previewOnly=false){
  if(!profile||!rhythmReady())return false;
  const start=scope==='range'?state.rangeStart:0,length=scope==='range'?state.range:SEQUENCE_STEPS;
  let plan,replace;
@@ -7295,9 +7291,9 @@ function rhythmApply(profile,lanes,roles,scope='full'){
   });
  }else{
   const result=rhythmAudioPlan(profile);plan=result.plan;replace=result.available;
-  if(!plan.length){toast('No available audio lanes. Select the lanes you want to generate into.');return false;}
+  if(!plan.length){toast('No available drum lanes. Assign a lane to A–F or explicitly select the lanes to generate into.');return false;}
  }
- checkpoint();
+ if(!previewOnly)checkpoint();
  for(const lane of replace){
   // Retain meaningful routing on empty lanes; leave other ranges intact.
   keepLaneBrush(lane);
@@ -7314,13 +7310,13 @@ function rhythmApply(profile,lanes,roles,scope='full'){
  if(!inlineEditing())state.pattern=profile.name;
  renderAll();
  const used=plan.map(p=>p.lane+1);
- toast(profile.name+' · '+used.length+' lanes · Undo available');
+ if(!previewOnly)toast(profile.name+' · '+used.length+' lanes · Undo available');
  return true;
 }
 function openRhythmGenerator(){
  if(!rhythmReady())return;
  const lanes=[...rhythmSelected].sort((a,b)=>a-b),groups=[...new Set(rhythmBank.map(p=>p.group))].sort();
- dialog('Generate rhythm · '+(lanes.length?lanes.length+' selected lane'+(lanes.length===1?'':'s'):'A–X audio pool'),
+ dialog('Generate rhythm · '+(lanes.length?lanes.length+' selected lane'+(lanes.length===1?'':'s'):'Existing drum pads A–F'),
   '<p id="rhythmScopeNote" class="muted"></p><div class="rhythm-form">'+
   '<label>Style group<select id="rhythmGroup"><option value="">All styles</option></select></label>'+
   '<label>Find rhythm<input id="rhythmSearch" type="search" placeholder="Jungle, Dembow, Trap…"></label>'+
@@ -7328,34 +7324,55 @@ function openRhythmGenerator(){
   '<div class="row"><button id="rhythmRandom">⚄ Random from results</button><label><input id="rhythmRange" type="checkbox"> Only current play range</label></div>'+
   '<div id="rhythmMiniPreview" aria-label="Rhythm preview"></div>'+
   '<details id="rhythmRolesPanel"><summary>Lane rhythm roles (optional)</summary><div id="rhythmLaneRoles"></div></details>'+
-  '<p class="tiny muted" id="rhythmDetail"></p><div class="row"><button id="rhythmApply" class="primary">'+(lanes.length?'Generate selected lanes':'Generate audio beat')+'</button><button id="rhythmCancel">Cancel</button></div>');
+  '<p class="tiny muted" id="rhythmDetail"></p><p id="rhythmLiveStatus" class="tiny muted" role="status">Scroll or select a rhythm to apply it live.</p><div class="row"><button id="rhythmApply" class="primary">Done · keep rhythm</button><button id="rhythmRevert">Revert to original</button><button id="rhythmCancel">Cancel</button></div>');
+ journalObserve();
+ const before=snapshot(),original={grid:state.grid.map(row=>row.slice()),lanePaints:state.lanePaints.slice(),pattern:state.pattern,paint:state.paint},panel=$('dialog');
+ let previewed=false,finished=false;
+ rhythmPreviewActive=true;
+ function restoreOriginal(repaint=true){
+  state.grid=original.grid.map(row=>row.slice());state.lanePaints=original.lanePaints.slice();state.pattern=original.pattern;state.paint=original.paint;
+  if(repaint)renderAll();
+ }
+ function finish(keep){
+  if(finished)return;
+  finished=true;
+  if(!keep&&previewed)restoreOriginal();
+  rhythmPreviewActive=false;finishRhythmPreview=null;
+  panel.removeEventListener('cancel',cancelPreview);panel.removeEventListener('close',cancelPreview);
+  const after=snapshot();
+  if(keep&&after!==before&&journalReady&&!barRun){journalPush(undo,before);redo=[];journalBaseline=after;updateUndo();}
+  window.ripperDraft?.changed();
+ }
+ function cancelPreview(){finish(false)}
+ finishRhythmPreview=finish;
+ panel.addEventListener('cancel',cancelPreview);panel.addEventListener('close',cancelPreview);
  const group=$('rhythmGroup'),search=$('rhythmSearch'),choice=$('rhythmChoice'),roleBox=$('rhythmLaneRoles');
  const selectedRoles=Object.fromEntries(lanes.map((lane,i)=>[lane,rhythmAutoRole(lane,i)]));
  for(const name of groups)group.add(new Option(name,name));group.value=rhythmGroup;search.value=rhythmQuery;
  $('rhythmScopeNote').textContent=lanes.length?
   'Only the checked lanes are replaced. Sound/video assignment, current cue, loaded media and tempo stay. Other lanes stay exactly as they are.':
-  'No lanes checked: build an audio beat using A–F plus loaded G–X sounds. Video/FX lanes and muted or locked lanes stay untouched. Tempo and kit stay.';
+  'No lanes checked: generate using existing A–F drum lanes only. G–X, video and FX, muted or locked lanes stay untouched. Tempo and kit stay.';
  $('rhythmRolesPanel').hidden=!lanes.length;
  for(const lane of lanes){
   const label=document.createElement('label'),name=document.createElement('span'),sel=document.createElement('select');
   name.textContent='Lane '+String(lane+1).padStart(2,'0')+' · '+rhythmName(lane);
   sel.setAttribute('aria-label','Rhythm role for lane '+(lane+1));
-  rhythmRoles.forEach((v,i)=>sel.add(new Option(v,String(i))));sel.value=String(selectedRoles[lane]);sel.onchange=()=>{selectedRoles[lane]=Number(sel.value);showPreview()};label.append(name,sel);roleBox.append(label);
+  rhythmRoles.forEach((v,i)=>sel.add(new Option(v,String(i))));sel.value=String(selectedRoles[lane]);sel.onchange=()=>{selectedRoles[lane]=Number(sel.value);showPreview(true)};label.append(name,sel);roleBox.append(label);
  }
  let results=[];
- function redraw(){
+ function redraw(apply=true){
   rhythmGroup=group.value;rhythmQuery=search.value;const terms=rhythmQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
   results=rhythmBank.map((p,i)=>({p,i})).filter(({p})=>(!rhythmGroup||p.group===rhythmGroup)&&terms.every(w=>[p.name,p.group,p.origin,...p.aliases].join(' ').toLowerCase().includes(w)));
   choice.replaceChildren(...results.map(({p,i})=>new Option(p.name+' · '+p.bpm+' BPM feel'+(p.new?' · NEW':''),String(i))));
   const keep=results.find(r=>r.i===rhythmLast);if(keep)choice.value=String(keep.i);
   else if(results.length)choice.value=String(results[0].i);
   $('rhythmMatchCount').textContent=results.length+' / '+rhythmBank.length;
-  showPreview();
+  showPreview(apply!==false);
  }
- function showPreview(){
+ function showPreview(apply=false){
   const selected=results.find(r=>String(r.i)===choice.value),preview=$('rhythmMiniPreview'),detail=$('rhythmDetail');
-  $('rhythmApply').disabled=!selected;$('rhythmRandom').disabled=!results.length;preview.replaceChildren();
-  if(!selected){detail.textContent='No matching rhythm. Try another search or group.';return;}
+  $('rhythmRandom').disabled=!results.length;preview.replaceChildren();
+  if(!selected){detail.textContent='No matching rhythm. Try another search or group.';if(apply&&previewed){restoreOriginal();previewed=false;$('rhythmLiveStatus').textContent='Original rhythm restored.';}return;}
   rhythmLast=selected.i;const p=selected.p;
   for(let r=0;r<6;r++){
    if(!p.roles[r].length)continue;
@@ -7364,12 +7381,25 @@ function openRhythmGenerator(){
    line.append(label,steps);preview.append(line);
   }
   const fallback=lanes.filter(l=>rhythmAvailableRole(p,selectedRoles[l])!==selectedRoles[l]).length;
+  if(apply){
+   restoreOriginal(false);previewed=rhythmApply(p,lanes,selectedRoles,$('rhythmRange').checked?'range':'full',true);
+   if(!previewed)renderAll();$('rhythmLiveStatus').textContent=previewed?'Applied live · '+p.name:'Original rhythm retained.';
+  }
   detail.textContent=p.group+' · '+p.origin+' · suggested feel '+p.bpm+' BPM (project BPM unchanged)'+(fallback?' · '+fallback+' lane role(s) use the next available part in this rhythm.':'');
  }
- group.onchange=redraw;search.oninput=redraw;choice.onchange=showPreview;
- $('rhythmRandom').onclick=()=>{if(results.length){choice.value=String(results[Math.floor(Math.random()*results.length)].i);showPreview()}};
- $('rhythmApply').onclick=()=>{const r=results.find(r=>String(r.i)===choice.value);if(r&&rhythmApply(r.p,lanes,selectedRoles,$('rhythmRange').checked?'range':'full'))close()};
- $('rhythmCancel').onclick=close;redraw();
+ group.onchange=()=>redraw();search.oninput=()=>redraw();choice.onchange=()=>showPreview(true);choice.onclick=()=>{if(!previewed)showPreview(true)};
+ let lastWheel=-Infinity;
+ choice.addEventListener('wheel',e=>{
+  if(!results.length||!e.deltaY||e.ctrlKey||e.metaKey)return;
+  e.preventDefault();const now=performance.now();if(now-lastWheel<85)return;lastWheel=now;
+  const next=Math.max(0,Math.min(results.length-1,choice.selectedIndex+Math.sign(e.deltaY)));
+  if(next!==choice.selectedIndex){choice.selectedIndex=next;choice.options[next]?.scrollIntoView?.({block:'nearest'});showPreview(true);}
+ },{passive:false});
+ $('rhythmRange').onchange=()=>showPreview(true);
+ $('rhythmRandom').onclick=()=>{if(results.length){choice.value=String(results[Math.floor(Math.random()*results.length)].i);showPreview(true)}};
+ $('rhythmApply').onclick=()=>{finish(true);close()};
+ $('rhythmRevert').onclick=()=>{restoreOriginal();previewed=false;$('rhythmLiveStatus').textContent='Original rhythm restored. Scroll or select another rhythm to preview.';};
+ $('rhythmCancel').onclick=()=>{finish(false);close()};redraw(false);
 }
 $('rhythmSelectAll').onclick=()=>{
  if(barRun)return;
