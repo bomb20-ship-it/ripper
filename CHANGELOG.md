@@ -1,5 +1,18 @@
 # Ripper changelog
 
+## December 23, 2026 · Restored WAV timing
+
+- Local WAVs reopened from song archives, custom kits and the media shelf retain decoded audio-clock eligibility and warm the sample buffer. Existing one-shot scheduling rules remain; this does not change loop/stretch timing or streaming video.
+
+## December 23, 2026 · Clearer sequencer selection
+
+- Edit focus, selected cell ranges and checked rhythm/groove lanes now have stronger, distinct indicators. Cyan range highlights include empty and filled steps, lane headers and the ruler; amber previews show where a copied block will replace cells. The selection status shows lane(s), step range, cells and hits without clipping. Playback range and all gestures are unchanged.
+
+## December 23, 2026 · Direct sample-to-lane drops
+
+- Drag an audio file, a sample shelf sound, or a public direct HTTPS audio link onto a sequencer row. The entire destination row highlights. Existing step timings and numbered cues stay; a matching loaded bank sound is reused, otherwise an unused unreferenced pad is allocated. If no pad is free, replacing a shared pad requires confirmation.
+- Fixed the direct URL drop adapter and Ctrl+Shift+S shortcut in the Studio browser. Normal Drive share pages still require a provider picker or a synced folder, not a direct stream.
+
 ## December 23, 2026 · Studio recording load and export styling
 
 - Studio uses a separate updated recorder: one encoder (MP4 preferred, WebM fallback at setup), one paced output canvas, direct capture of the live output including ticker/VFX/text, and no extra source-switch frame hold. Expensive hidden editor redraws are skipped during capture; clip timing rebases instead of silently omitting steps and reports delays.
