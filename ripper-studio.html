@@ -362,7 +362,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="project-title">UNTITLED SESSION <span class="muted">/</span> 01</div>
  <div class="header-actions"><button id="recSeq" class="record optional" title="Preview only: sequence recording is not connected">● Seq rec (preview)</button><button id="recOut" class="record" title="Export one selected range">● Export clip</button><button id="recSong" class="record" title="Export the whole arrangement">● Export song</button><button id="outWindow" class="optional" title="Layout preview, not a second live output">↗ Output layout</button><button id="project">☰ Project</button></div>
 </header>
-<nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="arrange">Arrange</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
+<nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="arrange">Arrange</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button type="button" class="small" id="studioVideoDock" aria-pressed="false" title="Move the output preview above the Inspector">Video: center</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
  <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button></div><p class="tiny muted drop-help">Drop a video on any source.</p><div id="decks"></div>
@@ -407,7 +407,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
-<aside class="right" id="studioInspectorPanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–4</span> select video deck<br><span class="key">5–8</span> paint segment 1–4<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></aside>
+<aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–4</span> select video deck<br><span class="key">5–8</span> paint segment 1–4<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
 </div>
 <div class="bottom-dock"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Gentle brightness pulse on the video output">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
 <footer class="status"><span><i class="dot"></i>Music presets ready</span><span>·</span><span>MIDI: simulated</span><span>·</span><meter id="kitMeter" aria-label="Synthesized audio level" min="0" max="1" value="0" title="Synthesized audio level"></meter><span id="statusText">Lane Q · Source 01 · Segment 1</span><div class="spacer"></div><span>Local files and YouTube · recording, MIDI and chains are previews</span></footer>
@@ -7534,4 +7534,56 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 
+<style id="studio-video-dock-style">
+#studioVideoDockSpace{display:none}
+#studioInspectorPanel>.studio-inspector-content{display:contents}
+#app.studio-redesign .studio-inspector-content>.inspect-section:last-child{display:none}
+#app.studio-redesign #studioVideoDock{display:none}
+@media(min-width:1201px){
+ #app.studio-redesign[data-studio-view=sequence] #studioVideoDock{display:inline-flex!important;align-items:center}
+ #app.studio-redesign #studioVideoDock[aria-pressed=true]{color:var(--focus);border-color:var(--focus)}
+ #app.studio-redesign[data-video-dock=right] .shell{grid-template-columns:clamp(170px,15vw,220px) minmax(0,1fr) clamp(280px,25vw,370px)}
+ #app.studio-redesign[data-video-dock=right][data-rl-sources=off] .shell{grid-template-columns:minmax(0,1fr) clamp(280px,25vw,370px)}
+ #app.studio-redesign[data-video-dock=right] #studioInspectorPanel{display:grid;grid-template-rows:clamp(200px,32vh,310px) minmax(0,1fr);gap:8px;overflow:hidden}
+ #app.studio-redesign[data-video-dock=right] #studioVideoDockSpace{display:block;min-width:0;min-height:0;background:#080a0b;border-radius:6px}
+ #app.studio-redesign[data-video-dock=right] .studio-inspector-content{display:block;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain}
+ #app.studio-redesign[data-video-dock=right] #sequenceView>.stage{grid-template-columns:minmax(0,1fr)}
+ #app.studio-redesign[data-video-dock=right] #sequenceView>.stage>.monitor:not(:fullscreen){position:fixed;left:var(--vd-left);top:var(--vd-top);width:var(--vd-width);height:var(--vd-height);z-index:5;overflow:hidden}
+ #app.studio-redesign[data-video-dock=right][data-rl-cue=off] #sequenceView>.stage{position:absolute;height:0!important;min-height:0!important;flex:0 0 0!important;margin:0;padding:0}
+ #app.studio-redesign[data-video-dock=right][data-rl-cue=off] #sequenceView>.stage+.rl-resize{display:none!important}
+ #app.studio-redesign[data-video-dock=right][data-rl-cue=off]:not(.rl-custom-gridheight) #sequenceView:has(>.seq):not(.hidden){flex:1 0 0!important;min-height:260px}
+ #app.studio-redesign[data-video-dock=right][data-rl-cue=off]:not(.rl-custom-gridheight) #sequenceView>.seq>.grid-wrap{flex:1 1 0!important;min-height:0!important;max-height:none!important}
+}
+</style>
+<script id="studio-video-dock-script">
+document.addEventListener('DOMContentLoaded',()=>{
+ const app=document.getElementById('app'),toggle=document.getElementById('studioVideoDock'),space=document.getElementById('studioVideoDockSpace');
+ const wide=matchMedia('(min-width:1201px)'),key='ripper.studio.videoDock.v1';
+ let wanted=false;try{wanted=localStorage.getItem(key)==='right'}catch{}
+ const update=()=>{
+   const right=wanted&&wide.matches&&app.dataset.studioView==='sequence'&&app.dataset.rlInspector!=='off'&&app.dataset.rlOutput!=='off';
+   if(right){
+     app.dataset.videoDock='right';
+     const r=space.getBoundingClientRect();
+     for(const [name,value] of Object.entries({left:r.left,top:r.top,width:r.width,height:r.height}))app.style.setProperty('--vd-'+name,value+'px');
+   }else if(app.dataset.videoDock)delete app.dataset.videoDock;
+   toggle.textContent=right?'Video: right':'Video: center';
+   toggle.setAttribute('aria-pressed',String(right));
+   toggle.title=right?'Return output preview to the center':'Move output preview above the Inspector';
+ };
+ toggle.addEventListener('click',()=>{
+   wanted=app.dataset.videoDock!=='right';
+   if(wanted)for(const panel of ['inspector','output']){const c=document.querySelector('#rlPanel [data-rl-show="'+panel+'"]');if(c&&!c.checked)c.click()}
+   try{localStorage.setItem(key,wanted?'right':'center')}catch{}
+   update();
+ });
+ new MutationObserver(update).observe(app,{attributes:true,attributeFilter:['data-studio-view','data-rl-inspector','data-rl-output','data-rl-sources','class']});
+ new ResizeObserver(update).observe(space);
+ new ResizeObserver(update).observe(app.querySelector('.shell'));
+ wide.addEventListener('change',update);
+ window.addEventListener('resize',update);
+ document.addEventListener('fullscreenchange',update);
+ update();
+},{once:true});
+</script>
 </body></html>
