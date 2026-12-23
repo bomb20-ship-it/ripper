@@ -2084,7 +2084,7 @@ function checkpoint(){if(!journalReady||barRun)return;journalObserve();journalPu
 function restore(j){
  const d=JSON.parse(j);
  if(barRun)stop();else if(state.playing)stop();
- Object.assign(state,d.edit);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
+ Object.assign(state,d.edit);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
  try{if(!location.hash)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
  d.mix.forEach((v,i)=>{Object.assign(sources[i],{bpm:v.bpm,volume:v.volume,mute:v.mute,solo:v.solo});if(videoDecks[i])videoDecks[i].manualTempo=v.manual});
  const route=state.tempoSource;setMasterBpm(d.bpm,-1);state.tempoSource=route;
@@ -2292,8 +2292,9 @@ function renderCue(){
 state.lanePaints=Array(16).fill(null);
 state.lanePresetLocks=Array(16).fill(false);
 state.laneSolos=Array(16).fill(false);
-const defaultVideoLayers=()=>({enabled:false,order:Array.from({length:16},(_,i)=>i),groups:Array(16).fill(0),keys:Array(16).fill('off')});
-const validVideoLayers=v=>{const row=(x,fn)=>Array.isArray(x)&&x.length===16&&x.every(fn),integer=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max;return !!v&&typeof v.enabled==='boolean'&&row(v.order,x=>integer(x,15))&&new Set(v.order).size===16&&row(v.groups,x=>integer(x,4))&&row(v.keys,x=>['off','green','blue'].includes(x));};
+const defaultVideoLayers=()=>({enabled:false,order:Array.from({length:16},(_,i)=>i),groups:Array(16).fill(0),keys:Array(16).fill('off'),tolerance:Array(16).fill(50),softness:Array(16).fill(50)});
+const validVideoLayers=v=>{const row=(x,fn)=>Array.isArray(x)&&x.length===16&&x.every(fn),integer=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max;return !!v&&typeof v.enabled==='boolean'&&row(v.order,x=>integer(x,15))&&new Set(v.order).size===16&&row(v.groups,x=>integer(x,4))&&row(v.keys,x=>['off','green','blue'].includes(x))&&(v.tolerance==null||row(v.tolerance,x=>integer(x,100)))&&(v.softness==null||row(v.softness,x=>integer(x,100)));};
+const normalizeVideoLayers=v=>validVideoLayers(v)?{...defaultVideoLayers(),...structuredClone(v),tolerance:v.tolerance?.slice()||Array(16).fill(50),softness:v.softness?.slice()||Array(16).fill(50)}:defaultVideoLayers();
 state.videoLayers=defaultVideoLayers();
 function laneSilent(lane){
  return state.mutes[lane]||(!state.laneSolos[lane]&&state.laneSolos.some(Boolean));
@@ -3139,7 +3140,7 @@ function capture(type='session'){
  const d={version:1,type,bpm:typeof getMasterBpm==='function'?getMasterBpm():+$('bpm').value,pattern:String(state.pattern).slice(0,100)};
  for(const k of ['grid','range','rangeStart','assign','pos','cueOverrides','cueFractions','mutes','sampleMute'])d[k]=state[k];
  if(state.laneSolos.some(Boolean))d.laneSolos=state.laneSolos;
- if(JSON.stringify(state.videoLayers)!==JSON.stringify(defaultVideoLayers()))d.videoLayers=structuredClone(state.videoLayers);
+ if(JSON.stringify(state.videoLayers)!==JSON.stringify(defaultVideoLayers())){d.videoLayers=structuredClone(state.videoLayers);for(const field of ['tolerance','softness'])if(d.videoLayers[field]?.every(v=>v===50))delete d.videoLayers[field];}
  if(state.textCues.some((v,i)=>v!==defaultTextCues()[i]))d.textCues=state.textCues.slice();
  d.imageCues=state.imageCues.map(v=>v?{...v}:null);
  if(state.geometryCues.some(Boolean))d.geometryCues=state.geometryCues;
@@ -3262,7 +3263,7 @@ function apply(d,label){
   restoreSessionEffects(d.fx);
  }
  for(const k of ['pattern','grid','range','rangeStart','assign','pos','cueOverrides','mutes','sampleMute'])state[k]=d[k];
- state.laneSolos=d.laneSolos?.slice()||Array(16).fill(false);state.videoLayers=d.videoLayers?structuredClone(d.videoLayers):defaultVideoLayers();
+ state.laneSolos=d.laneSolos?.slice()||Array(16).fill(false);state.videoLayers=normalizeVideoLayers(d.videoLayers);
  state.grid=d.grid.map(padSequence);
  state.masterSteps=defaultMasterSteps().map((_,i)=>d.masterSteps?.[i]??null);
  state.cueFractions=d.cueFractions||emptyCueFractions();state.cueBanks=full&&d.cueBanks?d.cueBanks:freshCueBanks();
@@ -4380,13 +4381,21 @@ function renderInlineVideoLayers(){
  const cfg=state.videoLayers,blocked=layerEditBlocked();button.textContent=cfg.enabled?'Layers: ON':'Layers: OFF';button.title='Enable independent video layers';button.setAttribute('aria-pressed',String(cfg.enabled));button.disabled=blocked;panel.hidden=!cfg.enabled;
  if(!cfg.enabled)return;
  const lane=inlineLayerLane,rank=cfg.order.indexOf(lane);
- panel.innerHTML='<div class="layer-order-line"><strong>FRONT</strong><div class="layer-order-chips">'+cfg.order.map((l,i)=>'<button type="button" class="layer-chip '+(l===lane?'active':'')+'" data-layer-chip="'+l+'" aria-label="Layer '+laneKeys[l]+' '+layerSourceLabel(l)+', priority '+(i+1)+'" title="Drag to reorder · click to edit group or key">'+(i+1)+' · '+laneKeys[l]+'/'+layerSourceLabel(l)+'</button>').join('')+'</div><strong>BACK</strong></div><div class="layer-inline-controls"><span class="layer-hint">Drag the ⇅ handles on lanes or the chips.</span><b>'+laneKeys[lane]+' / '+layerSourceLabel(lane)+'</b><button type="button" id="layerRaise" '+(rank===0||blocked?'disabled':'')+' title="Raise layer priority">↑</button><button type="button" id="layerLower" '+(rank===15||blocked?'disabled':'')+' title="Lower layer priority">↓</button><label>Choke <select id="layerGroup" '+(blocked?'disabled':'')+'>'+[0,1,2,3,4].map(g=>'<option value="'+g+'" '+(cfg.groups[lane]===g?'selected':'')+'>'+(g||'None')+'</option>').join('')+'</select></label><label>Key <select id="layerKey" '+(blocked?'disabled':'')+'>'+['off','green','blue'].map(k=>'<option '+(cfg.keys[lane]===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><button type="button" id="layerIndependent" '+(blocked?'disabled':'')+' title="No cross-lane video choking">All independent</button></div><div class="layer-hint">Same choke number cuts previous video. None lets it continue. Green/blue key: local or direct video only, not YouTube.</div>';
+ panel.innerHTML='<div class="layer-order-line"><strong>FRONT</strong><div class="layer-order-chips">'+cfg.order.map((l,i)=>'<button type="button" class="layer-chip '+(l===lane?'active':'')+'" data-layer-chip="'+l+'" aria-label="Layer '+laneKeys[l]+' '+layerSourceLabel(l)+', priority '+(i+1)+'" title="Drag to reorder · click to edit group or key">'+(i+1)+' · '+laneKeys[l]+'/'+layerSourceLabel(l)+'</button>').join('')+'</div><strong>BACK</strong></div><div class="layer-inline-controls"><span class="layer-hint">Drag the ⇅ handles on lanes or the chips.</span><b>'+laneKeys[lane]+' / '+layerSourceLabel(lane)+'</b><button type="button" id="layerRaise" '+(rank===0||blocked?'disabled':'')+' title="Raise layer priority">↑</button><button type="button" id="layerLower" '+(rank===15||blocked?'disabled':'')+' title="Lower layer priority">↓</button><label>Choke <select id="layerGroup" '+(blocked?'disabled':'')+'>'+[0,1,2,3,4].map(g=>'<option value="'+g+'" '+(cfg.groups[lane]===g?'selected':'')+'>'+(g||'None')+'</option>').join('')+'</select></label><label>Key <select id="layerKey" '+(blocked?'disabled':'')+'>'+['off','green','blue'].map(k=>'<option '+(cfg.keys[lane]===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><label class="key-adjust" title="Higher tolerance removes more of the selected green or blue">Tolerance <input id="layerTolerance" aria-label="Chroma key tolerance" type="range" min="0" max="100" value="'+cfg.tolerance[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerToleranceValue">'+cfg.tolerance[lane]+'%</output></label><label class="key-adjust" title="Higher softness feathers the edges">Softness <input id="layerSoftness" aria-label="Chroma key softness" type="range" min="0" max="100" value="'+cfg.softness[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerSoftnessValue">'+cfg.softness[lane]+'%</output></label><button type="button" id="layerKeyReset" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+' title="Reset tolerance and softness to 50%">Reset key</button><button type="button" id="layerIndependent" '+(blocked?'disabled':'')+' title="No cross-lane video choking">All independent</button></div><div class="layer-hint">Same choke number cuts previous video. None lets it continue. Green/blue key: local or direct video only, not YouTube.</div>';
  for(const chip of panel.querySelectorAll('[data-layer-chip]')){
   const l=+chip.dataset.layerChip;connectLayerDrag(chip,chip,l);chip.onclick=()=>{inlineLayerLane=l;renderInlineVideoLayers();};
  }
  $('layerRaise').onclick=()=>reorderVisualLayer(lane,cfg.order[rank-1]);$('layerLower').onclick=()=>reorderVisualLayer(lane,cfg.order[rank+1]);
  $('layerGroup').onchange=e=>{if(layerEditBlocked())return;checkpoint();cfg.groups[lane]=+e.target.value;renderMatrix();window.ripperDraft?.changed();};
  $('layerKey').onchange=e=>{if(layerEditBlocked())return;checkpoint();cfg.keys[lane]=e.target.value;refreshVisualLayers();renderMatrix();window.ripperDraft?.changed();};
+ function bindKeySlider(id,field){
+  const input=$(id),out=$(id+'Value');let adjusting=false;
+  input.oninput=()=>{if(layerEditBlocked()||cfg.keys[lane]==='off')return;const value=Math.round(Number(input.value));if(!adjusting){checkpoint();adjusting=true;}cfg[field][lane]=value;out.textContent=value+'%';refreshVisualLayers();if(journalReady)journalBaseline=snapshot();};
+  input.onchange=()=>{adjusting=false;window.ripperDraft?.changed();};
+ }
+ bindKeySlider('layerTolerance','tolerance');bindKeySlider('layerSoftness','softness');
+ $('layerKeyReset').onclick=()=>{if(layerEditBlocked())return;checkpoint();cfg.tolerance[lane]=cfg.softness[lane]=50;refreshVisualLayers();renderInlineVideoLayers();window.ripperDraft?.changed();};
+
  $('layerIndependent').onclick=()=>{if(layerEditBlocked())return;checkpoint();cfg.groups.fill(0);renderMatrix();window.ripperDraft?.changed();toast('Video layers now play independently.');};
 }
 function bindLaneLayerHandles(){
@@ -4612,21 +4621,25 @@ const visualPriority=lane=>17-state.videoLayers.order.indexOf(lane);
 function releaseKey(el){
  const rec=keyedVideo.get(el);if(!rec)return;clearInterval(rec.timer);rec.canvas.remove();el.style.opacity='';keyedVideo.delete(el);
 }
-function setChroma(el,mode,host){
+function chromaAlpha(diff,tolerance=50,softness=50,alpha=255){
+ const threshold=Math.max(0,70-tolerance),width=Math.max(1,softness*1.02);
+ return Math.round(alpha*(1-Math.max(0,Math.min(1,(diff-threshold)/width))));
+}
+function setChroma(el,mode,host,tolerance=50,softness=50){
  if(!el||mode==='off'){if(el)releaseKey(el);return}
  let rec=keyedVideo.get(el);
- if(rec&&rec.mode===mode&&rec.canvas.parentNode===host)return;
+ if(rec&&rec.canvas.parentNode===host){rec.mode=mode;rec.tolerance=tolerance;rec.softness=softness;return;}
  releaseKey(el);const canvas=host.ownerDocument.createElement('canvas');
  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1';
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
- host.append(canvas);rec={canvas,mode,timer:null};keyedVideo.set(el,rec);
+ host.append(canvas);rec={canvas,mode,tolerance,softness,timer:null};keyedVideo.set(el,rec);
  function paint(){
   if(!el.videoWidth||!el.videoHeight||el.readyState<2)return;
   const scale=Math.min(1,480/Math.max(el.videoWidth,el.videoHeight)),w=Math.max(1,Math.round(el.videoWidth*scale)),h=Math.max(1,Math.round(el.videoHeight*scale));
   try{
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    ctx.drawImage(el,0,0,w,h);const frame=ctx.getImageData(0,0,w,h),a=frame.data;
-   for(let i=0;i<a.length;i+=4){const c=mode==='green'?a[i+1]:a[i+2],other=mode==='green'?Math.max(a[i],a[i+2]):Math.max(a[i],a[i+1]);a[i+3]=Math.max(0,Math.min(255,255-(c-other-20)*5))}
+   for(let i=0;i<a.length;i+=4){const green=rec.mode==='green',c=green?a[i+1]:a[i+2],other=green?Math.max(a[i],a[i+2]):Math.max(a[i],a[i+1]);a[i+3]=chromaAlpha(c-other,rec.tolerance,rec.softness,a[i+3])}
    ctx.putImageData(frame,0,0);el.style.opacity='0';
   }catch{releaseKey(el);toast('Chroma key requires accessible video pixels (local or CORS video).');}
  }
@@ -4674,7 +4687,7 @@ function refreshVisualLayers(){
   m.classList.toggle('layered-video-output',on);
   for(const tile of m.querySelectorAll(':scope > [data-monitor]')){
    const entry=videoDecks[+tile.dataset.monitor],lane=layeredVideos.get(entry),preview=cuePreview?.entry===entry&&!!entry,selectedFallback=on&&layeredVideos.size===0&&!cuePreview&&state.source===Number(tile.dataset.monitor),active=on&&m===target&&!state.blackout&&(preview||selectedFallback||Number.isInteger(lane)&&!laneSilent(lane));
-   if(on){tile.style.setProperty('z-index',String(active?(preview?30:selectedFallback?1:visualPriority(lane)):0));tile.style.opacity=active?'1':'0';tile.style.pointerEvents=active?'auto':'none';tile.style.background=active&&(state.videoLayers.keys[lane]||'off')!=='off'&&entry?.el?.tagName==='VIDEO'?'transparent':'';if(active&&entry?.el?.tagName==='VIDEO')setChroma(entry.el,state.videoLayers.keys[lane]||'off',tile);}
+   if(on){tile.style.setProperty('z-index',String(active?(preview?30:selectedFallback?1:visualPriority(lane)):0));tile.style.opacity=active?'1':'0';tile.style.pointerEvents=active?'auto':'none';tile.style.background=active&&(state.videoLayers.keys[lane]||'off')!=='off'&&entry?.el?.tagName==='VIDEO'?'transparent':'';if(active&&entry?.el?.tagName==='VIDEO')setChroma(entry.el,state.videoLayers.keys[lane]||'off',tile,state.videoLayers.tolerance[lane],state.videoLayers.softness[lane]);}
    else{tile.style.removeProperty('z-index');tile.style.opacity='';tile.style.pointerEvents='';tile.style.background='';if(entry?.el)releaseKey(entry.el);}
   }
  }
@@ -4685,7 +4698,7 @@ function refreshVisualLayers(){
   if(visible){if(!wrapper){wrapper=target.ownerDocument.createElement('div');wrapper.className='ripper-letter-layer';entry.visualWrapper=wrapper;}
    if(wrapper.parentNode!==target)target.append(wrapper);
    if(el.parentNode!==wrapper)wrapper.append(el);
-   wrapper.style.zIndex=String(visualPriority(lane));wrapper.style.display='block';el.hidden=false;el.style.cssText='width:100%;height:100%;object-fit:contain;pointer-events:none';setChroma(el,state.videoLayers.keys[lane],wrapper);
+   wrapper.style.zIndex=String(visualPriority(lane));wrapper.style.display='block';el.hidden=false;el.style.cssText='width:100%;height:100%;object-fit:contain;pointer-events:none';setChroma(el,state.videoLayers.keys[lane],wrapper,state.videoLayers.tolerance[lane],state.videoLayers.softness[lane]);
   }else if(wrapper){wrapper.style.display='none';releaseKey(el);if(!on){document.body.append(el);el.hidden=true;el.style.cssText='';wrapper.remove();entry.visualWrapper=null}}
  }
 }
@@ -10147,6 +10160,7 @@ document.addEventListener('DOMContentLoaded',()=>mount(document,document.querySe
 .layer-chip.active{background:#ace8f5;color:#142023;border-color:#fff;font-weight:800}
 .layer-inline-controls{flex-wrap:wrap;font-size:11px;margin-top:3px}
 .layer-inline-controls select,.layer-inline-controls button{font-size:11px;padding:3px 5px}
+.layer-inline-controls .key-adjust{display:flex;align-items:center;gap:4px;white-space:nowrap}.key-adjust input{width:80px;accent-color:#e85b55}.key-adjust output{min-width:30px;text-align:right;font-variant-numeric:tabular-nums;}
 .layer-hint{font-size:10px;color:#acc0c6;line-height:1.4}
 #matrix.layer-handles{grid-template-columns:151px minmax(0,1fr)!important}
 #matrix .lane-layer-grip{flex:none;font-size:10px;padding:0 2px;color:#bcecff;border:1px solid #568091;min-width:30px;cursor:grab}
