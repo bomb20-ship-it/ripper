@@ -1133,17 +1133,49 @@ async function loadFolderPad(kind,slot,folder,index,delta=1){
  }catch(e){toast(e.message||'Could not play this file.');return false;}
  finally{localFolderBusy.delete(key);folderPadRender(kind);}
 }
-function pickLocalFolder(kind,slot,wholeFolder=true){
- if(localFolderBusy.has(folderPadKey(kind,slot))||window.ripperRecorder?.isBusy()){toast('Finish recording or wait for the media to load.');return;}
- const input=document.createElement('input');input.type='file';input.multiple=true;if(wholeFolder){input.webkitdirectory=true;input.setAttribute('webkitdirectory','');}else input.accept='audio/*,video/*,.wav,.mp3,.flac,.mp4,.webm,.mov';input.hidden=true;
+let lastFolderHandle=null;
+async function pickLocalFolder(kind,slot,wholeFolder=true){
+ const key=folderPadKey(kind,slot);
+ if(localFolderBusy.has(key)||window.ripperRecorder?.isBusy()){toast('Finish recording or wait for the media to load.');return;}
+ // Chromium's native directory picker asks for read permission, not an upload.
+ // Only enumerate File handles; nothing is sent to any server.
+ if(wholeFolder&&typeof window.showDirectoryPicker==='function'){
+  let handle;
+  try{
+   handle=await window.showDirectoryPicker({id:'ripper-media-folder',mode:'read',...(lastFolderHandle?{startIn:lastFolderHandle}:{})});
+  }catch(e){
+   if(e?.name==='AbortError')return;
+   toast('Folder access was not granted. Use Files… to select individual files.');return;
+  }
+  localFolderBusy.add(key);folderPadRender(kind);
+  const files=[];
+  try{
+   // Match the native folder picker: include supported files in subfolders.
+   const folders=[handle];
+   while(folders.length){
+    const dir=folders.pop();
+    for await(const entry of dir.values()){
+     if(entry.kind==='directory'){folders.push(entry);continue;}
+     if(entry.kind==='file'){const file=await entry.getFile();if(nativeMediaType(file)&&file.size>0&&file.size<=256*1024*1024)files.push(file);}
+    }
+   }
+   lastFolderHandle=handle;
+  }catch(e){toast('Could not read the selected folder. Try Files… instead.');return;}
+  finally{localFolderBusy.delete(key);folderPadRender(kind);}
+  return loadFolderFiles(kind,slot,files,handle.name);
+ }
+ // No misleading directory-upload fallback. Multi-file selection is explicit.
+ if(wholeFolder){toast('Read-only folder access unavailable in this browser. Use Files… and select multiple audio/video files instead.');return;}
+ const input=document.createElement('input');input.type='file';input.multiple=true;input.accept='audio/*,video/*,.wav,.mp3,.flac,.mp4,.webm,.mov,.m4v';input.hidden=true;
  document.body.append(input);
  const remove=()=>input.remove();
  input.oncancel=remove;
  input.onchange=()=>{const files=Array.from(input.files);remove();void loadFolderFiles(kind,slot,files);};
  input.click();
 }
-async function loadFolderFiles(kind,slot,files){
+async function loadFolderFiles(kind,slot,files,folderName){
  const folder=makeLocalFolder(files);
+ if(folder&&folderName)folder.name=folderName;
  if(!folder){toast('No supported audio or video files found.');folderPadRender(kind);return false;}
  lastLocalFolder=folder;
  const current=folderPadEntry(kind,slot),name=current?.name||(kind==='video'?sources[slot]?.name:slot<factoryPadCount?samples[slot]:null);
@@ -1156,18 +1188,29 @@ function useLocalFolder(kind,slot){
  void loadFolderPad(kind,slot,folder,previous?.index??0);
 }
 function stepLocalFolder(kind,slot,delta){
- const rec=localFolderPads.get(folderPadKey(kind,slot));
- if(!rec){pickLocalFolder(kind,slot);return Promise.resolve(false);}
- const count=rec.folder.files.length,index=(rec.index+delta+count)%count;
- if(count<=1){pickLocalFolder(kind,slot,true);return Promise.resolve(false);}
- return loadFolderPad(kind,slot,rec.folder,index,delta);
+ const key=folderPadKey(kind,slot),rec=localFolderPads.get(key),current=folderPadEntry(kind,slot);
+ // A previously permitted folder stays usable even if another file was loaded.
+ // Never invoke a picker from a navigation arrow.
+ const folder=rec?.folder||lastLocalFolder;
+ if(!folder){toast('Choose Folder… or Files… once to enable previous/next.');return Promise.resolve(false);}
+ const count=folder.files.length;
+ if(count<=1){toast('Only one file selected. Choose a folder or at least two files to step.');return Promise.resolve(false);}
+ let at=rec?.item===current?rec.index:-1;
+ if(at<0&&current){
+  const bytes=current.rackOrigin?.bytes||current.file,name=current.name||(kind==='video'?sources[slot]?.name:(slot<factoryPadCount?samples[slot]:null));
+  // Match a file in a granted folder; do not silently assume an unrelated folder.
+  at=folder.files.findIndex(f=>f===bytes||(bytes&&safeName(f.name)===name&&f.size===bytes.size&&f.lastModified===bytes.lastModified));
+ }
+ if(at<0){toast('Choose Folder… or Files… for this slot, or Use last to reuse the previously chosen folder.');return Promise.resolve(false);}
+ return loadFolderPad(kind,slot,folder,(at+delta+count)%count,delta);
 }
 function folderVideoMarkup(slot){
  const rec=localFolderPads.get(folderPadKey('video',slot)),active=folderActive('video',slot),busy=localFolderBusy.has(folderPadKey('video',slot));
- const title=rec?rec.folder.name+' · '+(rec.index+1)+'/'+rec.folder.files.length:'Choose a local audio/video folder';
+ const title=rec?rec.folder.name+' · '+(rec.index+1)+'/'+rec.folder.files.length:'Choose a local audio/video folder (read-only; no upload)';
+ const navTitle=active&&active.folder.files.length>1?'Step through the selected folder; wraps around':'Choose Folder… or Files… to enable stepping';
  return '<div class="slot-folder-controls"><button type="button" class="small" data-local-folder="video:'+slot+'" title="'+catalogEscape(title)+'">'+(active?catalogEscape((active.index+1)+'/'+active.folder.files.length):'Folder…')+'</button>'+
- '<button type="button" class="small" data-local-files="video:'+slot+'" title="Choose a set of files instead of a folder">Files…</button>'+ (lastLocalFolder&&!rec?'<button type="button" class="small" data-folder-reuse="video:'+slot+'" title="Reuse last selected local folder">Use last</button>':'')+
- '<button type="button" class="small" data-folder-nav="video:'+slot+'" data-folder-dir="-1" aria-label="Previous local file V'+(slot+1)+'"'+(busy?' disabled':'')+'>‹</button><button type="button" class="small" data-folder-nav="video:'+slot+'" data-folder-dir="1" aria-label="Next local file V'+(slot+1)+'"'+(busy?' disabled':'')+'>›</button></div>';
+ '<button type="button" class="small" data-local-files="video:'+slot+'" title="Choose a set of files instead of a folder">Files…</button>'+ ((rec||lastLocalFolder)&&!active?'<button type="button" class="small" data-folder-reuse="video:'+slot+'" title="Reuse last selected local folder">Use last</button>':'')+
+ '<button type="button" class="small" data-folder-nav="video:'+slot+'" data-folder-dir="-1" aria-label="Previous local file V'+(slot+1)+'" title="'+catalogEscape(navTitle)+'"'+(busy?' disabled':'')+'>‹</button><button type="button" class="small" data-folder-nav="video:'+slot+'" data-folder-dir="1" aria-label="Next local file V'+(slot+1)+'" title="'+catalogEscape(navTitle)+'"'+(busy?' disabled':'')+'>›</button></div>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('[data-local-folder],[data-local-files],[data-folder-reuse],[data-folder-nav]');if(!b)return;
