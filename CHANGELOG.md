@@ -1,5 +1,11 @@
 # Ripper changelog
 
+## December 23, 2026 · Groove templates and visual tracks
+
+- Groove: Straight plus 12 timing/accents templates (MPC-inspired swing, triplet/eighth shuffle, laid-back, pushed, loose hip-hop, garage, broken beat and humanized ghosts). Apply at 0–100% globally or to checked sequencer lanes. The notes, sources and tempo stay unchanged; decoded WAV timing is scheduled on the audio clock, while streamed video trigger timing is best effort. Visuals and master FX remain on-grid.
+- Studio now includes all eight 3D geometry VFX cues. Fresh sessions dedicate the last three lanes to TXT, IMG and VFX; **+ Visual tracks** assigns missing types only to unused lanes, protecting existing patterns and saved song parts. VFX layers over text or image; simultaneous text and image retain existing lane priority.
+- Studio full and short links now support the new visual events and saved groove profiles without changing existing remix URLs. Visual Lab remains available separately with its existing full-link workflow.
+
 ## December 23, 2026 · Studio and Visual Lab
 
 - **[Ripper Studio](https://bomb20-ship-it.github.io/ripper/ripper-studio.html)** is the primary working editor. The original `ux.html` and `beat-lab.html` links remain available; old remix URLs retain their original format.
