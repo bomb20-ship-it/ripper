@@ -374,8 +374,7 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div id="sequenceView" style="display:flex;flex-direction:column;flex:1;min-height:0">
  <div class="stage">
  <div class="monitor"><div class="card-head"><span class="label">Output preview</span><div class="spacer"></div><button class="small ghost" id="solo">Solo</button><button class="small ghost" id="blackout">◼</button><button class="small ghost" id="gridMode" title="Toggle all four sources">4-up</button><button class="small" id="monitorFull" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="monitor-view" id="monitor"></div></div>
- <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button type="button" class="small" id="cueDetailToggle" aria-expanded="false" aria-controls="cueDetail" title="Open the precision cue editor">Zoom</button><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div id="cueZoomWindow" hidden></div><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click or drag marker</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div></div>
- </div>
+ <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button type="button" class="small" id="cueDetailToggle" aria-expanded="false" aria-controls="cueDetail" title="Open the precision cue editor">Zoom</button><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div id="cueZoomWindow" hidden></div><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click or drag marker</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div>
  <section id="cueDetail" aria-labelledby="cueDetailHeading" hidden>
  <div class="cue-detail-row"><strong id="cueDetailHeading">Cue detail</strong><span id="cueDetailName" class="muted tiny"></span><span id="cueDetailTime" class="mono"></span><div class="spacer"></div><button type="button" id="closeCueDetail" class="small ghost">Close detail</button></div>
  <div class="cue-detail-row cue-detail-actions">
@@ -394,12 +393,15 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
  <div class="cue-detail-row" id="cuePanRow"><label for="cuePan">Pan view</label><input id="cuePan" type="range" min="0" max="0" step="any" value="0"><button type="button" id="cueZoomCenter" class="small">Center on cue</button></div>
  <p class="tiny muted" id="cueDetailHint" style="margin:8px 0 0"></p>
  </section>
+ </div>
+ </div>
+
  <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Bar set workflow"><span class="bar-workflow-label" aria-hidden="true">Bar sets</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or the current Arrange slot. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><button type="button" id="showBarArrange" title="Open Arrange to put saved bar sets in order">Arrange <span aria-hidden="true">↗</span></button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" id="generate">⤨ Generate</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear">Clear</button></div>
  <div class="tools"><span class="label" id="videoPaletteLabel">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move a step; Alt-drag copies">Move / Copy</button><button type="button" class="small" id="stepCopy" hidden>Copy Step</button><button type="button" class="small" id="stepPaste" hidden disabled>Paste Step</button><button type="button" class="small" id="stepBoxMode" aria-pressed="false" title="Shift-drag to select. Alt-drag inside the selection to replace the destination, including empty steps.">Box Select</button><span id="stepSelectionStatus" class="tiny muted" aria-live="polite"></span><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="32 step sequencer"></div></div>
  <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–32</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 32 steps · 2 bars</span></div>
  </section></div>
- <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Video trigger pads</h3><span class="muted tiny">Q–J · select source and cue in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
+ <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><section class="card live-note-card" id="liveNoteRecord" aria-label="Live sequencer recording"><div class="live-note-top"><button type="button" class="primary" id="liveNoteRecordButton" aria-pressed="false" title="Restart the active loop with four metronome clicks, then overdub hits">● Record hits</button><div class="live-note-count" id="liveNoteCount" aria-label="Count-in" hidden><span data-beat="1">1</span><span data-beat="2">2</span><span data-beat="3">3</span><span data-beat="4">4</span></div><label>Cue <select id="liveNoteCue" aria-label="Video cue to play"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label><span id="liveNoteRecordStatus" role="status" class="muted" aria-live="polite">Record the active loop · 1 bar count-in · existing hits are kept.</span></div><div class="live-note-sounds" id="liveNoteSounds" aria-label="Video, sound and loop performance pads"></div></section><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Lane pads</h3><span class="muted tiny">Use Shift on marked shortcuts · lane routes in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(32)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="arrangeView" class="other-view hidden"><div class="view-title"><h2>Arrange</h2><button class="small" type="button" data-editor-popout title="Open Sequence and Arrange in a separate window">Pop out editor ↗</button><span class="muted">Put saved bar sets in order. The sequencer grid, loaded media and tempo stay as they are.</span></div>
  <div class="card"><div class="spread"><h3>Bar-set chain</h3><div class="row"><button type="button" id="loadSignalRelay" title="Load the Signal Relay demo with its own sounds, clips, and four repeating sections">Load Signal Relay</button><button type="button" id="playBarChain" class="primary">Play arrangement</button><button type="button" id="exportBarChain" class="record" title="Record the whole arrangement once">● Export song</button></div></div><div class="row bar-chain-options"><label>Repeat each set <input id="barRepeats" type="number" min="1" max="16" value="1"></label><label><input id="barLoop" type="checkbox" checked> Loop arrangement</label><button type="button" class="small ghost" id="clearBarChain">Clear slots</button></div><div class="row bar-audition-controls"><label for="barAuditionChoice">Loop a set or bar</label><select id="barAuditionChoice" aria-label="Bar set or bar to loop"></select><button type="button" class="small" id="playBarAudition">Loop selection</button></div><p id="barChainStatus" role="status"></p><div class="chain-grid bar-chain-grid" id="barChain"></div></div>
  <div class="card"><h3>Saved bar sets</h3><div id="savedBarList" class="bar-saved-list"></div></div></div>
@@ -1356,6 +1358,7 @@ function stepInLoop(i){return i>=state.rangeStart&&i<state.rangeStart+state.rang
 function jumpToSequenceStep(i){
  if(!Number.isInteger(i)||i<0||i>31)return false;
  if(barRun){toast('Stop Arrange playback before jumping in Sequence.');return false;}
+ if(window.ripperLiveNotes?.busy()){toast('Stop live recording before jumping in Sequence.');return false;}
  const record=$('recOut');
  if(record?.classList.contains('rec-active')||/cancel armed/i.test(record?.textContent||'')){
   toast('Finish or cancel Record Loop before jumping.');return false;
@@ -1407,7 +1410,7 @@ if(state.ins==='step'){if(!masterFxCue(state.grid[r][c])&&!masterFxCue(savedLane
 document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{reassignLaneVideo(r,+b.dataset.assign);state.source=state.assign[r];renderAll()});$('cuePos').oninput=e=>{state.pos[r]=+e.target.value;if($('posRead'))$('posRead').textContent=state.pos[r].toFixed(2)+'%';if($('timeRead'))$('timeRead').textContent=fmt(state.pos[r]/100*sources[state.assign[r]].duration);renderCue()}}
 function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===32?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,32-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
-function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+color(state.assign[i])+'" data-pad="'+i+'" aria-keyshortcuts="'+k+'">'+k+' <small style="opacity:.6;font-size:10px">0'+(state.assign[i]+1)+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
+function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+color(state.assign[i])+'" data-pad="'+i+'" aria-keyshortcuts="'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'Shift+':'')+k+'">'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'⇧':'')+k+' <small style="opacity:.6;font-size:10px">0'+(state.assign[i]+1)+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
 
 function soundMixerName(i){
  return String(i<factoryPadCount?samples[i]:loopDecks[i-factoryPadCount]?.name||(missingLoops.has(i-factoryPadCount)?'Needs file':'Empty'));
@@ -1675,8 +1678,8 @@ $('clickBtn').onclick=()=>{
  $('clickBtn').setAttribute('aria-pressed',String(on));
  toast(on?'Metronome on · quarter notes':'Metronome off');
 };
-function clickBeat(step=state.playhead){
- if(step%4||!$('clickBtn').classList.contains('active')||!synthContext||!synthMix)return;
+function clickBeat(step=state.playhead,force=false){
+ if(step%4||(!force&&!$('clickBtn').classList.contains('active'))||!synthContext||!synthMix)return;
  const t=synthContext.currentTime,osc=synthContext.createOscillator(),gain=synthContext.createGain();
  osc.frequency.value=step%16?990:1480;
  gain.gain.setValueAtTime(.17,t);
@@ -1776,12 +1779,12 @@ const timedWav=(()=>{
    if(++pos>=state.rangeStart+state.range)pos=state.rangeStart;
   }
  }
- function start(){
+ function start(lead=true){
   reset();
   if(barRun)return;
   // Skip the extra startup lead when there are no eligible buffered notes.
   const have=state.grid.some((row,lane)=>!laneSilent(lane)&&row.slice(state.rangeStart,state.rangeStart+state.range).some((_,pos)=>eligible(pos+state.rangeStart,lane)));
-  if(have)clockDue+=35;
+  if(have&&lead)clockDue+=35;
   plan();pulse=setInterval(plan,pollMs);
  }
  function begin(due){dispatch=due;}
@@ -1808,6 +1811,120 @@ const timedWav=(()=>{
  return {start,reset,reconcile,begin,end,consume,timelineChanged,stopSlot,stopItem,stopLane,meterVoices:()=>voices};
 })();
 
+// Live note overdub: transport-clock count-in + 16th-step recording.
+// A hit heard now, quantized ahead of the current tick, is written *after* that
+// tick plays. This prevents a second note/flam in the same pass.
+const liveNotes=(()=>{
+ let phase='idle',countStep=0,last=null,grid=null,start=0,length=0,take=0;
+ let message='Record the active loop · 1 bar count-in · existing hits are kept.';
+ const pending=new Map();
+ const buttons=['liveNoteRecordButton','rdPadRecord'],statuses=['liveNoteRecordStatus','rdPadStatus'];
+ const valid=()=>grid===state.grid&&start===state.rangeStart&&length===state.range;
+ function paint(){
+  for(const id of buttons){const el=$(id);if(!el)continue;el.textContent=phase==='count'?'Cancel count-in':phase==='record'?'■ Stop recording':'● Record hits';el.setAttribute('aria-pressed',String(phase!=='idle'));el.classList.toggle('rec-active',phase!=='idle');}
+  for(const id of statuses){const el=$(id);if(el&&el.textContent!==message)el.textContent=message;}
+  const cue=$('liveNoteCue');if(cue&&cue.value!==String(state.segment))cue.value=String(state.segment);
+  const beats=$('liveNoteCount');if(beats){beats.hidden=phase!=='count';for(const el of beats.children)el.classList.toggle('active',+el.dataset.beat===Math.min(4,Math.floor(Math.max(0,countStep-1)/4)+1));}
+ }
+ function say(text){message=text;paint();}
+ function allowed(lane,event){
+  if(!Number.isInteger(lane)||lane<0||lane>=state.grid.length||laneSilent(lane)||!event)return false;
+  if(masterFxCue(event))return true;
+  if(/^([1-9]|10)$/.test(event))return !!videoDecks[state.assign[lane]];
+  if(audioStep(event)){
+   const dry=dryStep(event),slot=audioLetters.indexOf(dry[0]);
+   if(slot<0||soundSuppressed(slot)||window.ripperBeatLab?.isGroupMuted?.('backing'))return false;
+   const item=slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount];
+   return !!(item&&!item.cloudPending&&!item.el?.error)||(!item&&slot<factoryPadCount&&!needsAudioRelink(slot)&&dry.slice(1)!=='0');
+  }
+  return false;
+ }
+ function write({lane,step,event,source}){
+  if(!valid()||(source!=null&&state.assign[lane]!==source))return false;
+  const current=grid[lane][step];
+  if(current===event){say('Already on '+laneKeys[lane]+' · step '+(step+1)+'.');return false;}
+  if(current){say('Occupied: '+laneKeys[lane]+' · step '+(step+1)+'. Kept existing hit.');return false;}
+  checkpoint();grid[lane][step]=event;take++;renderMatrix();
+  say('Recorded '+laneKeys[lane]+' · step '+(step+1)+' · '+take+' hit'+(take===1?'':'s'));
+  return true;
+ }
+ function flush(){const entries=[...pending.values()];pending.clear();for(const note of entries)write(note);}
+ function finish(commit=true){
+  if(phase==='record'&&commit&&valid())flush();else pending.clear();
+  const n=take;phase='idle';last=null;grid=null;countStep=0;
+  say(n?'Recorded '+n+' hit'+(n===1?'':'s')+' · undo any hit in the sequencer.':'Recording stopped · no new hits.');
+ }
+ function startTake(){
+  if(window.ripperRecorder?.isBusy?.()||$('recOut')?.classList.contains('rec-active')){say('Finish clip/song export first.');return;}
+  if(barRun){say('Stop Arrange playback before recording Sequence hits.');return;}
+  stop(); // A deliberate restart; count-in always leads to the chosen loop start.
+  if(!wakeSynth()){say('This browser could not activate audio for the count-in.');return;}
+  phase='count';grid=state.grid;start=state.rangeStart;length=state.range;countStep=0;take=0;last=null;pending.clear();
+  say('Count-in · 1 / 4');togglePlay();
+ }
+ function toggle(){
+  if(phase==='idle'){startTake();return;}
+  if(phase==='count'){finish(false);stop();say('Count-in cancelled. Pattern unchanged.');return;}
+  finish(); // Disarm while playback continues.
+ }
+ function countClock(now,ms){
+  if(phase!=='count')return false;
+  if(!valid()){finish(false);stop();say('Loop or pattern changed · recording cancelled.');return true;}
+  if(now<clockDue){scheduleClock();return true;}
+  if(countStep>=16){
+   phase='record';state.playhead=start;last=null;videoStarterHold=null;
+   say('Recording · tap pads or keyboard; 16th-note quantize.');
+   timedWav.start(false); // The count-in already established the transport clock.
+   return false;
+  }
+  // Rebase a stalled count instead of firing several clicks at once.
+  if(now-clockDue>ms)clockDue=now;
+  if(countStep%4===0){clickBeat(countStep,true);say('Count-in · '+(Math.floor(countStep/4)+1)+' / 4');}
+  countStep++;paint();clockDue+=ms;scheduleClock();return true;
+ }
+ function tick(step,due){
+  if(phase!=='record')return;
+  if(!valid()){finish(false);say('Loop or pattern changed · recording disarmed.');return;}
+  last={step,due};
+ }
+ function afterTick(){if(phase==='record'&&pending.size)flush();}
+ function hit(lane,event,when=performance.now()){
+  if(phase!=='record'||!state.playing||barRun)return false;
+  if(!valid()){finish(false);say('Loop or pattern changed · recording disarmed.');return false;}
+  if(!last||!allowed(lane,event))return false;
+  // clockDue is the next actual transport deadline, swing and BPM changes included.
+  const next=last.step+1>=start+length?start:last.step+1;
+  const ahead=when>=(last.due+clockDue)/2;
+  const step=ahead?next:last.step,key=lane+':'+step;
+  const note={lane,step,event,source:/^([1-9]|10)$/.test(event)?state.assign[lane]:null};
+  if(grid[lane][step]===event){say('Already on '+laneKeys[lane]+' · step '+(step+1)+'.');return false;}
+  if(grid[lane][step]||pending.has(key)){say('Occupied: '+laneKeys[lane]+' · step '+(step+1)+'. Kept existing hit.');return false;}
+  if(ahead){pending.set(key,note);say('Queued '+laneKeys[lane]+' · step '+(step+1));return true;}
+  return write(note);
+ }
+ function soundLane(slot){
+  const letter=audioLetters[slot];
+  const available=state.grid.map((_,lane)=>lane).filter(lane=>!laneSilent(lane));
+  const matching=available.filter(lane=>{
+   const brush=dryStep(savedLaneBrush(lane));
+   return brush?.[0]===letter||state.grid[lane].some(v=>audioStep(v)&&dryStep(v)[0]===letter)||[...pending.values()].some(n=>n.lane===lane&&audioStep(n.event)&&dryStep(n.event)[0]===letter);
+  });
+  if(matching.includes(state.lane))return state.lane;
+  if(matching.length)return matching[0];
+  const empties=available.filter(lane=>!state.grid[lane].some(Boolean)&&![...pending.values()].some(n=>n.lane===lane));
+  return empties.includes(state.lane)?state.lane:empties[0]??-1;
+ }
+ function sound(slot,event=audioLetters[slot],when=performance.now()){
+  if(phase!=='record')return false;
+  const lane=soundLane(slot);
+  if(lane<0){say('Sound '+audioLetters[slot]+' needs a free or matching lane.');return false;}
+  return hit(lane,event,when);
+ }
+ function transport(on){if(!on&&phase!=='idle')finish();}
+ return {toggle,countClock,tick,afterTick,hit,sound,transport,paint,busy:()=>phase!=='idle',counting:()=>phase==='count',phase:()=>phase};
+})();
+window.ripperLiveNotes=liveNotes;
+
 function scheduleClock(){
  clearTimeout(timer);
  timer=setTimeout(runClock,Math.max(0,Math.ceil(clockDue-performance.now())));
@@ -1815,6 +1932,7 @@ function scheduleClock(){
 function runClock(){
  if(!state.playing)return;
  const now=performance.now(),ms=15000/clockBpm;
+ if(liveNotes.countClock(now,ms))return;
  if(!barRun&&videoStarterHold&&isVideoStarter()){
    if(now<videoStarterHold.until&&(!videoStarterHold.loaded||!starterVideosReady())){clockDue=now+100;scheduleClock();return}
    videoStarterHold=null;if(seqJumpTarget!==state.playhead)state.playhead=state.rangeStart;clockDue=now;
@@ -1838,23 +1956,23 @@ function runClock(){
  if(seqJumpTarget!=null){$('matrix').querySelector('.jump-target')?.classList.remove('jump-target');seqJumpTarget=null;}
  window.ripperRecorder?.tick(state.playhead,missed);
  window.ripperBeatNav?.tick(state.playhead,missed);
- window.ripperDockPads?.tick(state.playhead);
+ liveNotes.tick(state.playhead,audioDue+missed*ms);
  if(chokeSelect.value!=='audio'&&!state.laneSolos.some(Boolean))window.ripperBeatLab?.fillStep(state.playhead);
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&laneSilent(item.owner))stopLoop(i);});
  renderSequencePosition(state.playhead);
  clickBeat();
  pulseLiveVfx(state.playhead);
- paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerMasterStep(state.masterSteps[state.playhead]);timedWav.begin(audioDue+missed*ms);try{triggerStepWithChoke(state.grid,state.playhead);}finally{timedWav.end();}state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
+ paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerMasterStep(state.masterSteps[state.playhead]);timedWav.begin(audioDue+missed*ms);try{triggerStepWithChoke(state.grid,state.playhead);}finally{timedWav.end();}liveNotes.afterTick();state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true){setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();}wakeSynth();}
  state.playing=!state.playing;
  window.ripperRecorder?.transport(state.playing);
- window.ripperDockPads?.transport(state.playing);
+ liveNotes.transport(state.playing);
  window.ripperBeatNav?.reset();
  $('play').textContent=state.playing?'❚❚ Pause':'▶ Play';
  clearTimeout(timer);timer=null;
- if(state.playing){if(masterStepsUsed())loadMasterBuffer();primeStutters(state.grid);for(const entry of barRun?.entries||[])primeStutters(entry.set.grid);clockDue=performance.now();timedWav.start();scheduleClock()}
+ if(state.playing){if(masterStepsUsed())loadMasterBuffer();primeStutters(state.grid);for(const entry of barRun?.entries||[])primeStutters(entry.set.grid);clockDue=performance.now();if(!liveNotes.counting())timedWav.start();scheduleClock()}
  else{endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
 }
 // End clock
@@ -3003,6 +3121,7 @@ function playBeatLabVideoSlot(slot){
  else {const lane=sourceCueLane(slot);if(lane>=0)playRipperPad(lane);}
 }
 function playRipperPad(lane){
+ const hitAt=performance.now();
  if(!Number.isInteger(lane)||lane<0||lane>=laneKeys.length)return;
  const activeCue=barRun?.frame?.entry.set.cues[lane];
  if(activeCue){triggerLane(lane,String(state.segment),true,activeCue);return;}
@@ -3011,7 +3130,8 @@ function playRipperPad(lane){
  const selectedCue=state.segment;focusPaintLane(lane);state.segment=selectedCue;state.source=state.assign[lane];
  if(oldSource!==state.source){renderMonitor();renderDecks();}
  const brush=savedLaneBrush(lane);
- triggerLane(lane,audioStep(brush)||masterFxCue(brush)?brush:String(state.segment),true);
+ const event=audioStep(brush)||masterFxCue(brush)?brush:String(state.segment);
+ triggerLane(lane,event,true);liveNotes.hit(lane,event,hitAt);
  if(oldLane!==lane){
   $('matrix').querySelectorAll('[data-lane]').forEach(n=>n.classList.toggle('selected',+n.dataset.lane===lane));
   if(state.ins==='step'){state.ins='lane';$('matrix').querySelector('.step.selected')?.classList.remove('selected');}
@@ -3019,14 +3139,16 @@ function playRipperPad(lane){
  }
 }
 function hitBeatLabLoop(i){
+ const hitAt=performance.now();
  const item=loopDecks[i];
  if(!item){toast('Load audio into Loop '+loopLetters[i]+' first.');return}
- if(!item.el.paused){stopLoop(i);toast('Loop '+loopLetters[i]+' stopped.');return}
+ if(!item.el.paused){stopLoop(i);liveNotes.sound(i+factoryPadCount,loopLetters[i]+'0',hitAt);toast('Loop '+loopLetters[i]+' stopped.');return}
  if(soundSuppressed(i+factoryPadCount)||window.ripperBeatLab?.isGroupMuted?.('backing')){
   toast('Unmute Loop '+loopLetters[i]+' and Drums + loops first.');return
  }
- triggerLoop(i,'',null,false);
+ triggerLoop(i,'',null,false);liveNotes.sound(i+factoryPadCount,loopLetters[i],hitAt);
 }
+function playRipperSound(slot){const hitAt=performance.now();triggerAudio(slot,true,0);liveNotes.sound(slot,audioLetters[slot],hitAt);}
 function handleRipperKeys(e){
  if(e.defaultPrevented||e.isComposing||$('dialog').open||e.altKey)return;
  const target=e.target;
@@ -3042,11 +3164,11 @@ function handleRipperKeys(e){
  }
  if(!e.shiftKey&&key.length===1){
   const v=blVideoKeys.indexOf(key),s=blSoundKeys.indexOf(key),l=blLoopKeys.indexOf(key);
-  const labViewport=$('app').classList.contains('bl-mode');
+  const labViewport=$('app').classList.contains('bl-mode')||state.view==='perform';
   if((labViewport&&v>=0)||s>=0||l>=0){
    e.preventDefault();
    if(!e.repeat){
-    if(s>=0)triggerAudio(s,true,0);
+    if(s>=0)playRipperSound(s);
     else if(l>=0)hitBeatLabLoop(l);
     else playBeatLabVideoSlot(v);
    }
@@ -6248,21 +6370,12 @@ document.addEventListener('DOMContentLoaded',()=>{
  const rec=by('rdPadRecord'),cue=by('rdPadCue'),status=by('rdPadStatus');
  const intro='Jam without editing the sequence.';
  for(let i=1;i<=10;i++)cue.add(new Option(String(i),String(i)));
- let armed=false,lastTick=null;
  const pads=[],flash=[];
  const setStatus=text=>{if(status.textContent!==text)status.textContent=text};
- function arm(on){
-  armed=on;rec.setAttribute('aria-pressed',String(on));
-  setStatus(on?'Recording hits into the active loop.':intro);
- }
- rec.onclick=()=>{
-  if(armed){arm(false);return}
-  if(!state.playing||barRun){setStatus('Play a sequence first. Arrange isn’t recorded here.');return}
-  arm(true);
- };
+ rec.onclick=()=>liveNotes.toggle();
  toggle.onclick=()=>{
   tray.hidden=!tray.hidden;toggle.setAttribute('aria-expanded',String(!tray.hidden));
-  if(tray.hidden)arm(false);else refresh();
+  if(!tray.hidden){liveNotes.paint();refresh();}
  };
  by('rdPadTempo').onclick=()=>by('rdMobile').click();
  cue.onchange=()=>{state.segment=Number(cue.value);renderCue();renderInspector();refresh()};
@@ -6272,7 +6385,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   return lane>=0?lane:state.assign.indexOf(slot);
  }
  function refresh(){
-  if(armed&&(!state.playing||barRun))arm(false);
   if(cue.value!==String(state.segment))cue.value=String(state.segment);
   pads.forEach((pad,i)=>{
    const item=videoDecks[i],name=item?sources[i].name:'Empty video slot';
@@ -6284,12 +6396,12 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
  }
  function hit(slot){
-  const button=pads[slot],lane=padLane(slot);
+  const hitAt=performance.now(),button=pads[slot],lane=padLane(slot);
   const event=String(state.segment);
   if(!videoDecks[slot]){setStatus('Video '+(slot+1)+' is empty. Load a source first.');return}
   if(lane>=0&&laneSilent(lane)){setStatus('Video '+(slot+1)+' has no audible pad lane.');return}
   if(startupMuted)setStartupMuted(false);
-  if(lane>=0)triggerLane(lane,event,true);
+  if(lane>=0){triggerLane(lane,event,true);liveNotes.hit(lane,event,hitAt);}
   else {
    // Audition an unmapped slot without remapping a sequencer lane.
    const surrogate=state.mutes.findIndex((_,i)=>!laneSilent(i));
@@ -6297,16 +6409,8 @@ document.addEventListener('DOMContentLoaded',()=>{
    triggerLane(surrogate,event,true,[slot,0,Array(10).fill(null),Array(10).fill(null)]);
   }
   clearTimeout(flash[slot]);button.classList.add('hot');flash[slot]=setTimeout(()=>button.classList.remove('hot'),135);
-  if(!armed||!state.playing||barRun){if(!tray.hidden)setStatus('Video '+(slot+1)+' · cue '+event);return}
-  if(lane<0){setStatus('Assign this video to a lane before recording it.');return}
-  if(!lastTick||lastTick.grid!==state.grid||lastTick.step<state.rangeStart||lastTick.step>=state.rangeStart+state.range){
-   setStatus('Waiting for the first step of the loop.');return;
-  }
-  const step=lastTick.step,existing=state.grid[lane][step];
-  if(existing===event){setStatus('Cue already on step '+(step+1)+'.');return}
-  if(existing){setStatus('Step '+(step+1)+' is occupied. No change made.');return}
-  checkpoint();state.grid[lane][step]=event;renderMatrix();
-  setStatus('Recorded video '+(slot+1)+' · step '+(step+1)+'.');
+  if(liveNotes.phase()==='idle'){if(!tray.hidden)setStatus('Video '+(slot+1)+' · cue '+event);return}
+  if(lane<0)setStatus('Assign this video to a lane before recording it.');
  }
  for(let i=0;i<4;i++){
   const p=document.createElement('button');p.type='button';p.id='rdHit'+(i+1);
@@ -6314,13 +6418,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   p.innerHTML='<kbd>'+blVideoKeys[i]+' · '+(i+1)+'</kbd><span class="rd-pad-name"></span>';
   p.onclick=()=>hit(i);pads.push(p);by('rdPadGrid').append(p);
  }
- window.ripperDockPads={
-  hit,
-  tick(step){lastTick={step,grid:state.grid}},
-  transport(on){lastTick=null;if(!on&&armed)arm(false)}
- };
+ window.ripperDockPads={hit};
  // Keep labels in sync with preset loads and inspector cue changes.
- setInterval(refresh,350);refresh();
+ setInterval(refresh,350);refresh();liveNotes.paint();
 },{once:true});
 </script>
 <script>
@@ -7328,6 +7428,48 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.studio-redesign #performView>.perform-stage:not(:fullscreen){min-height:180px;flex-basis:clamp(180px,30vh,260px)!important;height:clamp(180px,30vh,260px)!important}
 #app.studio-redesign #sequenceView .bar-workflow button{min-height:38px}
 }
+
+/* Studio: equal work surfaces by default, with existing manual layout preferences respected. */
+#app.studio-redesign #cueCard{display:flex;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain}
+#app.studio-redesign #cueCard>.card-head{height:auto;min-height:34px;flex:0 0 auto;flex-wrap:wrap;padding-block:4px}
+#app.studio-redesign #cueCard #cueTitle{min-width:0;flex:1 1 70px}
+#app.studio-redesign #cueCard>.cue-body{flex:0 0 auto}
+#app.studio-redesign #cueCard>#cueDetail{margin:0 8px 8px;padding:8px;flex:0 0 auto;min-width:0}
+@media (min-width:801px){
+ #app.studio-redesign #sequenceView>.stage{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+ #app.studio-redesign[data-rl-cue=off] #sequenceView>.stage,#app.studio-redesign[data-rl-output=off] #sequenceView>.stage{grid-template-columns:minmax(0,1fr)}
+ #app.studio-redesign #sequenceView>.stage>.monitor{height:auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+ #app.studio-redesign #sequenceView>.stage>.monitor>.card-head{height:auto;min-height:29px;flex-wrap:wrap;padding-block:3px}
+ #app.studio-redesign #sequenceView>.stage>.monitor>.monitor-view{min-height:100px}
+ #app.studio-redesign #cueCard>#cueDetail:not([hidden]){flex:1 1 auto;min-height:128px;overflow:auto;overscroll-behavior:contain}
+ /* The balanced automatic mode leaves each panel half the actual available center height. */
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-height):not(.rl-custom-gridheight):not([data-rl-grid=off]):not([data-rl-output=off][data-rl-cue=off]) #sequenceView:has(>.seq):not(.hidden){flex:1 0 0!important;min-height:536px}
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-height):not(.rl-custom-gridheight):not([data-rl-grid=off]):not([data-rl-output=off][data-rl-cue=off]) #sequenceView:has(>.seq)>.seq:not(:fullscreen),
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-height):not(.rl-custom-gridheight):not([data-rl-grid=off]):not([data-rl-output=off][data-rl-cue=off]) #sequenceView:has(>.seq)>.stage{flex:1 1 0!important;height:auto;min-height:260px;margin-bottom:0}
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-height):not(.rl-custom-gridheight):not([data-rl-grid=off]):not([data-rl-output=off][data-rl-cue=off]) #sequenceView:has(>.seq)>.seq:not(:fullscreen)>.grid-wrap{flex:1 1 0!important;min-height:0!important;max-height:none!important;overflow:auto}
+ #app.studio-redesign #sequenceView>.seq>.seq-top,#app.studio-redesign #sequenceView>.seq>.tools,#app.studio-redesign #sequenceView>.seq>.grid-bottom{flex:0 0 auto}
+ /* A minimized grid or video workspace yields its space to the remaining workspace. */
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-height):not(.rl-custom-gridheight)[data-rl-grid=off]:not([data-rl-output=off][data-rl-cue=off]) #sequenceView:not(.hidden){flex:1 0 0!important;min-height:260px}
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-height):not(.rl-custom-gridheight)[data-rl-grid=off]:not([data-rl-output=off][data-rl-cue=off]) #sequenceView>.stage{flex:1 1 0!important;height:auto!important;min-height:260px}
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-gridheight)[data-rl-output=off][data-rl-cue=off] #sequenceView:has(>.seq):not(.hidden){flex:1 0 0!important;min-height:260px}
+ #app.studio-redesign[data-studio-view=sequence]:not(.rl-custom-gridheight)[data-rl-output=off][data-rl-cue=off] #sequenceView>.seq:not(:fullscreen){flex:1 1 0!important;min-height:260px}
+ #app.studio-redesign[data-rl-output=off][data-rl-cue=off] #sequenceView>.seq:not(:fullscreen)>.grid-wrap{flex:1 1 0!important;min-height:0!important;max-height:none!important}
+}
+@media(max-width:800px){
+ #app.studio-redesign #sequenceView>.stage{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}
+ #app.studio-redesign #sequenceView>.stage>.monitor{height:clamp(200px,43vh,380px)}
+ #app.studio-redesign #cueCard{overflow:visible}
+ #app.studio-redesign #cueCard>#cueDetail:not([hidden]){overflow:visible;min-height:0}
+}
+
+#app.studio-redesign #performView>.live-note-card{order:-2;margin:0;padding:8px;display:grid;gap:7px}
+.live-note-top,.live-note-sounds{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.live-note-top label{display:flex;align-items:center;gap:5px;font-size:12px}.live-note-top label select{width:auto}
+.live-note-top [role=status]{font-size:11px;flex:1 1 175px}.live-note-count{display:flex;gap:4px}.live-note-count[hidden]{display:none}
+.live-note-count span{width:24px;padding:4px;text-align:center;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
+.live-note-count span.active{color:#121416;background:var(--focus);border-color:var(--focus);font-weight:bold}
+#liveNoteRecordButton.rec-active,#rdPadRecord.rec-active{background:#9e3f40;border-color:#e28383;color:white}
+.live-note-sounds button{min-height:34px}
 </style>
 <script id="ripper-studio-ui-script">
 document.addEventListener('DOMContentLoaded',()=>{
@@ -7354,6 +7496,17 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(actions.children.length)controls.append(actions);
   }
  }
+ const recordButton=by('liveNoteRecordButton'),recordCue=by('liveNoteCue'),recordSounds=by('liveNoteSounds');
+ if(recordButton)recordButton.onclick=()=>liveNotes.toggle();
+ if(recordCue)recordCue.onchange=()=>{state.segment=Number(recordCue.value);renderCue();renderInspector();};
+ if(recordSounds){
+  for(let i=0;i<blVideoKeys.length;i++){const b=document.createElement('button');b.type='button';b.className='small';b.setAttribute('aria-keyshortcuts',blVideoKeys[i]);b.textContent='Video '+(i+1)+' · '+blVideoKeys[i];b.onclick=()=>playBeatLabVideoSlot(i);recordSounds.append(b);}
+  const addPad=(slot,key,loop)=>{const b=document.createElement('button');b.type='button';b.className='small';b.setAttribute('aria-keyshortcuts',key);b.textContent=(loop?'Loop ':'Sound ')+audioLetters[slot]+' · '+key;b.onclick=()=>loop?hitBeatLabLoop(slot-factoryPadCount):playRipperSound(slot);recordSounds.append(b);};
+  for(let i=0;i<blSoundKeys.length;i++)addPad(i,blSoundKeys[i],false);
+  for(let i=0;i<blLoopKeys.length;i++)addPad(i+factoryPadCount,blLoopKeys[i],true);
+ }
+ setInterval(()=>{if(recordCue&&recordCue.value!==String(state.segment))recordCue.value=String(state.segment)},350);
+ liveNotes.paint();
  const buttons={sources:by('studioSources'),inspector:by('studioInspector')};
  const compact=matchMedia('(max-width:1200px)');
  const overlay=k=>compact.matches||['arrange','mixer'].includes(app.dataset.studioView)||(k==='inspector'&&app.dataset.studioView==='perform');
