@@ -1929,7 +1929,7 @@ function revealEditorSound(force=false){
   }
  });
 }
-function renderDecks(){syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(editorVideo()===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted"><span data-source-bpm="'+i+'">'+sourceBpmDisplay(i)+'</span> BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono" data-video-level="'+i+'">'+getVideoVolume(i)+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div>'+sourceDiceMarkup('video',i)+'</div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind],[data-source-dice]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
+function renderDecks(){if(window.ripperRecorder?.isCapturing?.())return;syncVideoLoopButton();$('decks').innerHTML=sources.map((s,i)=>'<div class="deck '+(editorVideo()===i?'selected':'')+'" data-deck="'+i+'" title="Drop a local video on this track" style="--deck:'+color(i)+'"><div class="thumbnail" style="background-image:url('+s.thumb+')"><span class="thumb-id">0'+(i+1)+'</span></div><div class="deck-info"><div class="deck-name" title="'+catalogEscape(s.detail)+'">'+catalogEscape(s.name)+'</div><div class="tiny muted"><span data-source-bpm="'+i+'">'+sourceBpmDisplay(i)+'</span> BPM · '+fmt(s.duration)+'</div><div class="deck-controls"><button data-mute="'+i+'" class="'+(s.mute?'active':'')+'" title="Mute source">M</button><button data-solo="'+i+'" class="'+(s.solo?'active':'')+'" title="Solo source">S</button><span class="spacer"></span><span class="muted mono" data-video-level="'+i+'">'+getVideoVolume(i)+'%</span>'+(needsVideoRelink(i)?relinkButton('video',i):'<button data-load-deck="'+i+'" title="Load a URL or file for this deck">Load</button>')+'</div>'+linkActions(i)+'</div>'+sourceDiceMarkup('video',i)+'</div>').join('');syncLinkActions();syncRelinkSlots();document.querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(!e.target.closest('[data-slot-paste],[data-slot-copy],[data-relink-kind],[data-source-dice]'))selectSource(+el.dataset.deck)});document.querySelectorAll('[data-load-deck]').forEach(b=>b.onclick=e=>{e.stopPropagation();chooseMedia('video',+b.dataset.loadDeck)});document.querySelectorAll('[data-mute]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.mute].mute=!sources[+el.dataset.mute].mute;syncMediaMix();renderDecks();toast('Source mute changed')});document.querySelectorAll('[data-solo]').forEach(el=>el.onclick=e=>{e.stopPropagation();sources[+el.dataset.solo].solo=!sources[+el.dataset.solo].solo;syncMediaMix();renderDecks();toast('Source solo changed')})}
 // Cues belong to lanes, not source slots. Prefer a lane that actually cuts this source.
 function sourceCueLane(index,preferred=state.lane){
  const start=state.rangeStart,end=start+state.range;
@@ -2030,6 +2030,7 @@ function renderAudioLaneCue(letter){
  renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel);panel.insertAdjacentHTML('beforeend',cueVolumeField('audio',slot,cue));bindCueVolume(panel,'audio',slot,cue,()=>syncAudioPeekMute());
 }
 function renderCue(){
+ if(window.ripperRecorder?.isCapturing?.())return;
  const lane=state.lane,index=state.assign[lane],s=sources[index],entry=videoDecks[index];
  const sound=editorSound(),txt=editorText(),img=editorImage(),vx=editorVisualFx();syncEditorSourceSelection();revealEditorSound();
  $('cueCard').classList.toggle('audio-lane-cues',Boolean(sound||txt||img||vx));$('laneAudioCuePanel').hidden=!(sound||txt||img||vx);
@@ -2770,6 +2771,7 @@ function runClock(){
  // A finite export must include every programmed step. If this browser stalls,
  // rebase the clock instead of silently omitting hits and report the timing slip.
  if(missed&&barRun&&window.ripperRecorder?.songCapturing(barRun)){window.ripperRecorder.songLate(missed,now-clockDue);clockDue=now;missed=0;}
+ if(missed&&!barRun&&window.ripperRecorder?.clipCapturing?.()){window.ripperRecorder.clipLate(missed,now-clockDue);clockDue=now;timedWav.timelineChanged();missed=0;}
  const audioDue=clockDue;
  if(missed&&!barRun)state.playhead=state.rangeStart+(state.playhead-state.rangeStart+missed)%state.range;
  if(!barRun)window.ripperBeatLab?.boundary(state.playhead);
@@ -2783,10 +2785,10 @@ function runClock(){
  liveNotes.tick(state.playhead,audioDue+missed*ms);
  if(chokeSelect.value!=='audio'&&!state.laneSolos.some(Boolean))window.ripperBeatLab?.fillStep(state.playhead);
  loopDecks.forEach((item,i)=>{if(item?.owner!=null&&laneSilent(item.owner))stopLoop(i);});
- renderSequencePosition(state.playhead);
+ if(!window.ripperRecorder?.isCapturing?.())renderSequencePosition(state.playhead);
  if(alignmentLead()){const step=state.playhead;grooveAfter(alignmentLead(),()=>{if(state.playing)clickBeat(step)})}else clickBeat();
  pulseLiveVfx(state.playhead);
- paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);triggerMasterStep(state.masterSteps[state.playhead]);triggerStepWithChoke(state.grid,state.playhead,null,{due:audioDue+missed*ms,profiles:state.grooves,phase:state.groovePhase,sequence:true});liveNotes.afterTick();state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
+ if(!window.ripperRecorder?.isCapturing?.()){paintSequencePlayhead(state.playhead);$('clockPos').textContent=clockStepText(state.playhead);} triggerMasterStep(state.masterSteps[state.playhead]);triggerStepWithChoke(state.grid,state.playhead,null,{due:audioDue+missed*ms,profiles:state.grooves,phase:state.groovePhase,sequence:true});liveNotes.afterTick();state.playhead++;if(state.playhead>=state.rangeStart+state.range)state.playhead=state.rangeStart
 }
 function togglePlay(automatic=false){
  stopCuePreview();if(!state.playing){if(automatic!==true){setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();}wakeSynth();}
@@ -7332,7 +7334,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const mount=brand.mount;
  brand.mount=function(m){if(m)install(m.ownerDocument);return mount.call(this,m);};
 },{once:true});
-</script><script defer src="record-loop-beat-lab.js?v=song-export-1"></script><script defer src="ripper-studio-video-rhythms-64.js?v=1"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
+</script><script defer src="ripper-studio-recorder-v2.js?v=1"></script><script defer src="ripper-studio-video-rhythms-64.js?v=1"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
  const shared=()=>/^#(?:ripper|s|k|local)=/.test(location.hash);

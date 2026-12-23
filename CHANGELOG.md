@@ -1,5 +1,10 @@
 # Ripper changelog
 
+## December 23, 2026 · Studio recording load and export styling
+
+- Studio uses a separate updated recorder: one encoder (MP4 preferred, WebM fallback at setup), one paced output canvas, direct capture of the live output including ticker/VFX/text, and no extra source-switch frame hold. Expensive hidden editor redraws are skipped during capture; clip timing rebases instead of silently omitting steps and reports delays.
+- Portrait and square export fillers use broadcast red, current brand typography and no duplicate scrolling ticker; Original/9:16/1:1/16:9 and existing filler choices remain. Low-load WebM remains available. Old Beat Lab/UX recorder is unchanged.
+
 ## December 23, 2026 · Cue gain, alignment and clearer transport
 
 - Each audio cue and each video lane cue has independent 0–100% gain; multiplied by existing mixer/master levels, copied with the cue. Named saves, archive and share state retain nondefault gains.
