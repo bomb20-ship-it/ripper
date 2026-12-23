@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## December 23, 2026 · Red Studio accent
+
+- Default Studio and Visual Lab interface accent changed from lime to red. Source, track, cue, and bar-set colors remain unchanged; existing optional color themes and output graphics remain available. No engine or layout change.
+
 ## December 23, 2026 · Groove templates and visual tracks
 
 - Groove: Straight plus 12 timing/accents templates (MPC-inspired swing, triplet/eighth shuffle, laid-back, pushed, loose hip-hop, garage, broken beat and humanized ghosts). Apply at 0–100% globally or to checked sequencer lanes. The notes, sources and tempo stay unchanged; decoded WAV timing is scheduled on the audio clock, while streamed video trigger timing is best effort. Visuals and master FX remain on-grid.
