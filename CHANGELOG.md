@@ -1,5 +1,11 @@
 # Ripper changelog
 
+## December 23, 2026 · SVG / OBJ VFX imports and broadcast red
+
+- In Studio, any VFX cue can import a local SVG outline or OBJ wireframe and animate it with Rotate, Pulse or Orbit. Built-ins can be restored. Imported geometry is bounded (64 KB input, max 128 vertices / 192 edges per cue and shared aggregate limits); SVG executable or external markup is rejected, OBJ materials are ignored. No texture, text/font or material import.
+- Geometry is embedded as compact normalized vertices/edges in songs and share links. Overlarge shortlinks fall back to the full link or archive. No raw file is uploaded.
+- The default interface accent is now the darker broadcast red from the design study, with white on red controls. Existing tracks, other themes and output graphics retain their colors.
+
 ## December 23, 2026 · Red Studio accent
 
 - Default Studio and Visual Lab interface accent changed from lime to red. Source, track, cue, and bar-set colors remain unchanged; existing optional color themes and output graphics remain available. No engine or layout change.
