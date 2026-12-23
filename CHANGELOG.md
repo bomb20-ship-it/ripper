@@ -1,5 +1,9 @@
 # Ripper changelog
 
+## December 23, 2026 · Local sound recording preparation
+
+- Decodable local one-shots and non-stretched loops now use the shared audio clock, including restored WAV/FLAC/MP3 and late or arranged hits. Prime referenced local sounds before arming export; retain a bounded cache and native fallback for long or pitch-preserving stretched media. Avoid repeatedly writing unchanged native playback settings. The status identifies native local fallbacks; real capture retest required.
+
 ## December 23, 2026 · Restored WAV timing
 
 - Local WAVs reopened from song archives, custom kits and the media shelf retain decoded audio-clock eligibility and warm the sample buffer. Existing one-shot scheduling rules remain; this does not change loop/stretch timing or streaming video.

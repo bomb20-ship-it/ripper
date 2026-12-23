@@ -263,7 +263,7 @@
   download.textContent='Save '+ext.toUpperCase()+' again';
   const take=t.mode==='song'?'Full song':'Clip';
   const note=t.light&&ext==='webm'?take+' ready as low-load WebM.':ext==='mp4'?take+' ready as MP4.':fallback?'The MP4 did not pass the video check. Saved a WebM backup instead.':take+' ready as WebM. MP4 recording is unavailable in this browser.';
-  say(note+(t.captureChannels===1?' The browser provided mono tab audio.':'')+(t.lateTicks?' All steps included, but browser load delayed '+t.lateTicks+' tick'+(t.lateTicks===1?'':'s')+' (take '+((t.recordedDuration-t.duration)/1000).toFixed(1)+'s longer than planned). For tight timing, retry with low-load recording or fewer running tabs.':''));
+  say(note+(t.audioPrep?.stretched?' '+t.audioPrep.stretched+' stretched local sound(s) used native pitch-preserving playback.':'')+(t.audioPrep?.native?' '+t.audioPrep.native+' local sound(s) could not be decoded ahead of time.':'')+(t.captureChannels===1?' The browser provided mono tab audio.':'')+(t.lateTicks?' All steps included, but browser load delayed '+t.lateTicks+' tick'+(t.lateTicks===1?'':'s')+' (take '+((t.recordedDuration-t.duration)/1000).toFixed(1)+'s longer than planned). For tight timing, retry with low-load recording or fewer running tabs.':''));
   download.click();
  }
  function install(t){
@@ -415,6 +415,11 @@
    try{t.bridge=await stableStream(t,video);}
    catch{cancel('Could not prepare a stable recording frame. No file was saved.');return;}
    if(task!==t){closeCapture(t);return;}
+   // Prime local decoded audio before arming, not during the captured take.
+   say('Preparing local sounds for recording…');
+   t.audioPrep=await primeLocalRecordingSounds(mode==='song'?entries.map(e=>e.set.grid):[state.grid.map(row=>row.slice(t.start,t.start+t.count))]);
+   if(task!==t){closeCapture(t);return;}
+   if(!rangeMatches(t)){cancel('The play range or layout changed while preparing sounds. Start recording again.');return;}
    const primary=t.light?(createEncoder(t,webm)||createEncoder(t,mp4)):(createEncoder(t,mp4)||createEncoder(t,webm));
    if(!primary){cancel('This browser does not support a suitable video encoder.');return;}
    t.encoders=[primary];
