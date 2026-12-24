@@ -387,7 +387,7 @@ input[type=file]::file-selector-button{background:#2b343a!important;color:#f2f4f
 input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-webkit-text-fill-color:#f2f4f4!important}
 </style><style>.slot-folder-controls{display:flex;gap:3px;align-items:center;margin-top:3px;flex-wrap:wrap}.slot-folder-controls button{min-width:24px;padding:2px 6px}.slot-folder-controls [data-local-folder]{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style><style id="hard-drum-ui">
 .hard-drum-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:12px 0}.hard-drum-field{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #414a50;border-radius:4px;background:#1e2428}.hard-drum-field span{display:flex;justify-content:space-between;font-size:12px;font-weight:600}.hard-drum-field output{color:#f19764}.hard-drum-field input{width:100%;accent-color:#e65342}.ripper-sticky-ruler{background:var(--panel,#161b1f);box-shadow:0 -6px 0 var(--panel,#161b1f);isolation:isolate}
-</style><style id="hard-synth-entry-style">.sample:has(>[data-hard-drum])>.sample-name{grid-column:2/4;grid-row:1}.sample:has(>[data-hard-drum])>[data-hard-drum]{grid-column:4/-1;grid-row:1;justify-self:end;min-width:55px;white-space:nowrap;font-weight:700;color:#ffb285;border:1px solid #a35431;padding:4px 7px}.sample:has(>[data-hard-drum])>[data-hard-drum].active{color:#fff;background:#a3471c;border-color:#ffb285}.sample:has(>[data-hard-drum])>[data-hard-drum]:focus-visible{outline:2px solid #ffb285;outline-offset:2px}</style></head>
+</style><style id="hard-synth-entry-style">.sample:has(>[data-hard-drum])>.sample-name{grid-column:2/4;grid-row:1}.sample:has(>[data-hard-drum])>[data-hard-drum]{grid-column:4/-1;grid-row:1;justify-self:end;min-width:55px;white-space:nowrap;font-weight:700;color:#ffb285;border:1px solid #a35431;padding:4px 7px}.sample:has(>[data-hard-drum])>[data-hard-drum].active{color:#fff;background:#a3471c;border-color:#ffb285}.sample:has(>[data-hard-drum])>[data-hard-drum]:focus-visible{outline:2px solid #ffb285;outline-offset:2px}</style><style id="image-drop-target-style">.image-drop-hover{outline:2px solid #bce9ff!important;outline-offset:-2px;background-color:#234657!important}#laneAudioCuePanel .cue-points [data-image-paint]{cursor:pointer}#imageCueDrop{min-height:44px;color:#bce9ff;font-weight:600}</style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -1630,17 +1630,18 @@ function previewImageCue(lane,cue){
 function putImageCue(n,d){
  checkpoint();state.imageCues[n-1]=d;prepareImageCue(d);refreshImageCue();renderCue();renderInspector();updateUndo();window.ripperDraft?.changed();
 }
+function isLocalCueImage(file){return Boolean(file&&((file.type||'').startsWith('image/')||(!file.type||file.type==='application/octet-stream')&&/\.(?:png|jpe?g|gif|webp|bmp|avif|svg|ico)$/i.test(file.name||'')));}
 function attachLocalCueImage(n,file,fit='contain'){
- if(!file||!file.type?.startsWith('image/')||file.size>20*1024*1024){toast('Choose an image file under 20 MB.');return;}
+ if(!Number.isInteger(n)||n<1||n>8||!isLocalCueImage(file)||file.size>20*1024*1024){toast('Choose an image file under 20 MB.');return false;}
  const id='img-'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
  localCueImages.set(id,{url:URL.createObjectURL(file),file});
  if(localCueImages.size>32){const first=localCueImages.keys().next().value;URL.revokeObjectURL(localCueImages.get(first).url);localCueImages.delete(first)}
- putImageCue(n,{kind:'file',id,name:file.name.slice(0,180),fit});
+ putImageCue(n,{kind:'file',id,name:file.name.slice(0,180),fit});return true;
 }
 function renderImageLaneCue(){
  const lane=state.lane,n=editorImage()||1,panel=$('laneAudioCuePanel'),d=imageDescriptor(n),fit=d?.fit||'contain';
  $('cueCard').style.setProperty('--deck','#bce9ff');$('cueSource').textContent='IMG';$('cueSource').style.color='#bce9ff';$('cueTitle').textContent='Image instrument · pad '+laneKeys[lane];
- panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(n===i+1?'active ':'')+(state.imageCues[i]?'marked':'')+'" data-image-paint="'+(i+1)+'" title="'+catalogEscape(animalCueIndex(state.imageCues[i])>=0?animalCueNames[animalCueIndex(state.imageCues[i])]:'Image cue '+(i+1))+'">'+(i+1)+'</button>').join('')+'</div><p class="tiny muted">8 image cues. Paste a direct image URL or drop an image file. Paint consecutive steps to hold it.</p>'+ (animalCueIndex(d)>=0?'<p><strong>'+animalCueNames[animalCueIndex(d)]+'</strong> · reusable example</p>':'')+'<div class="cue-detail-row"><button type="button" id="animalCueLoad">Load 8 animal examples</button><button type="button" id="tvCardLoad">TV test card</button><a href="ripper-beta-image-credits.txt" target="_blank" rel="noopener">Photo credits</a></div><label>Image URL <input id="imageCueURL" maxlength="2048" placeholder="https://…" value="'+catalogEscape(d?.kind==='url'?d.url:'')+'"></label><div class="cue-detail-row"><button type="button" id="imageCueSet">Set URL</button><button type="button" id="imageCuePreview">▷ Preview cue '+n+'</button><button type="button" id="imageCueClear">Clear</button></div><div id="imageCueDrop" tabindex="0" role="button" title="Drop a file, or click to choose" style="border:1px dashed #7ab8ca;padding:10px;margin:6px 0;cursor:pointer">'+(d?.kind==='file'?catalogEscape(d.name)+(imageSrc(d)?' · local':' · relink required'):'Drop an image or click to choose a file')+'</div><input hidden type="file" id="imageCueFile" accept="image/*"><label>Scale <select id="imageCueFit"><option value="contain">Fit whole image</option><option value="cover">Fill / crop</option></select></label><p class="tiny muted">Public URL cues travel with shared remixes; don’t paste private or signed links. Local images need relinking after reload. Some sites block direct display or canvas export.</p>';
+ panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(n===i+1?'active ':'')+(state.imageCues[i]?'marked':'')+'" data-image-paint="'+(i+1)+'" title="Drop a local image here · '+catalogEscape(animalCueIndex(state.imageCues[i])>=0?animalCueNames[animalCueIndex(state.imageCues[i])]:'Image cue '+(i+1))+'">'+(i+1)+'</button>').join('')+'</div><p class="tiny muted">8 image cues. Drop a local image on cue 1–8, the box below, or the IMG lane. Paint consecutive steps to hold it.</p>'+ (animalCueIndex(d)>=0?'<p><strong>'+animalCueNames[animalCueIndex(d)]+'</strong> · reusable example</p>':'')+'<div class="cue-detail-row"><button type="button" id="animalCueLoad">Load 8 animal examples</button><button type="button" id="tvCardLoad">TV test card</button><a href="ripper-beta-image-credits.txt" target="_blank" rel="noopener">Photo credits</a></div><label>Image URL <input id="imageCueURL" maxlength="2048" placeholder="https://…" value="'+catalogEscape(d?.kind==='url'?d.url:'')+'"></label><div class="cue-detail-row"><button type="button" id="imageCueSet">Set URL</button><button type="button" id="imageCuePreview">▷ Preview cue '+n+'</button><button type="button" id="imageCueClear">Clear</button></div><div id="imageCueDrop" tabindex="0" role="button" title="Drop a file, or click to choose" style="border:1px dashed #7ab8ca;padding:10px;margin:6px 0;cursor:pointer">'+(d?.kind==='file'?catalogEscape(d.name)+(imageSrc(d)?' · local':' · relink required'):'Drop JPG, PNG, GIF or WebP here · or click to choose')+'</div><input hidden type="file" id="imageCueFile" accept="image/*"><label>Scale <select id="imageCueFit"><option value="contain">Fit whole image</option><option value="cover">Fill / crop</option></select></label><p class="tiny muted">Public URL cues travel with shared remixes; don’t paste private or signed links. Local images need relinking after reload. Some sites block direct display or canvas export.</p>';
  panel.querySelectorAll('[data-image-paint]').forEach(b=>b.onclick=()=>setPaint('IM'+b.dataset.imagePaint));
  const url=$('imageCueURL'),select=$('imageCueFit'),drop=$('imageCueDrop'),file=$('imageCueFile');select.value=fit;
  $('animalCueLoad').onclick=()=>{if(state.imageCues.some((x,i)=>x&&animalCueIndex(x)!==i)&&!confirmInEditor('Replace all eight image cues with animal examples?'))return;checkpoint();state.imageCues=defaultAnimalCues();prepareImageCues();refreshImageCue();renderCue();renderInspector();window.ripperDraft?.changed();};
@@ -1654,6 +1655,45 @@ function renderImageLaneCue(){
  drop.ondragover=e=>{e.preventDefault();drop.style.borderColor='#fff';};drop.ondragleave=()=>drop.style.borderColor='';
  drop.ondrop=e=>{e.preventDefault();e.stopPropagation();drop.style.borderColor='';const f=e.dataTransfer.files[0];if(f){attachLocalCueImage(n,f,select.value);return}const v=e.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(v=>v&&!v.startsWith('#'))||e.dataTransfer.getData('text/plain');if(validImageURL(v.trim()))putImageCue(n,{kind:'url',url:v.trim(),fit:select.value});else toast('Drop an image file or a direct image URL.');};
 }
+// Image drop targets use the eight existing global cue descriptors, never rewrite lane notes.
+function imageDropTarget(node){
+ const button=node.closest?.('[data-image-paint]');
+ if(button)return {node:button,cue:+button.dataset.imagePaint,lane:state.lane};
+ const panel=node.closest?.('#laneAudioCuePanel');
+ if(panel&&editorImage())return {node:panel,cue:editorImage(),lane:state.lane};
+ const cell=node.closest?.('#matrix [data-lane],#matrix .step[data-r]');
+ if(!cell)return null;
+ const lane=Number(cell.dataset.lane??cell.dataset.r);
+ if(!Number.isInteger(lane)||lane<0||lane>=16)return null;
+ const brush=imageCue(savedLaneBrush(lane));if(!brush)return null;
+ const cue=cell.hasAttribute('data-c')?imageCue(dryStep(state.grid[lane]?.[+cell.dataset.c]))||brush:brush;
+ return {node:cell,cue,lane};
+}
+function imageDrag(e){
+ const items=Array.from(e.dataTransfer?.items||[]);
+ return items.some(i=>i.kind==='file'&&(i.type.startsWith('image/')||!i.type||i.type==='application/octet-stream'))||!items.length&&Array.from(e.dataTransfer?.types||[]).includes('Files');
+}
+let imageDropHighlight;
+function highlightImageDrop(node){if(imageDropHighlight===node)return;imageDropHighlight?.classList.remove('image-drop-hover');imageDropHighlight=node;node?.classList.add('image-drop-hover');}
+document.addEventListener('dragover',e=>{
+ const target=imageDrag(e)&&imageDropTarget(e.target);
+ if(!target){highlightImageDrop(null);return;}
+ e.preventDefault();e.stopImmediatePropagation();highlightImageDrop(target.node);
+ if(e.dataTransfer)e.dataTransfer.dropEffect=barRun||window.ripperRecorder?.isBusy()?'none':'copy';
+},true);
+document.addEventListener('dragleave',e=>{if(imageDropHighlight&&!imageDropHighlight.contains(e.relatedTarget))highlightImageDrop(null);},true);
+document.addEventListener('dragend',()=>highlightImageDrop(null),true);
+document.addEventListener('drop',e=>{
+ const files=Array.from(e.dataTransfer?.files||[]),target=files.length&&imageDropTarget(e.target);highlightImageDrop(null);
+ if(!target||!files.some(isLocalCueImage))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(barRun||window.ripperRecorder?.isBusy()){toast('Stop playback or recording before replacing an image cue.');return;}
+ if(files.length!==1){toast('Drop one image onto each cue (1–8).');return;}
+ const {lane,cue}=target;if(!Number.isInteger(cue)||cue<1||cue>8)return;
+ const fit=imageDescriptor(cue)?.fit||'contain';
+ focusPaintLane(lane);state.ins='lane';setPaint('IM'+cue);
+ if(attachLocalCueImage(cue,files[0],fit))toast('Image cue '+cue+' · '+files[0].name+' loaded locally.');
+},true);
 const TEXT_LIMIT=48;
 const defaultTextCues=()=>['THE RIPPER','BOMB20 ELECTRONICS','I AM THE\nPROPAGANDA NOW','RIP THE INTERNET','REMIX THE WORLD','MAKE SOME NOISE','CUT. LOOP. REPEAT.','ONE TOOL TO\nEND THEM ALL.'];
 const validTextCue=v=>typeof v==='string'&&v.length<=TEXT_LIMIT&&!/[\r\t]/.test(v)&&v.split('\n').length<=2;
