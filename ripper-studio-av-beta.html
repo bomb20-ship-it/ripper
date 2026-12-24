@@ -4203,16 +4203,22 @@ $('localSave').onclick=quickLocalSave;$('localOpen').onclick=()=>localProjectDia
 localProjectButtons();
 
 window.ripperSoundDrop=Object.freeze({item:rackAudioEntry,name:rackName,remoteName,open:openRackMedia,install:installCustomShareSounds,installVideo:installRackVideo,archiveLimit:archiveMax});
-// The shipped Jungle-160 archive is the user's supplied, unmodified kit + song.
+// Shipped archives contain the user's supplied, unmodified kits and songs.
+const shippedArchivePresets=Object.freeze({
+ 'jungle-160':{label:'Jungle-160',file:'Jungle-160.ripper',assets:14},
+ 'breakcore-200':{label:'Breakcore-200',file:'Breakcore-200.ripper',assets:16}
+});
 let junglePresetBusy=false;
-async function loadJungleStarter(includeSong,guard=()=>true,fresh=false){
+async function loadJungleStarter(includeSong,guard=()=>true,fresh=false,presetId='jungle-160'){
+ const preset=shippedArchivePresets[presetId];
+ if(!preset)throw Error('Unknown kit preset.');
  if(junglePresetBusy)return false;
  junglePresetBusy=true;
  try{
-  const response=await fetch('./Jungle-160.ripper',{signal:AbortSignal.timeout(15000)});
-  if(!response.ok)throw Error('Jungle-160 preset could not be downloaded.');
+  const response=await fetch('./'+preset.file,{signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error(preset.label+' preset could not be downloaded.');
   const data=await readArchive(await response.blob());
-  if(!data.song||data.assets.length!==14)throw Error('Jungle-160 preset is incomplete.');
+  if(!data.song||data.assets.length!==preset.assets)throw Error(preset.label+' preset is incomplete.');
   if(!guard())return false;
   // Retain the existing four silent starter video sources on fresh launch.
   // The original audio grid, samples and tempo remain exactly as supplied.
@@ -4233,12 +4239,13 @@ async function loadJungleStarter(includeSong,guard=()=>true,fresh=false){
    check(data.session,'session');
   }
   const installed=await installArchive(data,includeSong,guard);
-  if(installed){if(fresh)window.ripperJungleStarterLoaded=true;if(includeSong)$('blStudio')?.click();toast('Jungle-160 '+(includeSong?'kit + four-bar song':'kit')+' ready · Press Play');}
+  if(installed){if(fresh)window.ripperJungleStarterLoaded=true;if(includeSong)$('blStudio')?.click();toast(preset.label+' '+(includeSong?'kit + four-bar song':'kit')+' ready · Press Play');}
   return installed;
  }finally{junglePresetBusy=false;}
 }
-window.ripperJunglePreset=async(includeSong=true)=>{
- if(junglePresetBusy||!confirm(includeSong?'Load Jungle-160 kit and four-bar song? This replaces the current project. Save your work first.':'Load Jungle-160 kit? This replaces the sound pads but preserves your sequence.'))return;
+window.ripperShippedPreset=async(presetId,includeSong=true)=>{
+ const preset=shippedArchivePresets[presetId];if(!preset)return;
+ if(junglePresetBusy||!confirm(includeSong?'Load '+preset.label+' kit and four-bar song? This replaces the current project. Save your work first.':'Load '+preset.label+' kit? This replaces the sound pads but preserves your sequence.'))return;
  const original=JSON.stringify(state.grid),url=location.href;
  // Media metadata, meter and background loading can legitimately update
  // captured session values while the archive is staged. Only user edits,
@@ -4247,13 +4254,14 @@ window.ripperJunglePreset=async(includeSong=true)=>{
  const interrupt=()=>{interrupted=true};
  document.addEventListener('pointerdown',interrupt,true);
  document.addEventListener('keydown',interrupt,true);
- toast('Loading Jungle-160…');
+ toast('Loading '+preset.label+'…');
  try{
-  const loaded=await loadJungleStarter(includeSong,()=>!interrupted&&location.href===url&&JSON.stringify(state.grid)===original&&!state.playing);
-  if(!loaded)toast('Jungle-160 load cancelled by a new action. Choose the preset again.');
+  const loaded=await loadJungleStarter(includeSong,()=>!interrupted&&location.href===url&&JSON.stringify(state.grid)===original&&!state.playing,false,presetId);
+  if(!loaded)toast(preset.label+' load cancelled by a new action. Choose the preset again.');
  }catch(e){report(e)}
  finally{document.removeEventListener('pointerdown',interrupt,true);document.removeEventListener('keydown',interrupt,true);}
 };
+window.ripperJunglePreset=(includeSong=true)=>window.ripperShippedPreset('jungle-160',includeSong);
 function setupArchiveControls(){
  const input=$('archiveFile'),note=$('archiveNote'),buttons=[$('archiveExport'),$('archiveImport'),$('archiveKitLoad'),$('archiveSongLoad')];
  const alive=()=>$('archiveFile')===input&&$('dialog').open;
@@ -4407,14 +4415,16 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    else if(location.hash.startsWith(shortFragment)||location.hash.startsWith(customKitFragment))toast('Opening shared remix…');
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
   }
-  if(new URLSearchParams(location.search).get('song')==='jungle-160'){
+  const requestedPreset=new URLSearchParams(location.search).get('song');
+  if(Object.hasOwn(shippedArchivePresets,requestedPreset)){
+   const preset=shippedArchivePresets[requestedPreset];
    // An explicit preset URL is a new session, never a request to overwrite
    // saved defaults or an existing share link. Skip both legacy startup banks.
    window.ripperJungleStarterPending=true;
    const initialURL=location.href;
-   toast('Loading Jungle-160…');
+   toast('Loading '+preset.label+'…');
    try{
-    if(!await loadJungleStarter(true,()=>location.href===initialURL&&!state.playing,true))toast('Jungle-160 load cancelled. Choose it in Presets to retry.');
+    if(!await loadJungleStarter(true,()=>location.href===initialURL&&!state.playing,true,requestedPreset))toast(preset.label+' load cancelled. Choose it in Presets to retry.');
    }finally{window.ripperJungleStarterPending=false;}
    return;
   }
@@ -8787,6 +8797,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  const presets=btn('Presets',()=>list('Presets',[
   ['Jungle-160 · Kit + Song',()=>window.ripperJunglePreset?.(true)],
   ['Jungle-160 · Kit only',()=>window.ripperJunglePreset?.(false)],
+  ['Breakcore-200 · Kit + Song',()=>window.ripperShippedPreset?.('breakcore-200',true)],
+  ['Breakcore-200 · Kit only',()=>window.ripperShippedPreset?.('breakcore-200',false)],
   ['Agent Presets',()=>native(quick()?'agentQuick':'agentStudio')],
   ['Beat presets',()=>native('browse')],
   ['Drum presets',()=>native(quick()?'sfQuick':'sfStudio')],
