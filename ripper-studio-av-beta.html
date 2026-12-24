@@ -385,7 +385,9 @@ input::placeholder,textarea::placeholder{color:#a5afb3!important;opacity:1!impor
 select option,select optgroup{background:#181d21!important;color:#f2f4f4!important}
 input[type=file]::file-selector-button{background:#2b343a!important;color:#f2f4f4!important;border:1px solid #536067;padding:5px 8px;cursor:pointer}
 input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-webkit-text-fill-color:#f2f4f4!important}
-</style><style>.slot-folder-controls{display:flex;gap:3px;align-items:center;margin-top:3px;flex-wrap:wrap}.slot-folder-controls button{min-width:24px;padding:2px 6px}.slot-folder-controls [data-local-folder]{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style></head>
+</style><style>.slot-folder-controls{display:flex;gap:3px;align-items:center;margin-top:3px;flex-wrap:wrap}.slot-folder-controls button{min-width:24px;padding:2px 6px}.slot-folder-controls [data-local-folder]{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style><style id="hard-drum-ui">
+.hard-drum-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:12px 0}.hard-drum-field{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #414a50;border-radius:4px;background:#1e2428}.hard-drum-field span{display:flex;justify-content:space-between;font-size:12px;font-weight:600}.hard-drum-field output{color:#f19764}.hard-drum-field input{width:100%;accent-color:#e65342}.ripper-sticky-ruler{background:var(--panel,#161b1f);box-shadow:0 -6px 0 var(--panel,#161b1f);isolation:isolate}
+</style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -795,6 +797,18 @@ function openVideoLoopFit(index=state.source){
 }
 const audioLetters='ABCDEFGHIJKLMNOPQRSTUVWX', factoryPadCount=6, legacySoundCount=8;
 state.letterYoutube=Array(24).fill(null);
+const hardDrumVoices=[
+ {name:'Kick',source:0,tune:0},{name:'Snare',source:1,tune:0},{name:'Closed hat',source:2,tune:0},
+ {name:'Tom',source:0,tune:9},{name:'Rim / noise',source:1,tune:12},{name:'Open hat',source:5,tune:0}
+];
+const hardDrumFields={pitch:[-24,24,1,'Tune (semitones)'],sweep:[0,24,1,'Pitch punch (semitones)'],decay:[20,800,5,'Decay (ms)'],tone:[500,16000,250,'Tone cutoff (Hz)'],drive:[0,30,1,'Overdrive (dB)'],sat:[0,100,1,'Saturation (%)'],clip:[10,100,1,'Clip ceiling (%)'],limit:[-24,0,1,'Limiter threshold (dB)'],out:[-30,0,1,'Output trim (dB)']};
+function hardDrumDefaults(i){return {enabled:false,voice:i,pitch:hardDrumVoices[i].tune,sweep:i===0||i===3?8:0,decay:[240,160,50,180,55,210][i],tone:i===0?5500:12000,drive:12,sat:70,clip:65,limit:-6,out:-12};}
+function validHardDrum(p){return p&&typeof p.enabled==='boolean'&&Number.isInteger(p.voice)&&p.voice>=0&&p.voice<hardDrumVoices.length&&Object.entries(hardDrumFields).every(([k,[lo,hi]])=>Number.isFinite(p[k])&&p[k]>=lo&&p[k]<=hi);}
+function normalizeHardDrums(rows){return Array.from({length:6},(_,i)=>validHardDrum(rows?.[i])?{...hardDrumDefaults(i),...Object.fromEntries(['enabled','voice',...Object.keys(hardDrumFields)].map(k=>[k,rows[i][k]]))}:hardDrumDefaults(i));}
+state.hardDrums=normalizeHardDrums();
+const hardDrumOn=i=>i>=0&&i<6&&state.hardDrums[i]?.enabled===true;
+const hardDrumName=i=>'DRUM SYNTH · '+hardDrumVoices[state.hardDrums[i].voice].name;
+
 const letterYTPlayers=new Map();
 const loopLetters=audioLetters.slice(factoryPadCount),audioCueCount=10, visibleCueCount=8;
 // File and synth pads share a playback profile; storage adapters preserve old A–H projects.
@@ -1086,6 +1100,7 @@ function installBankPad(slot,id,restoring=false){
 }
 function chooseBankAsset(slot,id){
  if(!Number.isInteger(slot)||slot<0||slot>=audioLetters.length||!validClassic(id))return;
+ if(hardDrumOn(slot)){checkpoint();stopSound(slot);state.hardDrums[slot].enabled=false;}
  clearLetterYT(slot);
  stopAudioPeek();
  if(slot<factoryPadCount)installBankPad(slot,id);
@@ -1786,6 +1801,7 @@ function triggerLoop(i,cue,lane,manual,velocity=1){
 }
 function syncAudioPeekMute(){if(audioPeek){audioPeek.muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('backing')||soundSuppressed(audioPeekSlot));audioPeek.volume=soundLevel(audioPeekSlot)/100*groupGain('backing')*cueVolume('audio',audioPeekSlot,audioPeekCue);}}
 function previewAudio(slot,cue){
+ if(hardDrumOn(slot)){playHardDrum(slot,null,cueVolume('audio',slot,cue));return;}
  if(state.letterYoutube[slot]){hitLetterYT(slot,cue||1,null,true,1);return;}
  if(soundSuppressed(slot))return;
  stopAudioPeek();
@@ -1927,6 +1943,7 @@ function clampAudioCue(value,duration){
  return Math.round(1000*Math.max(0,Math.min(end,Number.isFinite(value)?value:0)))/1000;
 }
 function audioSetup(initial=0,initialCue=1){
+ if(hardDrumOn(initial)){openHardDrums(initial);return;}
  if(state.letterYoutube[initial]){openLetterYTCues(initial,initialCue);return;}
  const selection=[...audioLetters].map((a,i)=>'<option value="'+i+'">'+'Sound '+a+'</option>').join('');
  dialog('Sound Cue Map',
@@ -2091,7 +2108,7 @@ function reassignLaneVideo(lane,next,record=true){
  state.cueFractions[lane]=saved?saved[3].slice():Array(10).fill(null);
 }
 // A single edit journal for both Sequence and Arrange; UI focus and transport ticks are not edits.
-const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','textCues','textOpacity','letterYoutube','imageCues','geometryCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
+const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','hardDrums','textCues','textOpacity','letterYoutube','imageCues','geometryCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
 const journalObjects=new WeakMap();let journalObjectId=0,journalBaseline=null,journalReady=false,journalTimer=0;
 let rhythmPreviewActive=false,finishRhythmPreview=null;
 function journalMediaId(item){if(!item||typeof item!=='object')return 0;if(!journalObjects.has(item))journalObjects.set(item,++journalObjectId);return journalObjects.get(item)}
@@ -2113,7 +2130,7 @@ function checkpoint(){if(!journalReady||barRun)return;journalObserve();journalPu
 function restore(j){
  const d=JSON.parse(j);
  if(barRun)stop();else if(state.playing)stop();
- Object.assign(state,d.edit);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
+ Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
  try{if(!location.hash)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
  d.mix.forEach((v,i)=>{Object.assign(sources[i],{bpm:v.bpm,volume:v.volume,mute:v.mute,solo:v.solo});if(videoDecks[i])videoDecks[i].manualTempo=v.manual});
  const route=state.tempoSource;setMasterBpm(d.bpm,-1);state.tempoSource=route;
@@ -2203,7 +2220,7 @@ function selectSource(i){
  state.ins='source';renderAll();
  if(lane<0)toast('Video '+(i+1)+' has no sequencer lane. Assign it to a lane to edit its cues.');
 }
-function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Media pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop audio or video in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(state.letterYoutube[i]?'YouTube · '+state.letterYoutube[i].id:s)+'</span>'+(needsAudioRelink(i)?relinkButton('audio',i):'')+'<button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button><button type="button" class="small" data-universal-load="'+i+'">Load</button>'+bankPicker(i)+sourceDiceMarkup('audio',i)+'</div>').join('')+'<span class="rgh-group">Media pads G–X</span>'+loopLetters.split('').map((letter,i)=>{
+function renderSamples(){$('samples').innerHTML='<span class="rgh-group">Media pads A–F</span>'+samples.map((s,i)=>'<div class="sample" data-sample-drop="'+i+'" title="Drop audio or video in slot '+String.fromCharCode(65+i)+'"><span class="sample-id">'+String.fromCharCode(65+i)+'</span><span class="sample-name">'+catalogEscape(hardDrumOn(i)?hardDrumName(i):state.letterYoutube[i]?'YouTube · '+state.letterYoutube[i].id:s)+'</span>'+(needsAudioRelink(i)&&!hardDrumOn(i)?relinkButton('audio',i):'')+'<button type="button" class="small '+(hardDrumOn(i)?'active':'')+'" data-hard-drum="'+i+'" aria-label="Edit drum synth '+audioLetters[i]+'">SYN</button><button class="small '+(state.sampleMute[i]?'active':'')+'" data-smute="'+i+'">M</button><button class="small" data-aud="'+i+'" title="Audition sample">▶</button><button type="button" class="small" data-sound-cues="'+i+'" aria-label="Edit Sample '+audioLetters[i]+' cues">Cues</button><button type="button" class="small" data-universal-load="'+i+'">Load</button>'+bankPicker(i)+sourceDiceMarkup('audio',i)+'</div>').join('')+'<span class="rgh-group">Media pads G–X</span>'+loopLetters.split('').map((letter,i)=>{
  const item=loopDecks[i],yt=state.letterYoutube[i+factoryPadCount],name=yt?'YouTube · '+yt.id:pendingClassic[i]?bankAsset(pendingClassic[i]).name+' · loading':item?.name||(missingLoops.has(i)?'Drop file to relink':'Drop audio here');
  return '<div class="sample rsb-loop-row" data-loop-drop="'+i+'" data-loop-empty="'+(!item)+'" title="Drop audio or video into pad '+letter+'"><span class="sample-id">'+letter+'</span><button type="button" class="sample-name rsb-loop-name" data-loop-bank="'+i+'" aria-label="Choose Loop '+letter+'" title="Choose sound · '+catalogEscape(name)+'">'+catalogEscape(yt||item||pendingClassic[i]?name:missingLoops.has(i)?'Relink':'Choose')+'</button><button type="button" class="small '+(soundMute(i+factoryPadCount)?'active':'')+'" data-loop-mute="'+i+'" aria-label="Mute loop '+letter+'" aria-pressed="'+soundMute(i+factoryPadCount)+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" data-loop-aud="'+i+'" aria-label="Play or stop loop '+letter+'" title="Play or stop sound '+letter+'">▶</button><button class="small" data-loop-cues="'+i+'" aria-label="Edit Loop '+letter+' cues">Cues</button><button type="button" class="small" data-universal-load="'+(i+factoryPadCount)+'">Load</button>'+bankPicker(i+factoryPadCount)+sourceDiceMarkup('audio',i+factoryPadCount)+'</div>';
  }).join('');document.querySelectorAll('[data-loop-bank]').forEach(el=>el.onclick=()=>showSampleBank(+el.dataset.loopBank+6));document.querySelectorAll('[data-loop-mute]').forEach(el=>el.onclick=()=>{const i=+el.dataset.loopMute;state.loopMix[i].mute=!state.loopMix[i].mute;syncLoopMix();renderSamples()});document.querySelectorAll('[data-loop-aud]').forEach(el=>el.onclick=()=>hitBeatLabLoop(+el.dataset.loopAud));document.querySelectorAll('[data-sound-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.soundCues));document.querySelectorAll('[data-loop-cues]').forEach(el=>el.onclick=()=>audioSetup(+el.dataset.loopCues+6));document.querySelectorAll('[data-aud]').forEach(el=>el.onclick=()=>triggerAudio(+el.dataset.aud,true));document.querySelectorAll('[data-smute]').forEach(el=>el.onclick=()=>{state.sampleMute[+el.dataset.smute]=!state.sampleMute[+el.dataset.smute];syncAudioBank();renderSamples()});refreshSoundStrips();syncEditorSourceSelection();document.querySelectorAll('[data-slot-bank]').forEach(el=>el.onchange=()=>{const slot=+el.dataset.slotBank;if(el.value==='av-test'){renderSamples();openAVTestSignals('audio',slot);return;}if(el.value==='youtube-url'||el.value==='direct-url'){const type=el.value;renderSamples();chooseMedia('audio',slot,type==='youtube-url'&&state.letterYoutube[slot]?'https://youtu.be/'+state.letterYoutube[slot].id+'?t='+state.letterYoutube[slot].start:'',type);return;}if(el.value==='bank-return'){checkpoint();clearLetterYT(slot,true);renderAll();return;}if(el.value==='folder-pick'||el.value==='files-pick'){void pickLocalFolder('audio',slot,el.value==='folder-pick').finally(()=>renderSamples());return;}if(el.value==='folder-reuse'){useLocalFolder('audio',slot);return;}if(el.value==='folder-active'||el.value==='url-active')return;const bank=bankLists[+el.value];if(bank)chooseBankAsset(slot,bank.ids[0])});document.querySelectorAll('[data-bank-step]').forEach(el=>el.onclick=()=>stepBank(+el.dataset.bankStep,+el.dataset.bankDir))}
@@ -2261,6 +2278,7 @@ function renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel){
 }
 
 function renderAudioLaneCue(letter){
+ if(hardDrumOn(audioLetters.indexOf(letter))){renderHardDrumCue(audioLetters.indexOf(letter));return;}
  if(state.letterYoutube[audioLetters.indexOf(letter)]){renderLetterYTCues(audioLetters.indexOf(letter));return;}
  const slot=audioLetters.indexOf(letter),panel=$('laneAudioCuePanel'),cue=Math.max(1,Math.min(visibleCueCount,state.segment||eventCue(savedLaneBrush(state.lane))));
  const item=slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount],duration=Number.isFinite(item?.el?.duration)?item.el.duration:slot<factoryPadCount&&fallbackSound(slot)?synthDurations[slot]:0;
@@ -2284,7 +2302,7 @@ function renderAudioLaneCue(letter){
 // Video editing follows the actual selected source, not its historical pad type.
 function editorLetterVideo(){
  const letter=editorSound(),slot=audioLetters.indexOf(letter);
- if(slot<0)return null;
+ if(slot<0||hardDrumOn(slot))return null;
  const yt=state.letterYoutube[slot],item=slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount];
  if(!yt&&item?.el?.tagName!=='VIDEO')return null;
  const measured=yt?letterYTPlayers.get(slot)?.duration:item.el.duration;
@@ -2514,6 +2532,7 @@ function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.ra
 function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+(visualFxCue(savedLaneBrush(i))?'#d6acf7':imageCue(savedLaneBrush(i))?'#bce9ff':textCue(savedLaneBrush(i))?'#e8f5a1':color(state.assign[i]))+'" data-pad="'+i+'" aria-keyshortcuts="'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'Shift+':'')+k+'">'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'⇧':'')+k+' <small style="opacity:.6;font-size:10px">'+(visualFxCue(savedLaneBrush(i))?'VFX':imageCue(savedLaneBrush(i))?'IMG':textCue(savedLaneBrush(i))?'TXT':('0'+(state.assign[i]+1)))+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
 
 function slotMediaType(i){
+ if(hardDrumOn(i))return 'Synth';
  if(state.letterYoutube[i])return 'YouTube';
  const item=i<factoryPadCount?audioBank[i]:loopDecks[i-factoryPadCount];
  return item?.el?.tagName==='VIDEO'?'Video':item?.el||i<factoryPadCount&&!needsAudioRelink(i)?'Audio':'Empty';
@@ -2526,6 +2545,7 @@ function mixerLaneNames(kind,i){
  }).map(lane=>laneKeys[lane]).join(' · ');
 }
 function soundMixerName(i){
+ if(hardDrumOn(i))return hardDrumName(i);
  if(state.letterYoutube[i])return 'YouTube · '+state.letterYoutube[i].id;
  return String(i<factoryPadCount?samples[i]:loopDecks[i-factoryPadCount]?.name||(missingLoops.has(i-factoryPadCount)?'Needs file':'Empty'));
 }
@@ -2595,10 +2615,10 @@ function tickSoundMeters(){
   const tap=node=>{if(node)wanted.add(node);};
   const tapMedia=el=>{if(!el)return; if(!el.paused&&!masterMedia.has(el))routeMasterMedia(el,true);tap(masterMedia.get(el));};
   if(ch.kind==='video'){tapMedia(videoDecks[i]?.el);}
-  else if(!state.letterYoutube[i]){
+  else if(hardDrumOn(i)||!state.letterYoutube[i]){
    tap(synthChannels[i]);
    const loop=i>=factoryPadCount,item=loop?loopDecks[i-factoryPadCount]:audioBank[i];
-   for(const el of [item?.el,synthSoundFiles[i],audioPeekSlot===i?audioPeek:null])tapMedia(el);
+   if(!hardDrumOn(i))for(const el of [item?.el,synthSoundFiles[i],audioPeekSlot===i?audioPeek:null])tapMedia(el);
    tap(stutterActive.get(i)?.output);
    for(const voice of timed)if(voice.slot===i)tap(voice.gain);
   }
@@ -2846,7 +2866,7 @@ const timedWav=(()=>{
   const event=state.grid[lane]?.[pos];
   if(typeof event!=='string'||!(/^[A-X](?:10|[1-9])?$/.test(event)))return null;
   const slot=audioLetters.indexOf(event[0]),mode=state.soundModes[slot];
-  if(state.letterYoutube[slot])return null;
+  if(hardDrumOn(slot)||state.letterYoutube[slot])return null;
   const item=stutterItem(slot);
   if(!mode||mode.stretch||!item?.timedLocalWav||stutterActive.has(slot))return null;
   // Don't reorder a stop or Stutter on the same slot (including another lane).
@@ -2977,6 +2997,7 @@ const liveNotes=(()=>{
   if(/^([0-9]|10)$/.test(event))return !!videoDecks[state.assign[lane]];
   if(audioStep(event)){
    const dry=dryStep(event),slot=audioLetters.indexOf(dry[0]);
+   if(hardDrumOn(slot))return !soundSuppressed(slot)&&dry.slice(1)!=='0';
    if(state.letterYoutube[slot])return true;
    if(slot<0||soundSuppressed(slot)||window.ripperBeatLab?.isGroupMuted?.('backing'))return false;
    const item=slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount];
@@ -3197,6 +3218,7 @@ function check(d,kind){
  (d.videoLoopBars!=null&&!list(d.videoLoopBars,4,v=>videoFitLengths.includes(v)))||
  (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool))||
  (d.beatLab!=null&&(!num(d.beatLab.swing,50,66)||!list(d.beatLab.pads,6,v=>v===null||int(v,0,5))||['cut','length','motion'].some(k=>d.beatLab[k]!=null&&!int(d.beatLab[k],0,2))||(d.beatLab.manualVideo!=null&&!list(d.beatLab.manualVideo,4,bool)))))throw Error('Invalid Ripper '+kind+' data.');
+ if(d.hardDrums!=null&&!list(d.hardDrums,6,validHardDrum))throw Error('Invalid drum synth settings.');
  if(d.letterYoutube!=null&&!list(d.letterYoutube,24,v=>v===null||v&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,43200)&&(v.previous==null||list(v.previous.cues,10,n=>num(n,0,43200))&&v.previous.mode&&bool(v.previous.mode.loop)&&bool(v.previous.mode.stretch)&&num(v.previous.mode.bpm,30,300))))throw Error('Invalid letter YouTube assignments.');
  if(d.cueBanks!=null&&!list(d.cueBanks,16,row=>list(row,4,validCueBankEntry)))throw Error('Invalid saved video cue data.');
  if(kind==='session'&&((d.groupVolumes!=null&&(!int(d.groupVolumes.video,0,100)||!int(d.groupVolumes.backing,0,100)))||!list(d.sampleVolume,6,n=>num(n,0,100))||!list(d.sampleSolo,6,bool)||!int(d.tempoSource,-1,3)||!list(d.video,4,deck)||!list(d.audio,6,a=>bool(a)||a===SIGNAL_FORGE_REF)||
@@ -3229,6 +3251,7 @@ function capture(type='session'){
  const defaultMix=defaultLoopMix(),changedMix=(m,i)=>m.bpm!==120||m.volume!==defaultMix[i].volume||m.mute||m.solo===true;
  if(state.loopMix.some(changedMix))d.loopMix=state.loopMix.slice(0,state.loopMix.slice(2).some((m,i)=>changedMix(m,i+2))?loopLetters.length:2);
  if(type==='session'){
+  if(state.hardDrums.some((v,i)=>JSON.stringify(v)!==JSON.stringify(hardDrumDefaults(i))))d.hardDrums=state.hardDrums.map(v=>({...v}));
   if(state.letterYoutube.some(Boolean))d.letterYoutube=state.letterYoutube.map(v=>v?{...v}:null);
   if(groupVolumeKeys.some(group=>getGroupVolume(group)!==100))d.groupVolumes={...groupVolumes};
   const banks=state.cueBanks.map((row,lane)=>row.map((entry,slot)=>state.assign[lane]!==slot&&entry&&entry[0]===cueSourceKey(slot)&&validCueBankEntry(entry)?entry:null));
@@ -3331,7 +3354,7 @@ function apply(d,label){
    Object.assign(s,{bpm:m.bpm,mute:m.mute,solo:m.solo,volume:d.videoVolume?.[i]??DEFAULT_VIDEO_VOLUME});
   });
   restoreSessionPads(d,missing);
-  restoreLetterYT(d.letterYoutube);
+  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);
   legacyChains=d.chains.map(r=>r.slice());
   arrangement=d.arrangement||emptyArrangement();
   const selected=typeof d.selectedBarSet==='string'&&/^(?:slot|set):[0-9]{1,2}$/.test(d.selectedBarSet)?d.selectedBarSet:'';
@@ -3830,7 +3853,7 @@ function showMediaRack(){
 window.addEventListener('ripper:open-media-rack',showMediaRack);
 
 const archiveMax=256*1024*1024,archiveHeaderMax=512*1024,archiveMagic='RIPPER1\n';
-const archiveKitKeys=['letterYoutube','audio','classicPads','cloudPads','amenBuiltIn','breakcorePads','loopFiles','loopMix','audioCues','soundModes','sampleVolume','sampleSolo','sampleMute'];
+const archiveKitKeys=['hardDrums','letterYoutube','audio','classicPads','cloudPads','amenBuiltIn','breakcorePads','loopFiles','loopMix','audioCues','soundModes','sampleVolume','sampleSolo','sampleMute'];
 const archiveSlots=audioLetters,archiveVideoSlots=['V1','V2','V3','V4'];
 const archiveVideo=slot=>archiveVideoSlots.includes(slot);
 const archiveType=(media,type)=>typeof type==='string'&&type.length<=100&&(!type||type==='application/octet-stream'||/^(audio|video)\/[\w.+-]+$/.test(type));
@@ -4011,7 +4034,7 @@ async function installArchive(data,includeSong,guard){
   state.sampleVolume=d.sampleVolume;state.sampleSolo=d.sampleSolo;state.sampleMute=d.sampleMute;
   state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes,d.loopFiles);state.audioCues=normalizeAudioCues(d.audioCues);
   restoreSessionPads(d,[]);
-  restoreLetterYT(d.letterYoutube);
+  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);
   syncAudioBank();syncLoopMix();syncRelinkSlots();renderAll();
   if(state.view==='mixer')renderMix();
   close();toast('Kit imported · song unchanged'+(data.missing.some(slot=>!archiveVideo(slot))?' · Relink '+data.missing.filter(slot=>!archiveVideo(slot)).join(', '):''));
@@ -5599,6 +5622,7 @@ function triggerStepWithChoke(grid,step,cues=null,timing=null){
  if(master)triggerLane(...master,false);
 }
 function triggerAudio(index,manual,cue=0,lane=null,velocity=1){
+  if(hardDrumOn(index)){if(!manual)chokeAudioLane(lane);if(velocity>0&&!soundSuppressed(index)&&!window.ripperBeatLab?.isGroupMuted?.('backing')){applyCrossChoke('audio');playHardDrum(index,lane,velocity);}return;}
   if(state.letterYoutube[index]){hitLetterYT(index,cue||1,lane,manual,velocity);return;}
   if(audioBankMuted(index))return;
   const item=audioBank[index];if(item?.cloudPending){if(manual)toast(item.cloudPending==='failed'?'Cloud sample unavailable. Reopen Cloud Kits to reload it.':'Cloud sample is still loading.');return}if(!item){if(cue&&needsAudioRelink(index))return;if(!manual)chokeAudioLane(lane);if(velocity>0&&state.sampleVolume[index]>0)applyCrossChoke('audio');playSynth(index,getAudioOffset(index,cue,synthDurations[index]),false,lane,velocity);if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+synthNames[index]);return}
@@ -5619,7 +5643,13 @@ function triggerLane(lane,event,manual,barCue=null,velocity=1){
   if(visualFxCue(event)){if(manual)previewVisualFx(lane,visualFxCue(event));return;}
   if(imageCue(event)){if(manual)previewImageCue(lane,imageCue(event));return;}
   if(textCue(event)){if(manual)previewTextCue(lane,textCue(event));return;}
-  if(!manual&&!barCue&&timedWav.consume(lane,event))return;
+  const hardEvent=dryStep(event),hardSlot=audioLetters.indexOf(hardEvent?.[0]||'?');
+ if(hardDrumOn(hardSlot)&&audioStep(event)){
+  const cue=Number(hardEvent.slice(1))||0;
+  if(hardEvent.slice(1)==='0')stopSound(hardSlot);else triggerAudio(hardSlot,manual,cue,lane,velocity*cueVolume('audio',hardSlot,cue));
+  return;
+ }
+ if(!manual&&!barCue&&timedWav.consume(lane,event))return;
   const master=masterFxCue(event);
   if(master){
    if(manual&&!state.playing){toast('Play the mix first so there is audio to affect.');return;}
@@ -6158,6 +6188,63 @@ document.addEventListener('play',e=>{
  if(hasMasterEffects()&&e.target instanceof HTMLMediaElement)wakeSynth();
 },true);
 const synthActive=new Set(),synthChannels=[],synthSoundFiles=[];
+function hardDb(db){return Math.pow(10,db/20);}
+function hardCurve(fn){return Float32Array.from({length:2049},(_,i)=>fn(i/1024-1));}
+function hardDrumGraph(ctx,p,buffer,dest,velocity=1){
+ const src=ctx.createBufferSource(),env=ctx.createGain(),tone=ctx.createBiquadFilter(),pre=ctx.createGain(),sat=ctx.createWaveShaper(),clip=ctx.createWaveShaper(),lim=ctx.createDynamicsCompressor(),trim=ctx.createGain(),guard=ctx.createWaveShaper();
+ src.buffer=buffer;const t=ctx.currentTime,rate=Math.pow(2,p.pitch/12),attack=.002,duration=Math.min(.8,p.decay/1000,buffer.duration/Math.max(.25,rate));
+ src.playbackRate.setValueAtTime(rate*Math.pow(2,p.sweep/12),t);src.playbackRate.exponentialRampToValueAtTime(rate,t+.025);
+ env.gain.setValueAtTime(.0001,t);env.gain.linearRampToValueAtTime(Math.max(.0001,Math.min(1,velocity)),t+attack);env.gain.exponentialRampToValueAtTime(.0001,t+Math.max(attack+.001,duration));
+ tone.type='lowpass';tone.frequency.value=Math.min(ctx.sampleRate*.45,p.tone);tone.Q.value=.55;
+ pre.gain.value=hardDb(p.drive);
+ const a=p.sat/100,k=1+7*a;
+ sat.curve=hardCurve(x=>(1-a)*x+a*Math.tanh(k*x)/Math.tanh(k));sat.oversample='2x';
+ const ceiling=p.clip/100;
+ clip.curve=hardCurve(x=>Math.max(-ceiling,Math.min(ceiling,x)));clip.oversample='2x';
+ lim.threshold.value=p.limit;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.065;
+ trim.gain.value=hardDb(p.out);guard.curve=hardCurve(x=>Math.max(-.8913,Math.min(.8913,x)));
+ src.connect(env).connect(tone).connect(pre).connect(sat).connect(clip).connect(lim).connect(trim).connect(guard).connect(dest);
+ return {src,nodes:[env,tone,pre,sat,clip,lim,trim,guard],duration};
+}
+function playHardDrum(i,lane=null,velocity=1){
+ if(!hardDrumOn(i)||soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing')||!wakeSynth())return;
+ // A bounded one-shot voice with shared lane choke, mixer, master effects and export route.
+ const p=state.hardDrums[i],buffer=synthSamples[hardDrumVoices[p.voice].source];if(!buffer)return;
+ for(const n of synthActive)if(n.ripperSlot===i&&n.ripperLane===lane)try{n.stop()}catch{}
+ const {src,nodes,duration}=hardDrumGraph(synthContext,p,buffer,synthChannels[i],velocity);
+ src.ripperSlot=i;src.ripperLane=lane;synthActive.add(src);
+ src.onended=()=>{synthActive.delete(src);try{src.disconnect()}catch{}for(const n of nodes)try{n.disconnect()}catch{}};
+ src.start();src.stop(synthContext.currentTime+duration+.01);
+ if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);
+}
+function hardDrumGuard(){return barRun||window.ripperRecorder?.isBusy();}
+function renderHardDrumCue(i){
+ const p=state.hardDrums[i],letter=audioLetters[i],panel=$('laneAudioCuePanel'),cue=Math.max(1,Math.min(8,state.segment||1));
+ $('cueCard').style.setProperty('--deck',soundColor(letter));$('cueSource').textContent=letter;$('cueSource').style.color=soundColor(letter);$('cueTitle').textContent=hardDrumName(i)+' · pad '+laneKeys[state.lane];
+ panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,n)=>'<button type="button" class="'+(n+1===cue?'active':'')+'" data-hdc="'+(n+1)+'">'+(n+1)+'</button>').join('')+'</div><p class="tiny muted">One-shot drum synth · cues share the voice; individual cue levels still apply.</p><div class="row"><button id="hardCueAudition">▶ Audition</button><button id="hardCueEdit" class="primary">Edit drum synth</button></div>'+cueVolumeField('audio',i,cue);
+ panel.querySelectorAll('[data-hdc]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.hdc));
+ $('hardCueAudition').onclick=()=>previewAudio(i,cue);$('hardCueEdit').onclick=()=>openHardDrums(i);
+ bindCueVolume(panel,'audio',i,cue,()=>{});
+}
+function openHardDrums(initial=0){
+ if(hardDrumGuard()){toast('Stop Song / recording before editing drum synth.');return;}
+ let slot=Math.max(0,Math.min(5,initial|0));
+ dialog('HARD DRUM SYNTH · A–F','<p class="tiny muted">The existing built-in drum voice engine, with per-pad tuning, envelopes and a serial drive → saturation → hard clip → limiter → output chain. Activate each pad independently. Original media stays loaded behind it. No pattern is written.</p><div class="row" id="hardDrumPads"></div><div id="hardDrumControls"></div><div class="row"><button id="hardDrumReset">Reset controls</button><button id="hardDrumDone" class="primary">Done</button></div>');
+ function render(){
+  const p=state.hardDrums[slot];
+  $('hardDrumPads').innerHTML=Array.from('ABCDEF',(letter,i)=>'<button data-hdp="'+i+'" class="'+(i===slot?'active':'')+'" style="border-color:'+soundColor(letter)+'">'+letter+(state.hardDrums[i].enabled?' · SYN':' · MEDIA')+'</button>').join('');
+  $('hardDrumPads').querySelectorAll('[data-hdp]').forEach(b=>b.onclick=()=>{slot=+b.dataset.hdp;render();});
+  $('hardDrumControls').innerHTML='<div class="row"><label><input id="hardDrumEnabled" type="checkbox" '+(p.enabled?'checked':'')+'> Use synth for '+audioLetters[slot]+'</label><label>Voice <select id="hardDrumVoice">'+hardDrumVoices.map((v,i)=>'<option value="'+i+'" '+(i===p.voice?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="hardDrumAudition" '+(!p.enabled?'disabled':'')+'>▶ Audition</button></div><div class="hard-drum-fields">'+Object.entries(hardDrumFields).map(([k,[min,max,step,label]])=>'<label class="hard-drum-field"><span>'+label+' <output id="hardDrumVal'+k+'">'+p[k]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'" data-hard-param="'+k+'"></label>').join('')+'</div><p class="tiny muted">Start with low output trim. Per-step local buffer stutter is bypassed for these one-shot synth voices; master FX still use the common bus.</p>';
+  $('hardDrumEnabled').onchange=e=>{checkpoint();stopSound(slot);state.hardDrums[slot].enabled=e.target.checked;renderAll();window.ripperDraft?.changed();render();};
+  $('hardDrumVoice').onchange=e=>{checkpoint();p.voice=+e.target.value;p.pitch=hardDrumVoices[p.voice].tune;window.ripperDraft?.changed();renderAll();render();};
+  $('hardDrumControls').querySelectorAll('[data-hard-param]').forEach(el=>{el.oninput=()=>{$('hardDrumVal'+el.dataset.hardParam).textContent=el.value};el.onchange=()=>{checkpoint();p[el.dataset.hardParam]=+el.value;window.ripperDraft?.changed();};});
+  $('hardDrumAudition').onclick=()=>playHardDrum(slot,null,1);
+ }
+ $('hardDrumReset').onclick=()=>{checkpoint();const enabled=state.hardDrums[slot].enabled;state.hardDrums[slot]={...hardDrumDefaults(slot),enabled};window.ripperDraft?.changed();renderAll();render();};
+ $('hardDrumDone').onclick=()=>close();render();
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-hard-drum]');if(!b)return;e.preventDefault();openHardDrums(+b.dataset.hardDrum);},true);
+
 function stopSound(slot){
  stopLetterYT(slot);
  timedWav.stopSlot(slot);cancelStutter(slot);
@@ -10515,4 +10602,4 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
 .channel[data-meter-unavailable=true] .meter-embed-note{display:block}
 #videoMixer .sound-level,#audioMixer .sound-level{height:8px;border-radius:2px}
 @media(max-width:520px){.route-grid{grid-template-columns:1fr}}
-</style></body></html>
+</style><style id="hard-drum-ruler-final">#matrix .ripper-sticky-ruler{z-index:20;box-shadow:0 -16px 0 var(--panel,#181c1f),0 2px 0 var(--line,#343c41)}.ripper-editor-popup .grid-wrap{isolation:isolate;overflow:auto!important;padding-top:0!important}.ripper-editor-popup #audioPalette .paint-button.audio{border-color:color-mix(in srgb,var(--paint-color) 45%,#353b40);color:var(--paint-color)}.ripper-editor-popup #audioPalette .paint-button.audio.active{background:var(--paint-color);color:#171717}</style></body></html>
