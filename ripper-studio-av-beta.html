@@ -484,7 +484,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 </main>
 <aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–8</span> select the assigned source’s cue<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
 </div>
-<div class="bottom-dock" id="liveVfxStrip"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Soft dim pulse on the video output · motion preference respected">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
+<div class="bottom-dock" id="liveVfxStrip"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Soft dim pulse on the video output · motion preference respected">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><button class="fx-button" data-fx="Ascii" aria-pressed="false">ASCII</button><button class="small" id="asciiSettings">ASCII settings…</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
 <footer class="status"><span><i class="dot"></i>Music presets ready</span><span>·</span><span>MIDI: simulated</span><span>·</span><meter id="kitMeter" aria-label="Synthesized audio level" min="0" max="1" value="0" title="Synthesized audio level"></meter><span id="statusText">Lane Q · Source 01 · Segment 1</span><div class="spacer"></div><span>Local files and YouTube · recording, MIDI and chains are previews</span></footer>
 </div>
 <section id="ripperSpectrum" hidden aria-labelledby="spectrumTitle">
@@ -1371,8 +1371,12 @@ const geometryName=s=>String(s??'Geometry').slice(0,120).replace(/[^a-zA-Z0-9._ 
 const validGeometryCue=v=>v===null||Boolean(v&&typeof v==='object'&&Object.keys(v).length===5&&['svg','obj'].includes(v.kind)&&typeof v.name==='string'&&v.name.length>=1&&v.name.length<=60&&/^[a-zA-Z0-9._ ()-]+$/.test(v.name)&&geometryMotion.includes(v.motion)&&Array.isArray(v.vertices)&&v.vertices.length>=2&&v.vertices.length<=geometryLimits.vertices&&v.vertices.every(p=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isInteger(n)&&n>=-1000&&n<=1000)&&(v.kind==='obj'||p[2]===0))&&Array.isArray(v.edges)&&v.edges.length>=1&&v.edges.length<=geometryLimits.edges&&v.edges.every(e=>Array.isArray(e)&&e.length===2&&e.every(i=>Number.isInteger(i)&&i>=0&&i<v.vertices.length)&&e[0]!==e[1]));
 function validGeometryCues(v){return Array.isArray(v)&&v.length===8&&v.every(validGeometryCue)&&v.reduce((n,x)=>n+(x?.vertices.length||0),0)<=geometryLimits.totalVertices&&v.reduce((n,x)=>n+(x?.edges.length||0),0)<=geometryLimits.totalEdges;}
 state.geometryCues=Array(8).fill(null);
+const asciiCharsets={classic:' .:-=+*#%@',blocks:' ░▒▓█',binary:' 01',matrix:' .:01アカサタナハマヤラワ',sparse:' .oO8#',custom:''};
+function defaultAsciiOptions(){return {charset:'classic',custom:' .:-=+*#%@',density:72,contrast:100,brightness:0,invert:false,mode:'mono',color:'#ffffff',background:'solid',bgColor:'#080a0b',opacity:100,rate:24};}
+function validAsciiOptions(v){return v&&Object.hasOwn(asciiCharsets,v.charset)&&typeof v.custom==='string'&&Array.from(v.custom).length>=2&&Array.from(v.custom).length<=64&&!/[\r\n\t]/.test(v.custom)&&Number.isInteger(v.density)&&v.density>=16&&v.density<=160&&Number.isInteger(v.contrast)&&v.contrast>=25&&v.contrast<=300&&Number.isInteger(v.brightness)&&Math.abs(v.brightness)<=100&&typeof v.invert==='boolean'&&['mono','color'].includes(v.mode)&&/^#[0-9a-f]{6}$/i.test(v.color)&&['solid','transparent'].includes(v.background)&&/^#[0-9a-f]{6}$/i.test(v.bgColor)&&Number.isInteger(v.opacity)&&v.opacity>=0&&v.opacity<=100&&[12,15,24,30].includes(v.rate);}
+state.asciiOptions=defaultAsciiOptions();state.asciiCues=Array(8).fill(false);
 const geometryDescriptor=n=>state.geometryCues[n-1]||null;
-const visualFxName=n=>geometryDescriptor(n)?.name||visualFxNames[n-1]||'Geometry';
+const visualFxName=n=>state.asciiCues[n-1]?'ASCII video':geometryDescriptor(n)?.name||visualFxNames[n-1]||'Geometry';
 const geomNumRaw='[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?';
 const geomNumFull=new RegExp('^'+geomNumRaw+'$');
 function geomNumber(s){if(typeof s!=='string'||!geomNumFull.test(s.trim()))throw Error('Invalid geometry coordinate.');const n=Number(s);if(!Number.isFinite(n)||Math.abs(n)>1e6)throw Error('Geometry coordinate is out of range.');return n;}
@@ -1460,7 +1464,7 @@ const visualFxLayers=new WeakMap();
 function visualFxStill(){return matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function visualFxPhase(){return visualFxStill()?0:Math.max(0,(performance.now()-visualFxStart)/60000*getMasterBpm())*Math.PI/8;}
 function drawVisualFx(g,cue,x,y,w,h,phase=visualFxPhase()){
- if(!cue||w<1||h<1)return;
+ if(!cue||w<1||h<1||state.asciiCues[cue-1])return;
  const imported=geometryDescriptor(cue);if(imported){drawImportedGeometry(g,imported,x,y,w,h,phase);return;}
  const scale=Math.min(w,h),cx=x+w/2,cy=y+h/2;
  const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
@@ -1548,9 +1552,11 @@ function editorVisualFx(){
 function renderVisualFxLaneCue(){
  const lane=state.lane,cue=editorVisualFx()||1,panel=$('laneAudioCuePanel'),model=geometryDescriptor(cue);
  $('cueCard').style.setProperty('--deck','#d6acf7');$('cueSource').textContent='VFX';$('cueSource').style.color='#d6acf7';$('cueTitle').textContent='2D / 3D FX instrument · pad '+laneKeys[lane];
- panel.innerHTML='<div class="cue-points visual-fx-picks">'+visualFxNames.map((name,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(geometryDescriptor(i+1)?'marked':'')+'" data-visual-fx-paint="'+(i+1)+'" title="'+catalogEscape(visualFxName(i+1))+'">'+(i+1)+' · '+catalogEscape(visualFxName(i+1))+'</button>').join('')+'</div><p class="tiny muted">Overlay only; each step holds the effect. Consecutive hits continue the motion. Low-Fi and reduced motion freeze it.</p><div class="row" style="flex-wrap:wrap"><button type="button" id="visualFxPreview" class="small">▶ Preview cue '+cue+'</button><button type="button" id="visualFxImport" class="small">Import SVG / OBJ…</button><input id="visualFxFile" type="file" accept=".svg,.obj,image/svg+xml,text/plain" hidden>'+ (model?'<button type="button" id="visualFxRevert" class="small">Restore '+catalogEscape(visualFxNames[cue-1])+'</button>':'')+'</div>'+(model?'<div class="cue-detail-row"><span class="tiny muted">'+model.kind.toUpperCase()+' · '+model.vertices.length+' vertices / '+model.edges.length+' edges</span><label>Motion <select id="visualFxMotion"><option value="rotate">Rotate</option><option value="pulse">Pulse</option><option value="orbit">Orbit</option></select></label></div>':'')+'<p class="tiny muted">Local vector outlines and wireframe models only. SVG paths/shapes and OBJ vertices/faces/lines; no images, fonts, materials or embedded code. 64 KB file, 128 vertices / 192 edges per cue. Geometry is saved in songs and share links.</p>';
+ panel.innerHTML='<div class="cue-points visual-fx-picks">'+visualFxNames.map((name,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(geometryDescriptor(i+1)?'marked':'')+'" data-visual-fx-paint="'+(i+1)+'" title="'+catalogEscape(visualFxName(i+1))+'">'+(i+1)+' · '+catalogEscape(visualFxName(i+1))+'</button>').join('')+'</div><p class="tiny muted">Each step holds the selected effect. ASCII transforms native video; geometry overlays it. Consecutive hits continue the motion.</p><div class="row" style="flex-wrap:wrap"><button type="button" id="visualFxPreview" class="small">▶ Preview cue '+cue+'</button><button type="button" id="visualFxImport" class="small">Import SVG / OBJ…</button><input id="visualFxFile" type="file" accept=".svg,.obj,image/svg+xml,text/plain" hidden>'+ (model?'<button type="button" id="visualFxRevert" class="small">Restore '+catalogEscape(visualFxNames[cue-1])+'</button>':'')+'</div>'+(model?'<div class="cue-detail-row"><span class="tiny muted">'+model.kind.toUpperCase()+' · '+model.vertices.length+' vertices / '+model.edges.length+' edges</span><label>Motion <select id="visualFxMotion"><option value="rotate">Rotate</option><option value="pulse">Pulse</option><option value="orbit">Orbit</option></select></label></div>':'')+'<p class="tiny muted">Local vector outlines and wireframe models only. SVG paths/shapes and OBJ vertices/faces/lines; no images, fonts, materials or embedded code. 64 KB file, 128 vertices / 192 edges per cue. Geometry is saved in songs and share links.</p>';
  panel.querySelectorAll('[data-visual-fx-paint]').forEach(b=>b.onclick=()=>setPaint('VX'+b.dataset.visualFxPaint));
  $('visualFxPreview').onclick=()=>previewVisualFx(lane,cue);
+ const asciiToggle=document.createElement('button');asciiToggle.type='button';asciiToggle.textContent=state.asciiCues[cue-1]?'Use geometric effect for cue '+cue:'Use ASCII video for cue '+cue;asciiToggle.setAttribute('aria-pressed',String(state.asciiCues[cue-1]));asciiToggle.onclick=()=>{checkpoint();state.asciiCues[cue-1]=!state.asciiCues[cue-1];renderAll();window.ripperDraft?.changed();};panel.append(asciiToggle);
+ const asciiSettings=document.createElement('button');asciiSettings.type='button';asciiSettings.textContent='ASCII settings…';asciiSettings.onclick=openAsciiSettings;panel.append(asciiSettings);
  const file=$('visualFxFile');$('visualFxImport').onclick=()=>file.click();file.onchange=()=>{const f=file.files[0];file.value='';importGeometryFile(cue,f).catch(e=>toast(e.message||'Could not import geometry.'));};
  if(model){$('visualFxMotion').value=model.motion;$('visualFxMotion').onchange=e=>{try{updateGeometryCue(cue,{...model,motion:e.target.value})}catch(err){toast(err.message)}};$('visualFxRevert').onclick=()=>{try{updateGeometryCue(cue,null);toast('Built-in VFX restored.')}catch(err){toast(err.message)}};}
 }
@@ -2148,13 +2154,13 @@ function reassignLaneVideo(lane,next,record=true){
  state.cueFractions[lane]=saved?saved[3].slice():Array(10).fill(null);
 }
 // A single edit journal for both Sequence and Arrange; UI focus and transport ticks are not edits.
-const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','hardDrums','textCues','textOpacity','letterYoutube','imageCues','geometryCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
+const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','hardDrums','textCues','textOpacity','letterYoutube','imageCues','geometryCues','asciiOptions','asciiCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
 const journalObjects=new WeakMap();let journalObjectId=0,journalBaseline=null,journalReady=false,journalTimer=0;
 let rhythmPreviewActive=false,finishRhythmPreview=null;
 function journalMediaId(item){if(!item||typeof item!=='object')return 0;if(!journalObjects.has(item))journalObjects.set(item,++journalObjectId);return journalObjects.get(item)}
 function snapshot(){
  const edit={};for(const k of journalFields)edit[k]=state[k];
- return JSON.stringify({edit,arrangement,bpm:getMasterBpm(),mix:sources.map((s,i)=>({bpm:s.bpm,volume:getVideoVolume(i),mute:!!s.mute,solo:!!s.solo,manual:videoDecks[i]?.manualTempo})),groupVolumes,effects:{audio:masterEffectAmounts,visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,timing:vfxTiming.value,rate:vfxRate.value}},media:[...videoDecks,...audioBank,...loopDecks].map(journalMediaId)});
+ return JSON.stringify({edit,arrangement,bpm:getMasterBpm(),mix:sources.map((s,i)=>({bpm:s.bpm,volume:getVideoVolume(i),mute:!!s.mute,solo:!!s.solo,manual:videoDecks[i]?.manualTempo})),groupVolumes,effects:{audio:masterEffectAmounts,visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,ascii:liveVfx.ascii,timing:vfxTiming.value,rate:vfxRate.value}},media:[...videoDecks,...audioBank,...loopDecks].map(journalMediaId)});
 }
 function journalPush(stack,value){if(stack.at(-1)!==value)stack.push(value);if(stack.length>40)stack.shift()}
 function journalObserve(){
@@ -2170,7 +2176,7 @@ function checkpoint(){if(!journalReady||barRun)return;journalObserve();journalPu
 function restore(j){
  const d=JSON.parse(j);
  if(barRun)stop();else if(state.playing)stop();
- Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
+ Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.edit.asciiOptions)?d.edit.asciiOptions:defaultAsciiOptions();state.asciiCues=d.edit.asciiCues||Array(8).fill(false);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
  try{if(!location.hash)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
  d.mix.forEach((v,i)=>{Object.assign(sources[i],{bpm:v.bpm,volume:v.volume,mute:v.mute,solo:v.solo});if(videoDecks[i])videoDecks[i].manualTempo=v.manual});
  const route=state.tempoSource;setMasterBpm(d.bpm,-1);state.tempoSource=route;
@@ -3233,7 +3239,7 @@ const boundedLabel=(v,n)=>v==null||(typeof v==='string'&&v.length<=n);
 const deck=v=>v===null||v==='file'||validAgentRef(v)||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8)&&boundedLabel(v.title,100)&&boundedLabel(v.detail,120));
 function validSessionFx(f){
  return f&&f.audio&&['reverb','delay','saturation'].every(k=>int(f.audio[k],0,100))&&(f.audio.masterChain==null||['off','tame','aggro'].includes(f.audio.masterChain))&&f.visual&&
-   ['enabled','blur','strobe'].every(k=>bool(f.visual[k]))&&['On-beat','Continuous'].includes(f.visual.timing)&&
+   ['enabled','blur','strobe'].every(k=>bool(f.visual[k]))&&(f.visual.ascii==null||bool(f.visual.ascii))&&['On-beat','Continuous'].includes(f.visual.timing)&&
    ['Every beat','Every 2 beats','Every 4 beats'].includes(f.visual.rate);
 }
 function validCueBankEntry(x){
@@ -3250,7 +3256,7 @@ function check(d,kind){
  !list(d.mutes,16,bool)||(d.laneSolos!=null&&!list(d.laneSolos,16,bool))||(d.masterSteps!=null&&!list(d.masterSteps,d.grid[0].length,masterStepValid))||!list(d.sampleMute,6,bool)||
  (d.videoLayers!=null&&!validVideoLayers(d.videoLayers))||(d.lanePaints!=null&&!list(d.lanePaints,16,v=>v===null||Boolean(v)&&cell(v)))||
  (d.alignment!=null&&!validAlignment(d.alignment))||(d.cueGains!=null&&!validCueVolumeData(d.cueGains))||(d.lanePresetLocks!=null&&!list(d.lanePresetLocks,16,bool))||(d.grooves!=null&&!validGrooves(d.grooves))||(d.groovePhase!=null&&!int(d.groovePhase,0,15))||
- (d.textOpacity!=null&&!list(d.textOpacity,8,v=>int(v,0,100)))||(d.textCues!=null&&!list(d.textCues,8,validTextCue))||(d.imageCues!=null&&!list(d.imageCues,8,validImageCue))||(d.geometryCues!=null&&!validGeometryCues(d.geometryCues))||
+ (d.textOpacity!=null&&!list(d.textOpacity,8,v=>int(v,0,100)))||(d.textCues!=null&&!list(d.textCues,8,validTextCue))||(d.imageCues!=null&&!list(d.imageCues,8,validImageCue))||(d.geometryCues!=null&&!validGeometryCues(d.geometryCues))||(d.asciiOptions!=null&&!validAsciiOptions(d.asciiOptions))||(d.asciiCues!=null&&!list(d.asciiCues,8,bool))||
  (d.audioCues!=null&&(![legacySoundCount,16,audioLetters.length].includes(d.audioCues.length)||!list(d.audioCues,d.audioCues.length,row=>(row?.length===4||row?.length===audioCueCount)&&list(row,row.length,v=>num(v,0,43200)))))||
  (d.loopMix!=null&&(![2,10,loopLetters.length].includes(d.loopMix.length)||!list(d.loopMix,d.loopMix.length,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)&&(m.solo==null||bool(m.solo)))))||
  (d.soundModes!=null&&(![8,16,audioLetters.length].includes(d.soundModes.length)||!list(d.soundModes,d.soundModes.length,m=>m&&bool(m.loop)&&bool(m.stretch)&&num(m.bpm,30,300))))||
@@ -3280,7 +3286,7 @@ function capture(type='session'){
  if(state.textCues.some((v,i)=>v!==defaultTextCues()[i]))d.textCues=state.textCues.slice();
  if(state.textOpacity.some(v=>v!==100))d.textOpacity=state.textOpacity.slice();
  d.imageCues=state.imageCues.map(v=>v?{...v}:null);
- if(state.geometryCues.some(Boolean))d.geometryCues=state.geometryCues;
+ if(state.geometryCues.some(Boolean))d.geometryCues=state.geometryCues;if(JSON.stringify(state.asciiOptions)!==JSON.stringify(defaultAsciiOptions()))d.asciiOptions=state.asciiOptions;if(state.asciiCues.some(Boolean))d.asciiCues=state.asciiCues;
  if(state.masterSteps.some(Boolean))d.masterSteps=state.masterSteps;
  if(state.lanePaints.some(Boolean))d.lanePaints=state.lanePaints;
  if(state.lanePresetLocks.some(Boolean))d.lanePresetLocks=state.lanePresetLocks;
@@ -3319,7 +3325,7 @@ function capture(type='session'){
   if(levels.some(level=>level!==DEFAULT_VIDEO_VOLUME))d.videoVolume=levels;
   d.mix=sources.map((s,i)=>({vol:levels[i],bpm:s.bpm,mute:!!s.mute,solo:!!s.solo}));
   d.chains=legacyChains;
-  d.fx={audio:{...masterEffectAmounts},visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,timing:vfxTiming.value,rate:vfxRate.value}};
+  d.fx={audio:{...masterEffectAmounts},visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,ascii:liveVfx.ascii,timing:vfxTiming.value,rate:vfxRate.value}};
   d.output={fourUp:!!state.layout,solo:!!state.solo,source:state.source};
   if(arrangement.sets.length){
    d.arrangement=arrangement;
@@ -3363,7 +3369,7 @@ function restoreSessionPads(d,missing){
 function apply(d,label){
  activeLocalProject=null;localProjectButtons();
  const full=d.type==='session',missing=[];
- stop();resetEditHistory();state.textCues=d.textCues?.slice()||defaultTextCues();state.textOpacity=d.textOpacity?.slice()||Array(8).fill(100);state.imageCues=d.imageCues?.map(v=>v?{...v}:null)||(d.grid.some(row=>row.some(v=>imageCue(v)))?Array(8).fill(null):defaultAnimalCues());state.geometryCues=d.geometryCues||Array(8).fill(null);prepareImageCues();
+ stop();resetEditHistory();state.textCues=d.textCues?.slice()||defaultTextCues();state.textOpacity=d.textOpacity?.slice()||Array(8).fill(100);state.imageCues=d.imageCues?.map(v=>v?{...v}:null)||(d.grid.some(row=>row.some(v=>imageCue(v)))?Array(8).fill(null):defaultAnimalCues());state.geometryCues=d.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.asciiOptions)?d.asciiOptions:defaultAsciiOptions();state.asciiCues=d.asciiCues||Array(8).fill(false);prepareImageCues();
  if(full){
   restoreGroupVolumes(d.groupVolumes);
   restoreLoopFiles(d.loopFiles);
@@ -4462,7 +4468,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
 
 $('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">1–8</span> Select cue on the assigned sound or video<br><span class="key">Q W E R</span> Beat Lab front page: trigger Video 1–4 with the selected cue<br><span class="key">A S D F G H</span> Trigger sounds A–F<br><span class="key">Z X</span> Start or stop Loops G and H<br><span class="key">Lane letters</span> Full Studio: trigger the assigned lane. Click a grid letter to remap it. A ⇧ label means hold Shift.<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Ctrl / ⌘ + Shift + Z · Ctrl + Y</span> Redo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
 $('mode').onclick=()=>{state.simple=!state.simple;$('app').classList.toggle('simple',state.simple);$('mode').textContent=state.simple?'Quick ▾':'Studio ▾';if(state.simple)switchView('perform');else switchView('sequence')};
-const liveVfx={enabled:false,blur:false,strobe:false,armed:false,lastPulse:-Infinity};
+const liveVfx={enabled:false,blur:false,strobe:false,ascii:false,armed:false,lastPulse:-Infinity};
 const continuousVfx=new Map(), beatVfx=new Map(), styledVfx=new Set();
 const vfxTiming=document.querySelector('[aria-label="Strobe timing"]');
 const vfxRate=document.querySelector('[aria-label="Strobe rate"]');
@@ -4507,7 +4513,7 @@ function pulseLiveVfx(step){
 function updateVfxButtons(){
  $('allFx').classList.toggle('active',liveVfx.enabled);
  $('allFx').setAttribute('aria-pressed',String(liveVfx.enabled));
- $('allFx').textContent=liveVfx.enabled?'VFX On':'VFX Off';$('rdVfxPanel')?.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur));
+ $('allFx').textContent=liveVfx.enabled?'VFX On':'VFX Off';$('rdVfxPanel')?.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur||liveVfx.ascii));
  document.querySelectorAll('[data-fx]').forEach(b=>{
    const selected=liveVfx[b.dataset.fx.toLowerCase()];
    b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));
@@ -4521,6 +4527,7 @@ document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{
  updateVfxButtons();
 });
 $('allFx').onclick=()=>{liveVfx.enabled=!liveVfx.enabled;liveVfx.armed=liveVfx.enabled;updateVfxButtons()};
+$('asciiSettings').onclick=openAsciiSettings;
 $('fxSettings').onclick=()=>{switchView('mixer');$('masterEffectStatus').parentElement.scrollIntoView({block:'nearest'})};
 vfxTiming.onchange=refreshLiveVfx;
 vfxRate.onchange=refreshLiveVfx;
@@ -4645,7 +4652,7 @@ function openLaneSource(lane){
    '<div class="ripper-route-picker"><section class="route-group"><h4>◈ Visual instruments &amp; master effects</h4><div class="route-grid">'+
    '<button type="button" class="route-tile" style="--slot-accent:#aab0ff" id="lanePickMasterFx" aria-pressed="'+Boolean(fx)+'"><b>FX</b><span>Master FX<small>Process the master mix</small></span></button>'+
    '<button type="button" class="route-tile" style="--slot-accent:#e8f5a1" id="lanePickText" aria-pressed="'+Boolean(textCue(brush))+'"><b>TXT</b><span>Text<small>8 text cues</small></span></button>'+
-   '<button type="button" class="route-tile" style="--slot-accent:#d6acf7" id="lanePickVisualFx" aria-pressed="'+Boolean(visualFxCue(brush))+'"><b>VFX</b><span>3D / vector FX<small>8 geometry cues</small></span></button>'+
+   '<button type="button" class="route-tile" style="--slot-accent:#d6acf7" id="lanePickVisualFx" aria-pressed="'+Boolean(visualFxCue(brush))+'"><b>VFX</b><span>3D / vector / ASCII FX<small>8 assignable visual cues</small></span></button>'+
    '<button type="button" class="route-tile" style="--slot-accent:#bce9ff" id="lanePickImage" aria-pressed="'+Boolean(imageCue(brush))+'"><b>IMG</b><span>Image<small>8 image cues</small></span></button></div></section>'+
    '<section class="route-group"><h4>▶ Video sources · V1–4</h4><div class="route-grid">'+sources.map((v,i)=>'<button type="button" class="route-tile" style="--slot-accent:'+color(i)+'" data-pick-lane-video="'+i+'" aria-pressed="'+(!fx&&!chosen&&!visualCue(brush)&&state.assign[lane]===i)+'"><b>V'+(i+1)+'</b><span>'+catalogEscape(v.name)+'<small>'+(videoDecks[i]?.kind==='youtube'?'YouTube':videoDecks[i]?'Video / media':'Empty')+'</small></span></button>').join('')+'</div></section>'+
    [0,6].map((first,g)=>'<section class="route-group"><h4>'+(g?'▤ Media pads G–X':'♪ Media pads A–F')+'</h4><div class="route-grid">'+[...audioLetters].slice(first,g?24:6).map((letter,j)=>{
@@ -4908,6 +4915,45 @@ function setChroma(el,mode,host,tolerance=50,softness=50){
  }else rec.timer=setInterval(paint,50);
  paint();
 }
+// Native video ASCII renderer; never reads an embedded frame or remote media.
+const asciiLayers=new Map();let asciiLast=0,asciiRAF=0;
+function asciiGlyph(r,g,b,o){let x=(.2126*r+.7152*g+.0722*b)/255;x=(x-.5)*o.contrast/100+.5+o.brightness/100;x=Math.max(0,Math.min(1,x));const c=Array.from(o.charset==='custom'?o.custom:asciiCharsets[o.charset]);return c[Math.round((o.invert?1-x:x)*(c.length-1))];}
+function releaseAscii(video){const rec=asciiLayers.get(video);if(!rec)return;rec.canvas.remove();if(video.style.visibility==='hidden')video.style.visibility=rec.oldVisibility;const keyed=rec.keyed;if(keyed?.style.visibility==='hidden')keyed.style.visibility=rec.oldKeyVisibility;asciiLayers.delete(video);}
+function paintAscii(video,host,o){
+ let rec=asciiLayers.get(video);if(rec?.host!==host){releaseAscii(video);rec=null}
+ if(!rec){const canvas=host.ownerDocument.createElement('canvas'),sample=host.ownerDocument.createElement('canvas');canvas.dataset.ripperAsciiCanvas='';canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:2';host.append(canvas);rec={host,canvas,sample,oldVisibility:video.style.visibility};asciiLayers.set(video,rec);}
+ rec.canvas.style.zIndex=String(Math.max(2,(parseInt(video.style.zIndex)||0)+1));
+ const keyed=keyedVideo.get(video)?.canvas;
+ if(rec.keyed!==keyed){if(rec.keyed?.style.visibility==='hidden')rec.keyed.style.visibility=rec.oldKeyVisibility;rec.keyed=keyed;rec.oldKeyVisibility=keyed?.style.visibility||'';}
+ if(video.seeking||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
+ const cols=lowFiEnabled()?Math.min(o.density,48):o.density, rows=Math.max(1,Math.min(120,Math.round(cols*video.videoHeight/video.videoWidth*.57)));
+ // Bound work by the character grid; output glyphs at a separate readable raster size.
+ const c=rec.canvas,s=rec.sample,sw=cols*9,sh=rows*16;
+ if(s.width!==cols||s.height!==rows){s.width=cols;s.height=rows;}
+ const pixels=s.getContext('2d',{willReadFrequently:true});
+ try{pixels.clearRect(0,0,cols,rows);pixels.drawImage(keyed||video,0,0,cols,rows);const a=pixels.getImageData(0,0,cols,rows).data;
+  if(c.width!==sw||c.height!==sh){c.width=sw;c.height=sh;}
+  const g=c.getContext('2d');g.clearRect(0,0,sw,sh);g.font='16px monospace';g.textAlign='center';g.textBaseline='middle';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=(y*cols+x)*4,alpha=a[i+3]/255;if(alpha<.03)continue;g.globalAlpha=alpha;if(o.background==='solid'){g.fillStyle=o.bgColor;g.fillRect(x*9,y*16,9,16);}const ch=asciiGlyph(a[i],a[i+1],a[i+2],o);if(ch!==' '){g.fillStyle=o.mode==='color'?`rgb(${a[i]},${a[i+1]},${a[i+2]})`:o.color;g.fillText(ch,x*9+4.5,y*16+8);}}
+  g.globalAlpha=1;c.style.opacity=String(o.opacity/100);video.style.visibility=o.opacity===100?'hidden':rec.oldVisibility;if(keyed)keyed.style.visibility=o.opacity===100?'hidden':rec.oldKeyVisibility;
+ }catch{releaseAscii(video);}
+}
+function tickAscii(now){asciiRAF=requestAnimationFrame(tickAscii);const o=state.asciiOptions,active=liveVfx.enabled&&liveVfx.ascii||activeVisualFx&&state.asciiCues[activeVisualFx.cue-1];
+ if(!active||state.blackout||!o.opacity){for(const v of [...asciiLayers.keys()])releaseAscii(v);return;}
+ if(now-asciiLast<1000/(lowFiEnabled()?12:o.rate)-1)return;asciiLast=now;
+ const target=activeMonitor(),present=new Set();if(!target)return;
+ for(const v of target.querySelectorAll('video')){const host=v.parentElement;if(!host||v.hidden||host.hidden||!host.clientWidth||!host.clientHeight||host.style.opacity==='0'||host.style.display==='none')continue;
+ const url=v.currentSrc||v.src;if(!url.startsWith('blob:')&&!url.startsWith(location.origin+'/'))continue;
+ present.add(v);paintAscii(v,host,o);}
+ for(const v of [...asciiLayers.keys()])if(!present.has(v))releaseAscii(v);
+}
+function openAsciiSettings(){
+ const o=state.asciiOptions;dialog('ASCII video FX','<p class="tiny muted">Local video & native same-origin video only. Use VFX → ASCII for a live effect, or assign ASCII to a geometry cue to sequence it. Opacity below 100 blends the original.</p><div id="asciiForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div><button id="asciiReset" class="small">Reset settings</button>');
+ const form=$('asciiForm');function field(key,label,type,values){const l=document.createElement('label');l.style.cssText='display:flex;flex-direction:column;gap:4px';l.textContent=label;let e=document.createElement(type==='select'?'select':'input');e.setAttribute('aria-label',label);if(type==='select'){for(const [v,t] of values)e.add(new Option(t,v));}else{e.type=type;if(type==='range'){[e.min,e.max,e.step]=values;const val=document.createElement('span');val.textContent=o[key];e.addEventListener('input',()=>val.textContent=e.value);l.append(val);}if(type==='text')e.maxLength=64;}if(type==='checkbox')e.checked=o[key];else e.value=String(o[key]);e.onchange=()=>{const v=type==='checkbox'?e.checked:type==='range'||key==='rate'?Number(e.value):e.value;const next={...state.asciiOptions,[key]:v};if(!validAsciiOptions(next)){toast('Use 2–64 characters and no newlines.');e.value=state.asciiOptions[key];return;}checkpoint();state.asciiOptions=next;window.ripperDraft?.changed();};if(type==='range')e.addEventListener('input',e.onchange);l.append(e);form.append(l);}
+ field('charset','Character set','select',Object.keys(asciiCharsets).map(v=>[v,v]));field('custom','Custom set (low to high density)','text');field('density','Columns / character density','range',[16,160,1]);field('contrast','Contrast','range',[25,300,1]);field('brightness','Brightness','range',[-100,100,1]);field('invert','Invert glyph density','checkbox');field('mode','Glyph color mode','select',[['mono','Monochrome'],['color','Source color']]);field('color','Mono glyph color','color');field('background','Background','select',[['solid','Solid'],['transparent','Transparent']]);field('bgColor','Background color','color');field('opacity','Effect opacity %','range',[0,100,1]);field('rate','Maximum FPS','select',[[12,'12'],[15,'15'],[24,'24'],[30,'30']]);$('asciiReset').onclick=()=>{checkpoint();state.asciiOptions=defaultAsciiOptions();window.ripperDraft?.changed();openAsciiSettings();};
+}
+window.addEventListener('DOMContentLoaded',()=>{if(!asciiRAF)asciiRAF=requestAnimationFrame(tickAscii);});
+
 function pauseLayerEntry(entry){
  if(Number.isInteger(entry.slot)&&letterYTPlayers.get(entry.slot)===entry){stopLetterYT(entry.slot);return;}
  if(entry.kind==='youtube'){for(const rec of entry.players.values())if(rec.ready)rec.player.pauseVideo();}
@@ -6258,7 +6304,7 @@ function restoreSessionEffects(f){
  for(const el of document.querySelectorAll('[data-master-effect]'))el.value=String(masterEffectAmounts[el.dataset.masterEffect]);
  masterFxStatus(hasMasterEffects()?'Audio effects loaded. Press Play to hear them.':'');
  applyMasterParameters(true);
- Object.assign(liveVfx,{enabled:f?.visual.enabled??false,blur:f?.visual.blur??false,strobe:f?.visual.strobe??false,armed:false,lastPulse:-Infinity});
+ Object.assign(liveVfx,{enabled:f?.visual.enabled??false,blur:f?.visual.blur??false,strobe:f?.visual.strobe??false,ascii:f?.visual.ascii??false,armed:false,lastPulse:-Infinity});
  vfxTiming.value=f?.visual.timing??'On-beat';vfxRate.value=f?.visual.rate??'Every beat';
  updateVfxButtons();
 }
@@ -10216,7 +10262,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const strip=by('rlPanelStrip'),layout=by('rlPanel');if(strip&&layout)layout.append(strip);
  const vfxStrip=by('liveVfxStrip'),dock=by('rdDock');
  if(vfxStrip&&dock){const b=document.createElement('button');b.type='button';b.id='rdVfxPanel';b.textContent='VFX';b.title='Show or hide live video effects';b.setAttribute('aria-controls',vfxStrip.id);
-  const sync=()=>{b.setAttribute('aria-expanded',String(getComputedStyle(vfxStrip).display!=='none'));b.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur));};
+  const sync=()=>{b.setAttribute('aria-expanded',String(getComputedStyle(vfxStrip).display!=='none'));b.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur||liveVfx.ascii));};
   b.onclick=()=>{app.dataset.studioVfxPanel=getComputedStyle(vfxStrip).display==='none'?'open':'closed';sync();};
   by('rdClip')?.before(b);if(!b.parentNode)dock.append(b);new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['data-studio-view','data-studio-vfx-panel','class']});sync();
  }
