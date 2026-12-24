@@ -1960,7 +1960,7 @@ function showSampleBank(initial=6){
   '<section class="rsb-section"><h4>Media pads G–X</h4><p class="tiny muted">Drop a loop file here, or choose a classic loop below.</p>'+
   '<button type="button" id="rsb162Bank" class="primary">Load Classic Jungle into G–U</button><div class="rgh-drop-bank">'+Array.from(loopLetters,(letter,i)=>'<div class="rgh-drop" data-loop-drop="'+i+'" data-rsb-loop-drop="'+i+'" title="Drop audio or video into pad '+letter+'">Loop '+letter+' · '+catalogEscape(loopDecks[i]?.name||'drop here')+'</div>').join('')+'</div>'+
   '<div class="rsb-slot"><label for="rsbTarget">Load into</label><select id="rsbTarget">'+Array.from(loopLetters,(l,i)=>'<option value="'+i+'">Sound '+l+'</option>').join('')+'</select></div><p id="rsbCurrent" class="rsb-current tiny muted"></p><input id="rsbFilter" type="search" placeholder="Find a break or Old AF sound…" aria-label="Filter samples">'+loopRows+'</section></div>'+
-  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
+  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbAutoBreak" class="primary">Auto Break Player</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
  const target=$('rsbTarget'), content=$('dialogBody');
  $('rsbFilter').oninput=e=>{const q=e.target.value.trim().toLowerCase();content.querySelectorAll('[data-rsb-classic]').forEach(b=>{b.parentElement.style.display=!!q&&!((b.textContent+' '+(bankLists.find(bank=>bank.ids.includes(b.dataset.rsbClassic))?.name||'')).toLowerCase().includes(q))?'none':'';});};
  let active=initial, awaiting=false;
@@ -1986,7 +1986,7 @@ function showSampleBank(initial=6){
  $('rsb162Bank').onclick=async()=>{stopAudioPeek();close();await load162Bank();};
  $('rsbBreakcore').onclick=()=>{stopAudioPeek();showBreakcoreKits();};
  $('rsbAmen').onclick=()=>{stopAudioPeek();showAmenKit();};
- $('rsbCues').onclick=()=>{stopAudioPeek();close();audioSetup(active);};
+ $('rsbAutoBreak').onclick=()=>{stopAudioPeek();openBreakPlayer(active)};$('rsbCues').onclick=()=>{stopAudioPeek();close();audioSetup(active);};
  $('rsbClose').onclick=close;
  $('dialog').addEventListener('close',stopAudioPeek,{once:true});sync();
 }
@@ -2077,7 +2077,7 @@ function openBreakAnalysis(initial){
  const slot=+initial,name=audioLetters[slot],item=folderPadEntry('audio',slot);
  if(!item||item.el?.tagName==='VIDEO'||state.letterYoutube[slot]||hardDrumOn(slot)){toast('Load a local audio break into this pad first.');return}
  if(state.playing||barRun||window.ripperRecorder?.isBusy()){toast('Stop playback / recording before analyzing cues.');return}
- dialog('Break slicer · '+name,'<p class="tiny muted">Play your loaded break, split it into actual audio slices, audition them, and load selected slices onto individual pads. The original source stays intact.</p><div class="row" style="flex-wrap:wrap"><button id="breakAnalyze" class="primary">Re-analyze</button><button id="breakEqual" disabled>8 equal slices</button><button id="breakPlay" disabled>▶ Loop original</button><button id="breakLoopSlices" disabled>▶ Loop selected slices</button><button id="breakStop" disabled>■ Stop</button><button id="breakImport">Import timings / break index…</button><input id="breakJson" type="file" accept=".json,application/json" hidden><button id="breakFind" disabled>Find indexed cues</button><label>Sensitivity <input id="breakSensitivity" type="range" min="0" max="100" value="55"></label></div><p id="breakStatus" role="status">Loading and analyzing source…</p><canvas id="breakWave" width="640" height="100" style="display:block;width:100%;height:100px;background:#101719;border:1px solid #394244" aria-label="Local audio amplitude and proposed attack markers"></canvas><div class="row"><button id="breakFirst" disabled>First 8</button><button id="breakClear" disabled>Clear selection</button><button id="breakApply" class="primary" disabled>Map starts to cues</button></div><div class="row" style="flex-wrap:wrap;margin:8px 0"><label>Load selected slices starting at <select id="breakTarget">'+Array.from(audioLetters,(letter,i)=>'<option value="'+i+'" '+(i===slot?'disabled':'')+'>'+letter+'</option>').join('')+'</select></label><button id="breakLoad" class="primary" disabled>Load slices onto pads</button><span class="tiny muted" id="breakLoadNote"></span></div><div id="breakHits" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:5px;max-height:210px;overflow:auto"></div><details><summary>AMEN & break references</summary><p><a href="https://amen.readthedocs.io/en/latest/" target="_blank" rel="noopener">AMEN docs</a> · <a href="https://github.com/algorithmic-music-exploration/amen" target="_blank" rel="noopener">BSD-2-Clause source (archived)</a> · <a href="./ripper-amen-bridge.py" download>Python timing exporter</a> · <a href="https://github.com/schollz/amenbreak" target="_blank" rel="noopener">Norns break chopper</a> · <a href="https://github.com/schollz/makebreakbeat" target="_blank" rel="noopener">makebreakbeat</a></p><p class="tiny muted">AMEN runs in a separate Python environment. The local browser analysis is a separate, lightweight detector. These are source references, not bundled downloads. Check recording rights and load authorized files yourself.</p>'+breakReferences.map(([n,u,d])=>'<p><a href="'+u+'" target="_blank" rel="noopener">'+catalogEscape(n)+'</a> · '+catalogEscape(d)+'</p>').join('')+'<p class="tiny muted">Existing banks: '+bankLists.filter(b=>['Classic Jungle','Old AF','Classic Loops','Amen 175'].includes(b.name)).map(b=>catalogEscape(b.name)+' ('+b.ids.length+')').join(' · ')+'</p></details><button id="breakBack">Back to cue map</button>');
+ dialog('Break slicer · '+name,'<p class="tiny muted">Play your loaded break, split it into actual audio slices, audition them, and load selected slices onto individual pads. The original source stays intact.</p><div class="row" style="flex-wrap:wrap"><button id="breakAnalyze" class="primary">Re-analyze</button><button id="breakEqual" disabled>8 equal slices</button><button id="breakPlay" disabled>▶ Loop original</button><button id="breakLoopSlices" disabled>▶ Loop selected slices</button><button id="breakStop" disabled>■ Stop</button><button id="breakImport">Import timings / break index…</button><input id="breakJson" type="file" accept=".json,application/json" hidden><button id="breakFind" disabled>Find indexed cues</button><label>Sensitivity <input id="breakSensitivity" type="range" min="0" max="100" value="55"></label></div><p id="breakStatus" role="status">Loading and analyzing source…</p><canvas id="breakWave" width="640" height="100" style="display:block;width:100%;height:100px;background:#101719;border:1px solid #394244" aria-label="Local audio amplitude and proposed attack markers"></canvas><div class="row"><button id="breakFirst" disabled>First 8</button><button id="breakClear" disabled>Clear selection</button><button id="breakApply" class="primary" disabled>Map starts to cues</button></div><div class="row" style="flex-wrap:wrap;margin:8px 0"><label>Load selected slices starting at <select id="breakTarget">'+Array.from(audioLetters,(letter,i)=>'<option value="'+i+'" '+(i===slot?'disabled':'')+'>'+letter+'</option>').join('')+'</select></label><button id="breakLoad" class="primary" disabled>Load slices onto pads</button><span class="tiny muted" id="breakLoadNote"></span></div><div id="breakHits" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:5px;max-height:210px;overflow:auto"></div><details><summary>AMEN & break references</summary><p><a href="https://amen.readthedocs.io/en/latest/" target="_blank" rel="noopener">AMEN docs</a> · <a href="https://github.com/algorithmic-music-exploration/amen" target="_blank" rel="noopener">BSD-2-Clause source (archived)</a> · <a href="./ripper-amen-bridge.py" download>Python timing exporter</a> · <a href="https://github.com/schollz/amenbreak" target="_blank" rel="noopener">Norns break chopper</a> · <a href="https://github.com/schollz/makebreakbeat" target="_blank" rel="noopener">makebreakbeat</a></p><p class="tiny muted">AMEN runs in a separate Python environment. The local browser analysis is a separate, lightweight detector. These are source references, not bundled downloads. Check recording rights and load authorized files yourself.</p>'+breakReferences.map(([n,u,d])=>'<p><a href="'+u+'" target="_blank" rel="noopener">'+catalogEscape(n)+'</a> · '+catalogEscape(d)+'</p>').join('')+'<p class="tiny muted">Existing banks: '+bankLists.filter(b=>['Classic Jungle','Old AF','Classic Loops','Amen 175'].includes(b.name)).map(b=>catalogEscape(b.name)+' ('+b.ids.length+')').join(' · ')+'</p></details><button id="breakAutoPlayer" class="primary">Auto Break Player ↗</button><button id="breakBack">Back to cue map</button>');
  const status=$('breakStatus'),canvas=$('breakWave'),results=$('breakHits'),reader=$('breakJson');
  let buffer=null,blob=null,hits=[],selected=new Set(),duration=Number(item.el.duration)||0,engine='',busy=false,previewCtx=null,previewNode=null,observer=null,previewEpoch=0,autoTarget=true;
  const target=$('breakTarget');target.value=String(slot>=8?0:Math.min(16,slot+1));
@@ -2167,8 +2167,116 @@ function openBreakAnalysis(initial){
  }catch(e){say(e.message||'Invalid timing map.')}finally{busy=false;if(current())updateSliceLoad()}};
  $('breakFirst').onclick=()=>{selected=new Set(hits.slice(0,visibleCueCount));paint()};$('breakClear').onclick=()=>{selected.clear();paint()};
  $('breakApply').onclick=()=>{if(!current()||busy||!selected.size)return;closeBreakPreview();checkpoint();const times=[...selected].sort((a,b)=>a-b);for(let i=0;i<times.length;i++)state.audioCues[slot][i]=clampAudioCue(times[i],duration);window.ripperDraft?.changed();renderAll();audioSetup(slot,1);toast(times.length+' attack markers mapped to '+name+' cues. Existing notes unchanged.')};
- $('breakBack').onclick=()=>{closeBreakPreview();audioSetup(slot,1)};
+ $('breakAutoPlayer').onclick=()=>{closeBreakPreview();openBreakPlayer(slot)};$('breakBack').onclick=()=>{closeBreakPreview();audioSetup(slot,1)};
  void analyze();
+}
+
+// Non-destructive playback editor. The only sound source is the user's
+// explicitly selected loaded or local audio; no synthesis or remote downloads.
+function breakPlayerEligible(item,slot){
+ if(!item||item.el?.tagName==='VIDEO'||state.letterYoutube[slot]||hardDrumOn(slot))return false;
+ if((item.rackOrigin?.bytes||item.sourceFile||item.file) instanceof Blob)return true;
+ const src=item.url||item.el?.currentSrc||item.el?.src;if(!src)return false;
+ try{const u=new URL(src,location.href),asset=bankAsset(slotBankId(slot));return u.protocol==='blob:'||!!(asset&&!asset.cloud&&asset.file&&u.href===new URL(asset.file,location.href).href&&u.origin===location.origin)}catch{return false}
+}
+function breakAttackFrames(buffer){return detectBreakOnsets(Array.from({length:Math.min(2,buffer.numberOfChannels)},(_,i)=>buffer.getChannelData(i)),buffer.sampleRate,55).map(x=>Math.round(x.time*buffer.sampleRate)).filter(x=>x>buffer.length*.001&&x<buffer.length-buffer.length*.001);}
+function breakSliceFrames(buffer,count,kind='equal',attackFrames=null){
+ const n=buffer.length,k=Math.max(1,Math.min(count,n)),edges=[0];
+ if(kind==='attacks'){
+  const hits=attackFrames??breakAttackFrames(buffer);
+  for(let i=1;i<k;i++){const ideal=i*n/k,prev=edges.at(-1),candidate=hits.reduce((best,h)=>h>prev&&Math.abs(h-ideal)<n/k*.32&&(best==null||Math.abs(h-ideal)<Math.abs(best-ideal))?h:best,null);edges.push(Math.max(prev+1,Math.min(n-k+i,candidate??Math.round(ideal))))}
+ }else for(let i=1;i<k;i++)edges.push(Math.round(i*n/k));
+ edges.push(n);return edges.slice(0,-1).map((a,i)=>[a,edges[i+1]]);
+}
+function breakPermutation(n,mode,random=Math.random){
+ const ids=Array.from({length:n},(_,i)=>i);
+ if(mode==='reverse')return ids.reverse();
+ if(mode==='permute'){for(let i=n-1;i>0;i--){const j=Math.floor(random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}if(n>1&&ids.every((v,i)=>v===i))[ids[0],ids[1]]=[ids[1],ids[0]];}
+ return ids;
+}
+function breakPlayerCycle(duration,bpm,bars){
+ if(bars==='native')return {seconds:duration,rate:1,bars:null};
+ const bar=240/bpm,chosen=bars==='auto'?[1,2,4,8].reduce((best,n)=>Math.abs(Math.log(duration/(bar*n)))<Math.abs(Math.log(duration/(bar*best)))?n:best,1):Number(bars);
+ const seconds=bar*chosen;return {seconds,rate:duration/seconds,bars:chosen};
+}
+function openBreakPlayer(initial=6){
+ if(state.playing||barRun||window.ripperRecorder?.isBusy()){toast('Stop the Studio transport / recording before opening the break player.');return}
+ stopAudioPeek();
+ dialog('AUTO BREAK PLAYER','<p class="tiny muted">Select two or more breaks, or one for continuous chopping. Each complete loop uses only its existing audio. The player can change the slice order and switch sources on musical boundaries. Standalone transport: it does not write notes or replace pads.</p><div class="row" style="flex-wrap:wrap"><label class="primary" for="bpFiles">＋ Add local breaks</label><input id="bpFiles" type="file" accept="audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff" multiple><button id="bpSelectAll" type="button">Select available</button><button id="bpClear" type="button">Clear</button></div><div id="bpPool" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:5px;max-height:180px;overflow:auto;margin:8px 0"></div><div class="cue-detail-row" style="flex-wrap:wrap"><label>Slice count <select id="bpCount"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label><label>Cut points <select id="bpCuts"><option value="equal">Equal divisions</option><option value="attacks">Near attacks</option></select></label><label>Order <select id="bpOrder"><option value="permute" selected>Permute every loop</option><option value="original">Original</option><option value="reverse">Reverse slice order</option></select></label><label>Cycle <select id="bpBars"><option value="auto" selected>Auto whole bars</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="native">Original duration</option></select></label><label>Switch source <select id="bpSwitch"><option value="1" selected>Every cycle</option><option value="2">Every 2 cycles</option><option value="4">Every 4 cycles</option><option value="0">Manual only</option></select></label><label>Source order <select id="bpSourceOrder"><option value="sequential">Next in pool</option><option value="random">Random other</option></select></label></div><p class="tiny muted">Sync uses Studio BPM ('+getMasterBpm()+'), with repitch for timing. Original duration keeps the source speed. Changes apply at the next unscheduled loop boundary.</p><div class="row" style="flex-wrap:wrap"><button id="bpPlay" class="primary" type="button">▶ Play auto</button><button id="bpStop" type="button" disabled>■ Stop</button><button id="bpNext" type="button" disabled>Next break ↻</button><label>Volume <input type="range" min="0" max="100" value="65" id="bpGain"></label></div><section style="border:1px solid #444;padding:12px;margin:12px 0"><div class="tiny muted">CURRENT BREAK / SLICE ORDER</div><strong id="bpCurrent" style="display:block;font-size:1.2em;margin:4px 0">Stopped</strong><progress id="bpProgress" style="width:100%" value="0" max="1"></progress><div class="row"><label for="bpMeter">Signal</label><meter id="bpMeter" min="0" max="1" value="0" style="flex:1"></meter><span id="bpDb" class="tiny muted">−∞ dB</span></div><div id="bpOrderView" style="display:flex;flex-wrap:wrap;gap:4px;margin:7px 0"></div><p id="bpStatus" class="tiny muted" aria-live="polite">Local-only. Select the sources you want to hear.</p></section><div class="row"><button id="bpBack" type="button">Back to Sample Bank</button><button id="bpDone" type="button">Done</button></div>');
+ const root=$('bpPool'),status=$('bpStatus'),panel=$('dialog'),rows=[],picked=new Set(),nodes=new Set(),updates=[];
+ let busy=false,running=false,revision=0,timer=null,output=null,meter=null,meterData=null,decoded=[],index=0,cycle=0,forceNext=false,scheduledStart=0,nowCycle=null,observer=null;
+ const connected=()=>root.isConnected&&panel.open;
+ const controls=()=>{if(!connected())return;$('bpPlay').disabled=running||busy||!picked.size;$('bpStop').disabled=!running&&!busy;$('bpNext').disabled=!running||decoded.length<2;$('bpFiles').disabled=$('bpSelectAll').disabled=$('bpClear').disabled=running||busy;for(const e of root.querySelectorAll('input'))e.disabled=running||busy};
+ const say=t=>{if(connected())status.textContent=t};
+ for(const [slot,letter] of Array.from(audioLetters).entries()){
+  const item=folderPadEntry('audio',slot);if(!breakPlayerEligible(item,slot))continue;
+  rows.push({id:'pad-'+slot,slot,item,label:letter+' · '+(item.name||item.sourceFile?.name||(slot<6?samples[slot]:null)||'Local audio')});
+ }
+ if(rows.some(r=>r.slot===initial))picked.add('pad-'+initial);
+ else if(rows.length)picked.add(rows[0].id);
+ function paintPool(){
+  if(!connected())return;root.replaceChildren();
+  if(!rows.length)root.textContent='No loaded local audio. Add break files above.';
+  for(const entry of rows){const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;padding:5px;border:1px solid #394244;gap:6px;min-width:0';const input=document.createElement('input');input.type='checkbox';input.checked=picked.has(entry.id);input.setAttribute('aria-label',entry.label);input.onchange=()=>{if(input.checked&&picked.size>=8){input.checked=false;say('Choose at most eight breaks.');return}if(input.checked)picked.add(entry.id);else picked.delete(entry.id);controls()};const text=document.createElement('span');text.textContent=entry.label;text.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';label.append(input,text);root.append(label)}
+  controls();
+ }
+ $('bpFiles').onchange=e=>{const files=Array.from(e.target.files||[]);e.target.value='';let skipped=0;for(const file of files){if(rows.length>=48||file.size>64*1024*1024||nativeMediaType(file)!=='audio'){skipped++;continue}const id='file-'+rows.length;rows.push({id,file,label:file.name});if(picked.size<8)picked.add(id)}paintPool();say(skipped?skipped+' unsupported or oversized files skipped.':'Files stay local; select up to eight breaks.')};
+ $('bpSelectAll').onclick=()=>{picked.clear();for(const r of rows.slice(0,8))picked.add(r.id);paintPool()};
+ $('bpClear').onclick=()=>{picked.clear();paintPool()};
+ function cleanup(message='Stopped.'){
+  revision++;running=busy=false;clearInterval(timer);timer=null;
+  for(const n of nodes){try{n.stop()}catch{}try{n.disconnect()}catch{}}nodes.clear();updates.length=0;decoded=[];nowCycle=null;
+  if(output){try{output.disconnect()}catch{}output=null;}if(meter){try{meter.disconnect()}catch{}meter=null;meterData=null;}
+  if(connected()){$('bpCurrent').textContent='Stopped';$('bpProgress').value=0;$('bpMeter').value=0;$('bpDb').textContent='−∞ dB';$('bpOrderView').replaceChildren();say(message);controls()}
+ }
+ const finish=()=>{cleanup();observer?.disconnect()};
+ panel.addEventListener('close',finish,{once:true});observer=new MutationObserver(()=>{if(!connected())finish()});observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+ function switchIndex(){if(decoded.length<2)return 0;if($('bpSourceOrder').value==='random'){const off=1+Math.floor(Math.random()*(decoded.length-1));return (index+off)%decoded.length}return(index+1)%decoded.length}
+ function schedule(start){
+  const switchEvery=+$('bpSwitch').value;
+  if(cycle&&(forceNext||(switchEvery&&cycle%switchEvery===0)))index=switchIndex();forceNext=false;
+  const entry=decoded[index],duration=entry.buffer.duration,bpm=getMasterBpm(),config=breakPlayerCycle(duration,bpm,$('bpBars').value);
+  if(config.rate<.25||config.rate>4)throw Error('Selected bar length would require an extreme playback rate. Use Auto or Original duration.');
+  const count=+$('bpCount').value,kind=$('bpCuts').value,key=count+':'+kind;
+  if(!entry.framePlans.has(key))entry.framePlans.set(key,breakSliceFrames(entry.buffer,count,kind,entry.attackFrames));
+  const ranges=entry.framePlans.get(key),order=breakPermutation(ranges.length,$('bpOrder').value);let at=start;const r=entry.buffer.sampleRate;
+  for(const id of order){const [a,b]=ranges[id],sec=(b-a)/r,played=sec/config.rate;if(played<=0)continue;
+   const node=synthContext.createBufferSource(),edge=synthContext.createGain();node.buffer=entry.buffer;node.playbackRate.value=config.rate;node.connect(edge).connect(output);const fade=Math.min(.002,played/4),scale=entry.slot!=null?(soundSuppressed(entry.slot)?0:Math.min(1,soundLevel(entry.slot)/100)):1;
+   edge.gain.setValueAtTime(0,at);edge.gain.linearRampToValueAtTime(scale,at+fade);edge.gain.setValueAtTime(scale,at+played-fade);edge.gain.linearRampToValueAtTime(0,at+played);
+   nodes.add(node);node.onended=()=>{nodes.delete(node);node.disconnect();edge.disconnect()};node.start(at,a/r,sec);at+=played;
+  }
+  updates.push({start,end:start+config.seconds,name:entry.label,order,rate:config.rate,bars:config.bars,cycle:++cycle,bpm});scheduledStart=start+config.seconds;
+ }
+ function tick(){
+  if(!running)return;if(!connected()||state.playing||barRun||window.ripperRecorder?.isBusy()){cleanup('Stopped because Studio playback started.');return}
+  try{const now=synthContext.currentTime;if(scheduledStart<now-.08)scheduledStart=now+.06;
+   for(let i=0;i<4&&scheduledStart<now+.12;i++)schedule(Math.max(scheduledStart,now+.025));
+   let update;while(updates.length&&updates[0].start<=now)update=updates.shift();
+   if(update){nowCycle=update;$('bpCurrent').textContent=update.name+' · cycle '+update.cycle;const view=$('bpOrderView');view.replaceChildren(...update.order.map((v)=>{const chip=document.createElement('span');chip.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-width:22px;border:1px solid #c54840;padding:3px;color:#ff665f';chip.textContent=String(v+1);return chip}));say((update.bars?update.bars+' bar'+(update.bars===1?'':'s')+' @ '+update.bpm+' BPM · ':'Original duration · ')+update.rate.toFixed(2)+'× source speed · '+decoded.length+' source'+(decoded.length===1?'':'s'))}
+   if(nowCycle)$('bpProgress').value=Math.min(1,Math.max(0,(now-nowCycle.start)/(nowCycle.end-nowCycle.start)));if(meter&&meterData){meter.getFloatTimeDomainData(meterData);const peak=meterData.reduce((p,v)=>Math.max(p,Math.abs(v)),0);$('bpMeter').value=Math.min(1,peak);$('bpDb').textContent=peak>1e-5?(20*Math.log10(peak)).toFixed(1)+' dB':'−∞ dB';}
+  }catch(e){cleanup(e.message||'Playback stopped.')}
+ }
+ $('bpGain').oninput=()=>{if(output)output.gain.value=(+$('bpGain').value/100)*groupGain('backing')};
+ $('bpNext').onclick=()=>{if(running&&decoded.length>1){forceNext=true;say('Next break queued for the next unscheduled cycle.')}};
+ $('bpStop').onclick=()=>cleanup();
+ $('bpBack').onclick=()=>{finish();showSampleBank(initial)};
+ $('bpDone').onclick=()=>{finish();close()};
+ $('bpPlay').onclick=async()=>{
+  if(running||busy||!picked.size||!connected())return;busy=true;const turn=++revision;controls();say('Decoding selected local breaks…');
+  try{if(!wakeSynth())throw Error('Could not start the audio engine.');await synthContext.resume();const selected=rows.filter(r=>picked.has(r.id)),ready=[];let total=0;
+   for(const entry of selected){if(!connected()||turn!==revision)return;
+    const blob=entry.file||await localBreakBytes(entry.item,entry.slot);if(entry.item&&folderPadEntry('audio',entry.slot)!==entry.item)throw Error('A selected pad changed. Reopen the player.');
+    const buffer=await synthContext.decodeAudioData(await blob.arrayBuffer());if(!connected()||turn!==revision)return;
+    if(buffer.duration<.08||buffer.duration>90)throw Error(entry.label+': choose break files between 0.08 and 90 seconds.');
+    total+=buffer.length*buffer.numberOfChannels*4;if(total>96*1024*1024)throw Error('Selected breaks exceed the 96 MB decoded memory limit. Choose fewer.');
+    ready.push({...entry,buffer,attackFrames:breakAttackFrames(buffer),framePlans:new Map()});
+   }
+   if(!connected()||turn!==revision)return;
+   output=synthContext.createGain();output.gain.value=+$('bpGain').value/100*groupGain('backing');meter=synthContext.createAnalyser();meter.fftSize=1024;meterData=new Float32Array(meter.fftSize);output.connect(meter).connect(masterFx?.input||synthAnalyser);
+   decoded=ready;index=0;cycle=0;forceNext=false;running=true;busy=false;scheduledStart=synthContext.currentTime+.09;controls();tick();if(running)timer=setInterval(tick,25);
+  }catch(e){if(turn===revision)cleanup(e.message||'Could not decode selected breaks.')}
+ };
+ paintPool();
 }
 
 function audioSetup(initial=0,initialCue=1){
@@ -2176,8 +2284,8 @@ function audioSetup(initial=0,initialCue=1){
  if(state.letterYoutube[initial]){openLetterYTCues(initial,initialCue);return;}
  const selection=[...audioLetters].map((a,i)=>'<option value="'+i+'">'+'Sound '+a+'</option>').join('');
  dialog('Sound Cue Map',
-  '<div class="cue-detail-row"><label for="ralSlot">Sound</label><select id="ralSlot">'+selection+'</select><button id="ralBack" type="button">Sample Bank</button><button id="ralBreakLab" type="button">Break slicer</button><button id="ralClose" type="button">Done</button></div><div id="ralFields"></div>');
- const slot=$('ralSlot');slot.value=String(initial);$('ralBreakLab').onclick=()=>openBreakAnalysis(+slot.value);
+  '<div class="cue-detail-row"><label for="ralSlot">Sound</label><select id="ralSlot">'+selection+'</select><button id="ralBack" type="button">Sample Bank</button><button id="ralBreakLab" type="button">Break slicer</button><button id="ralAutoBreak" type="button">Auto Break Player</button><button id="ralClose" type="button">Done</button></div><div id="ralFields"></div>');
+ const slot=$('ralSlot');slot.value=String(initial);$('ralBreakLab').onclick=()=>openBreakAnalysis(+slot.value);$('ralAutoBreak').onclick=()=>openBreakPlayer(+slot.value);
  let selected=Math.max(1,Math.min(visibleCueCount,initialCue)), zoom=1, center=null, previewOnPick=true,copyMarkers=false;
  const render=()=>{
   const n=+slot.value,i=n-6,letter=audioLetters[n],isLoop=i>=0;
