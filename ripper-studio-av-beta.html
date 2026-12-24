@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Ripper · AV Layer Beta</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Ripper · AV Layer Beta</title><script>(()=>{const u=new URL(location.href),t=u.searchParams.get('tour');window.ripperPractice=['play','remix','edit','share'].includes(t)&&!u.hash;if(window.ripperPractice){u.searchParams.set('song','jungle-160');history.replaceState(history.state,'',u.href);}})();</script>
 <style>
 :root{--bg:#101214;--panel:#181b1e;--panel2:#202428;--line:#2d3237;--txt:#e9ecec;--muted:#8b969e;--dim:#58646e;--focus:#bf2727;--amber:#ffc570;--blue:#83caf9;--danger:#ff777c;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--s1:#f0cd57;--s2:#63cddd;--s3:#ec85b7;--s4:#85d7a1}
 :root:not([data-ripper-theme]){--focus-on:#fff;--focus-ink:#f5f2ee}
@@ -1529,7 +1529,7 @@ function tickVisualFx(now){
  if(!visualFxStill())visualFxRaf=requestAnimationFrame(tickVisualFx);
 }
 function refreshVisualFx(){
- refreshRetro();
+ window.ripperAsciiLifecycle?.();refreshRetro();
  for(const m of textMonitors())paintVisualFx(m);
  if(activeVisualFx&&!visualFxRaf&&!visualFxStill())visualFxRaf=requestAnimationFrame(tickVisualFx);
  if((!activeVisualFx||visualFxStill())&&visualFxRaf){cancelAnimationFrame(visualFxRaf);visualFxRaf=0;}
@@ -2468,7 +2468,7 @@ function restore(j){
  const d=JSON.parse(j);
  if(barRun)stop();else if(state.playing)stop();
  Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.edit.asciiOptions)?d.edit.asciiOptions:defaultAsciiOptions();state.asciiCues=d.edit.asciiCues||Array(8).fill(false);state.retroOptions=validRetroOptions(d.edit.retroOptions)?d.edit.retroOptions:defaultRetroOptions();state.retroCues=Array.isArray(d.edit.retroCues)&&d.edit.retroCues.length===8&&d.edit.retroCues.every(validRetroCue)?d.edit.retroCues:Array(8).fill('none');state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
- try{if(!location.hash)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
+ try{if(!location.hash&&!window.ripperPractice)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
  d.mix.forEach((v,i)=>{Object.assign(sources[i],{bpm:v.bpm,volume:v.volume,mute:v.mute,solo:v.solo});if(videoDecks[i])videoDecks[i].manualTempo=v.manual});
  const route=state.tempoSource;setMasterBpm(d.bpm,-1);state.tempoSource=route;
  if(route>=0){$('syncDisplay').textContent='V'+(route+1);if($('syncMaster'))$('syncMaster').selectedIndex=route+1;}
@@ -4678,13 +4678,14 @@ function draftIdentity(){return location.pathname+'|'+location.hash+'|'+(new URL
 function draftStorageKey(scope){let h=2166136261;for(let i=0;i<scope.length;i++)h=Math.imul(h^scope.charCodeAt(i),16777619);return draftPrefix+(h>>>0).toString(36)}
 function draftStatus(){const button=$('rdDraft');if(button){button.disabled=!draftPending;button.textContent=draftPending?'Recover draft':draftSaved?'Saved locally':'Autosave on';button.title=draftPending?'Recover locally autosaved project ('+new Date(draftPending.saved).toLocaleString()+'). Autosave paused until you recover or discard it':'Sequence, arrangement and source settings autosave on this browser. Local media may require relinking.'}}
 function draftBegin(){
+ if(window.ripperPractice){draftPending=null;draftSaved=false;journalReady=true;journalBaseline=snapshot();updateUndo();const b=$('rdDraft');if(b){b.disabled=true;b.textContent='Practice';b.title='Autosave is off in practice mode';}return;}
  draftScope=draftIdentity();draftKey=draftStorageKey(draftScope);draftSaved=false;
  try{draftBaseline=projectComparable(capture());const stored=JSON.parse(localStorage.getItem(draftKey)||'null');draftPending=stored?.scope===draftScope&&stored.comparable!==draftBaseline?stored:null;draftSaved=stored?.scope===draftScope;}catch{draftPending=null}
  journalReady=true;journalBaseline=snapshot();updateUndo();draftStatus();
 }
 function draftSave(){
  draftTimer=0;
- if(!journalReady||barRun||rhythmPreviewActive||draftIdentity()!==draftScope||draftPending)return;
+ if(window.ripperPractice||!journalReady||barRun||rhythmPreviewActive||draftIdentity()!==draftScope||draftPending)return;
  try{
  const session=capture(),comparable=projectComparable(session);
  if(comparable===draftBaseline)return;
@@ -4787,7 +4788,7 @@ function applyLiveVfx(){
  }
 }
 function refreshLiveVfx(){
- for(const anim of [...continuousVfx.values(),...beatVfx.values()])anim.cancel();
+ window.ripperAsciiLifecycle?.(); for(const anim of [...continuousVfx.values(),...beatVfx.values()])anim.cancel();
  continuousVfx.clear();beatVfx.clear();applyLiveVfx();
 }
 function pulseLiveVfx(step){
@@ -5209,38 +5210,68 @@ function setChroma(el,mode,host,tolerance=50,softness=50){
  }else rec.timer=setInterval(paint,50);
  paint();
 }
-// Native video ASCII renderer; never reads an embedded frame or remote media.
-const asciiLayers=new Map();let asciiLast=0,asciiRAF=0;
-function asciiGlyph(r,g,b,o){let x=(.2126*r+.7152*g+.0722*b)/255;x=(x-.5)*o.contrast/100+.5+o.brightness/100;x=Math.max(0,Math.min(1,x));const c=Array.from(o.charset==='custom'?o.custom:asciiCharsets[o.charset]);return c[Math.round((o.invert?1-x:x)*(c.length-1))];}
-function releaseAscii(video){const rec=asciiLayers.get(video);if(!rec)return;rec.canvas.remove();if(video.style.visibility==='hidden')video.style.visibility=rec.oldVisibility;const keyed=rec.keyed;if(keyed?.style.visibility==='hidden')keyed.style.visibility=rec.oldKeyVisibility;asciiLayers.delete(video);}
-function paintAscii(video,host,o){
- let rec=asciiLayers.get(video);if(rec?.host!==host){releaseAscii(video);rec=null}
- if(!rec){const canvas=host.ownerDocument.createElement('canvas'),sample=host.ownerDocument.createElement('canvas');canvas.dataset.ripperAsciiCanvas='';canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:2';host.append(canvas);rec={host,canvas,sample,oldVisibility:video.style.visibility};asciiLayers.set(video,rec);}
+// Native video ASCII renderer: compositing only; never reads an embedded frame or remote media.
+const asciiLayers=new Map(),asciiProgress=new WeakMap();let asciiLast=0,asciiRAF=0;
+const ASCIIFADE='0.001',ASCII_STALE_MS=160;
+function asciiGlyph(r,g,b,o,chars=Array.from(o.charset==='custom'?o.custom:asciiCharsets[o.charset])){let x=(.2126*r+.7152*g+.0722*b)/255;x=(x-.5)*o.contrast/100+.5+o.brightness/100;x=Math.max(0,Math.min(1,x));return chars[Math.round((o.invert?1-x:x)*(chars.length-1))];}
+// Do not use visibility:hidden on a video: it can suppress decoded-frame
+// presentation in a browser. Keep the underlying video present at tiny opacity.
+// Track ownership so releasing ASCII cannot undo chroma's own raw-video hiding.
+function asciiRestoreSource(rec){
+ const el=rec.dimmed;if(el?.style.opacity===ASCIIFADE){if(rec.oldOpacity)el.style.setProperty('opacity',rec.oldOpacity,rec.oldPriority);else el.style.removeProperty('opacity');}
+ rec.dimmed=null;
+}
+function asciiDimSource(rec,el,on){
+ if(rec.dimmed!==el||!on)asciiRestoreSource(rec);
+ if(!on||!el)return;
+ if(rec.dimmed!==el||el.style.opacity!==ASCIIFADE){rec.oldOpacity=el.style.opacity;rec.oldPriority=el.style.getPropertyPriority('opacity');rec.dimmed=el;el.style.setProperty('opacity',ASCIIFADE);}
+}
+function releaseAscii(video){const rec=asciiLayers.get(video);if(!rec)return;asciiRestoreSource(rec);rec.canvas.remove();asciiLayers.delete(video);}
+function asciiSourceURL(v){return v.currentSrc||v.src||'';}
+function asciiSourceIdentity(v){return (v.src||'')+'\n'+asciiSourceURL(v);}
+function asciiSourceAllowed(v){const url=asciiSourceURL(v);return url.startsWith('blob:')||url.startsWith(location.origin+'/');}
+function asciiEligible(v,target){const host=v.parentElement;if(!host||v.hidden||host.hidden||!host.clientWidth||!host.clientHeight||host.style.opacity==='0'||host.style.display==='none'||!target.contains(v)||!asciiSourceAllowed(v))return false;
+ // A parent tile can be CSS-hidden or opacity-zero in solo, layered and handoff views.
+ for(let el=host;el&&el!==target;el=el.parentElement){const css=el.ownerDocument.defaultView?.getComputedStyle(el);if(css&&(css.display==='none'||css.visibility==='hidden'||css.opacity==='0'))return false;}return true;
+}
+function asciiIsActive(){return !state.blackout&&state.asciiOptions.opacity>0&&(liveVfx.enabled&&liveVfx.ascii||activeVisualFx&&state.asciiCues[activeVisualFx.cue-1]);}
+function pruneAscii(target,now){for(const [v,rec] of [...asciiLayers])if(!target||!asciiEligible(v,target)||rec.host!==v.parentElement||rec.url!==asciiSourceIdentity(v)||rec.canvas.parentElement!==rec.host||((v.seeking||v.readyState<2||!v.videoWidth||!v.videoHeight)&&now-rec.lastGood>ASCII_STALE_MS))releaseAscii(v);}
+function asciiStalled(video,url,now){
+ let progress=asciiProgress.get(video);const t=video.currentTime;
+ if(!Number.isFinite(t)||video.paused||video.ended){asciiProgress.delete(video);return false;}
+ if(!progress||progress.url!==url||Math.abs(progress.time-t)>.001){asciiProgress.set(video,{url,time:t,now});return false;}
+ return now-progress.now>400;
+}
+function paintAscii(video,host,o,now){
+ let rec=asciiLayers.get(video);const url=asciiSourceIdentity(video);
+ if(rec&&(rec.host!==host||rec.url!==url||rec.canvas.parentElement!==host)){releaseAscii(video);rec=null}
+ // During rapid cue seeks hold only a recent frame of this exact source.
+ // For a prolonged seek or stall, release the overlay until a fresh frame is drawable.
+ if(asciiStalled(video,url,now)){releaseAscii(video);return;}
+ if(video.seeking||video.readyState<2||!video.videoWidth||!video.videoHeight){if(rec&&now-rec.lastGood>ASCII_STALE_MS)releaseAscii(video);return;}
+ if(!rec){const canvas=host.ownerDocument.createElement('canvas'),sample=host.ownerDocument.createElement('canvas');canvas.dataset.ripperAsciiCanvas='';canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:2';host.append(canvas);rec={host,canvas,sample,url,lastGood:now,dimmed:null};asciiLayers.set(video,rec);}
  rec.canvas.style.zIndex=String(Math.max(2,(parseInt(video.style.zIndex)||0)+1));
- const keyed=keyedVideo.get(video)?.canvas;
- if(rec.keyed!==keyed){if(rec.keyed?.style.visibility==='hidden')rec.keyed.style.visibility=rec.oldKeyVisibility;rec.keyed=keyed;rec.oldKeyVisibility=keyed?.style.visibility||'';}
- if(video.seeking||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
- const cols=lowFiEnabled()?Math.min(o.density,48):o.density, rows=Math.max(1,Math.min(120,Math.round(cols*video.videoHeight/video.videoWidth*.57)));
- // Bound work by the character grid; output glyphs at a separate readable raster size.
- const c=rec.canvas,s=rec.sample,sw=cols*9,sh=rows*16;
+ const key=keyedVideo.get(video),keyed=key?.canvas;
+ const cols=lowFiEnabled()?Math.min(o.density,48):o.density,rows=Math.max(1,Math.min(120,Math.round(cols*video.videoHeight/video.videoWidth*.57)));
+ const c=rec.canvas,s=rec.sample,sw=cols*9,sh=rows*16,chars=Array.from(o.charset==='custom'?o.custom:asciiCharsets[o.charset]);
+ if(!chars.length){releaseAscii(video);return;}
  if(s.width!==cols||s.height!==rows){s.width=cols;s.height=rows;}
  const pixels=s.getContext('2d',{willReadFrequently:true});
- try{pixels.clearRect(0,0,cols,rows);pixels.drawImage(keyed||video,0,0,cols,rows);const a=pixels.getImageData(0,0,cols,rows).data;
+ try{pixels.clearRect(0,0,cols,rows);pixels.drawImage(video,0,0,cols,rows);const a=pixels.getImageData(0,0,cols,rows).data;
   if(c.width!==sw||c.height!==sh){c.width=sw;c.height=sh;}
   const g=c.getContext('2d');g.clearRect(0,0,sw,sh);g.font='16px monospace';g.textAlign='center';g.textBaseline='middle';
-  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=(y*cols+x)*4,alpha=a[i+3]/255;if(alpha<.03)continue;g.globalAlpha=alpha;if(o.background==='solid'){g.fillStyle=o.bgColor;g.fillRect(x*9,y*16,9,16);}const ch=asciiGlyph(a[i],a[i+1],a[i+2],o);if(ch!==' '){g.fillStyle=o.mode==='color'?`rgb(${a[i]},${a[i+1]},${a[i+2]})`:o.color;g.fillText(ch,x*9+4.5,y*16+8);}}
-  g.globalAlpha=1;c.style.opacity=String(o.opacity/100);video.style.visibility=o.opacity===100?'hidden':rec.oldVisibility;if(keyed)keyed.style.visibility=o.opacity===100?'hidden':rec.oldKeyVisibility;
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=(y*cols+x)*4;let alpha=a[i+3];if(key){const green=key.mode==='green',ch=green?a[i+1]:a[i+2],other=green?Math.max(a[i],a[i+2]):Math.max(a[i],a[i+1]);alpha=chromaAlpha(ch-other,key.tolerance,key.softness,alpha);}alpha/=255;if(alpha<.03)continue;g.globalAlpha=alpha;if(o.background==='solid'){g.fillStyle=o.bgColor;g.fillRect(x*9,y*16,9,16);}const ch=asciiGlyph(a[i],a[i+1],a[i+2],o,chars);if(ch!==' '){g.fillStyle=o.mode==='color'?`rgb(${a[i]},${a[i+1]},${a[i+2]})`:o.color;g.fillText(ch,x*9+4.5,y*16+8);}}
+  g.globalAlpha=1;c.style.opacity=String(o.opacity/100);asciiDimSource(rec,keyed||video,o.opacity===100);rec.lastGood=now;
  }catch{releaseAscii(video);}
 }
-function tickAscii(now){asciiRAF=requestAnimationFrame(tickAscii);const o=state.asciiOptions,active=liveVfx.enabled&&liveVfx.ascii||activeVisualFx&&state.asciiCues[activeVisualFx.cue-1];
- if(!active||state.blackout||!o.opacity){for(const v of [...asciiLayers.keys()])releaseAscii(v);return;}
+window.ripperAsciiLifecycle=function(){const now=performance.now(),target=asciiIsActive()?activeMonitor():null;pruneAscii(target,now);};
+function tickAscii(now){asciiRAF=requestAnimationFrame(tickAscii);const o=state.asciiOptions,target=asciiIsActive()?activeMonitor():null;
+ // Always tear down invalid or inactive layers, even on a throttled frame.
+ pruneAscii(target,now);if(!target)return;
  if(now-asciiLast<1000/(lowFiEnabled()?12:o.rate)-1)return;asciiLast=now;
- const target=activeMonitor(),present=new Set();if(!target)return;
- for(const v of target.querySelectorAll('video')){const host=v.parentElement;if(!host||v.hidden||host.hidden||!host.clientWidth||!host.clientHeight||host.style.opacity==='0'||host.style.display==='none')continue;
- const url=v.currentSrc||v.src;if(!url.startsWith('blob:')&&!url.startsWith(location.origin+'/'))continue;
- present.add(v);paintAscii(v,host,o);}
- for(const v of [...asciiLayers.keys()])if(!present.has(v))releaseAscii(v);
+ for(const v of target.querySelectorAll('video'))if(asciiEligible(v,target)){try{paintAscii(v,v.parentElement,o,now);}catch{releaseAscii(v);}}
 }
+
 function openAsciiSettings(){
  const o=state.asciiOptions;dialog('ASCII video FX','<p class="tiny muted">Local video & native same-origin video only. Use VFX → ASCII for a live effect, or assign ASCII to a geometry cue to sequence it. Opacity below 100 blends the original.</p><div id="asciiForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div><button id="asciiReset" class="small">Reset settings</button>');
  const form=$('asciiForm');function field(key,label,type,values){const l=document.createElement('label');l.style.cssText='display:flex;flex-direction:column;gap:4px';l.textContent=label;let e=document.createElement(type==='select'?'select':'input');e.setAttribute('aria-label',label);if(type==='select'){for(const [v,t] of values)e.add(new Option(t,v));}else{e.type=type;if(type==='range'){[e.min,e.max,e.step]=values;const val=document.createElement('span');val.textContent=o[key];e.addEventListener('input',()=>val.textContent=e.value);l.append(val);}if(type==='text')e.maxLength=64;}if(type==='checkbox')e.checked=o[key];else e.value=String(o[key]);e.onchange=()=>{const v=type==='checkbox'?e.checked:type==='range'||key==='rate'?Number(e.value):e.value;const next={...state.asciiOptions,[key]:v};if(!validAsciiOptions(next)){toast('Use 2–64 characters and no newlines.');e.value=state.asciiOptions[key];return;}checkpoint();state.asciiOptions=next;window.ripperDraft?.changed();};if(type==='range')e.addEventListener('input',e.onchange);l.append(e);form.append(l);}
@@ -5364,7 +5395,7 @@ function clearVisualLayers(){
 }
 function hideUniversalVideo(el){
  if(universalVideo!==el)return;
- universalVideo=null;el.removeAttribute('data-universal-video');el.hidden=true;el.style.cssText='';
+ releaseAscii(el);universalVideo=null;el.removeAttribute('data-universal-video');el.hidden=true;el.style.cssText='';
 }
 function mountUniversalVideo(){
  const el=universalVideo,target=activeMonitor();if(!el||!target)return;
@@ -5403,7 +5434,7 @@ function refreshVisualLayers(){
    wrapper.style.zIndex=String(visualPriority(lane));wrapper.style.display='block';el.hidden=false;el.style.cssText='width:100%;height:100%;object-fit:contain;pointer-events:none';setChroma(el,state.videoLayers.keys[lane],wrapper,state.videoLayers.tolerance[lane],state.videoLayers.softness[lane]);
   }else if(wrapper){wrapper.style.display='none';releaseKey(el);if(!on){document.body.append(el);el.hidden=true;el.style.cssText='';wrapper.remove();entry.visualWrapper=null}}
  }
- syncMediaMix();coverStatus();
+ syncMediaMix();coverStatus();window.ripperAsciiLifecycle?.();
 }
 
 function mountVideos(){
@@ -6384,7 +6415,7 @@ function ensureYouTube(){
 }
 function disposeMedia(item){
   if(!item)return;
-  layeredVideos.delete(item);if(item.el)releaseKey(item.el);item.visualWrapper?.remove();
+  layeredVideos.delete(item);if(item.el){releaseAscii(item.el);releaseKey(item.el);}item.visualWrapper?.remove();
   timedWav.stopItem(item);
   if(ytHandoff?.entry===item)cancelYtHandoff();
   if(cuePreview?.entry===item)stopCuePreview();
@@ -7364,6 +7395,7 @@ function validArrangement(a){
   new TextEncoder().encode(JSON.stringify(a)).length<=44000;
 }
 function loadLocalBarSets(){
+ if(window.ripperPractice)return null;
  try{const a=JSON.parse(localStorage.getItem(barSetsKey)||'null');return validArrangement(a)?a:null;}catch{return null;}
 }
 const barSetColors=['#ed8c92','#f5b572','#e8d76d','#b6dd79','#79d693','#73daca','#74c9ee','#92aff9','#ad9cf2','#d49dee','#ed99d1','#b9ac8a','#dfaa92','#9ace96','#98b8c2','#c6a9c5'];
@@ -7392,7 +7424,7 @@ function persistBarSets(a){
  else if(Object.hasOwn(a,'slotCopyColors')){a={...a};delete a.slotCopyColors;}
  if(JSON.stringify(a)!==JSON.stringify(arrangement))checkpoint();
  arrangement=a;renderBarSets();
- try{if(!location.hash)localStorage.setItem(barSetsKey,JSON.stringify(a));}
+ try{if(!location.hash&&!window.ripperPractice)localStorage.setItem(barSetsKey,JSON.stringify(a));}
  catch{toast('Saved for this tab. Export everything to keep a copy.');}
  return true;
 }
@@ -11141,4 +11173,108 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
 .channel[data-meter-unavailable=true] .meter-embed-note{display:block}
 #videoMixer .sound-level,#audioMixer .sound-level{height:8px;border-radius:2px}
 @media(max-width:520px){.route-grid{grid-template-columns:1fr}}
-</style><style id="hard-drum-ruler-final">#matrix .ripper-sticky-ruler{z-index:20;box-shadow:0 -16px 0 var(--panel,#181c1f),0 2px 0 var(--line,#343c41)}.ripper-editor-popup .grid-wrap{isolation:isolate;overflow:auto!important;padding-top:0!important}.ripper-editor-popup #audioPalette .paint-button.audio{border-color:color-mix(in srgb,var(--paint-color) 45%,#353b40);color:var(--paint-color)}.ripper-editor-popup #audioPalette .paint-button.audio.active{background:var(--paint-color);color:#171717}</style></body></html>
+</style><style id="hard-drum-ruler-final">#matrix .ripper-sticky-ruler{z-index:20;box-shadow:0 -16px 0 var(--panel,#181c1f),0 2px 0 var(--line,#343c41)}.ripper-editor-popup .grid-wrap{isolation:isolate;overflow:auto!important;padding-top:0!important}.ripper-editor-popup #audioPalette .paint-button.audio{border-color:color-mix(in srgb,var(--paint-color) 45%,#353b40);color:var(--paint-color)}.ripper-editor-popup #audioPalette .paint-button.audio.active{background:var(--paint-color);color:#171717}</style><style id="ripper-tour-style">.ripper-learn-btn{font-weight:750;border-color:#bf2727;color:#fff3f3;background:#552323;white-space:nowrap}.ripper-tour-lesson{display:block;color:#f1eeee;background:#252b2e;border:1px solid #444d51;border-radius:6px;padding:12px 14px;text-decoration:none;font-weight:650}.ripper-tour-lesson:hover{border-color:#e65050}.ripper-tour-lesson:focus-visible{outline:2px solid #fff}.ripper-tour-target{outline:3px solid #ff6464!important;outline-offset:3px!important}.ripper-tour-lesson+.ripper-tour-lesson{margin-top:5px}#ripperPracticeBadge{font:700 10px var(--mono);letter-spacing:.03em;color:#ffb5b5;border:1px solid #9a4848;padding:5px 7px;border-radius:3px;white-space:nowrap}#ripperTourHalo{position:fixed;z-index:2147482000;pointer-events:none;border:2px solid #ff6464;border-radius:7px;box-shadow:0 0 0 200vmax #06090ba6,0 0 20px #d84545}#ripperTourCard{position:fixed;z-index:2147482001;max-width:calc(100vw - 20px);padding:16px;background:#1a1e21;color:#f5f4f2;border:1px solid #fa5c56;border-top:4px solid #e03636;border-radius:8px;box-shadow:0 12px 45px #000b;font:15px/1.45 system-ui,sans-serif;pointer-events:auto}#ripperTourCard[hidden],#ripperTourHalo[hidden]{display:none!important}.rt-top{display:flex;justify-content:space-between;align-items:center;color:#ffb1ab;font:700 12px var(--mono);letter-spacing:.035em}.rt-top button{border:0;background:transparent;font-size:22px;padding:0 8px}#ripperTourCard h2{color:#fff;font-size:21px;line-height:1.15;margin:7px 0 8px}#ripperTourCard p{margin:0 0 14px;font-size:14px}.rt-actions,.rt-footer{display:flex;gap:8px;align-items:center;justify-content:space-between}.rt-actions button{min-height:40px;padding:8px 12px}.rt-primary{background:#be2e2e!important;color:#fff!important;font-weight:700;border-color:#e15353!important}.rt-footer{margin-top:10px;font-size:11px}.rt-footer button{font-size:11px;border:0;background:transparent;padding:3px;color:#c1c6c7;text-decoration:underline}.rt-footer a{color:#f3c1bd}#ripperTourCard.rt-in-dialog{position:relative;max-width:100%;width:auto!important;left:auto!important;top:auto!important;margin:8px 12px 0;padding:10px;border-radius:5px;box-shadow:none}.rt-in-dialog h2{font-size:17px!important}.rt-in-dialog p{font-size:13px!important;margin-bottom:8px!important}.rt-in-dialog .rt-footer{margin-top:4px}.rt-in-dialog .rt-actions button{min-height:32px;padding:4px 8px}@media(max-width:600px){#ripperTourCard{width:calc(100vw - 20px)!important;padding:12px}#ripperTourCard h2{font-size:19px}#ripperTourCard p{font-size:13px;margin-bottom:12px}#ripperPracticeBadge{font-size:9px;padding:3px 4px;max-width:145px;overflow:hidden;text-overflow:ellipsis}.ripper-learn-btn{min-height:32px}}
+#app[data-ripper-tour-step=remix] #rlStudioStage,#app[data-ripper-tour-step=edit] #rlStudioStage{display:none!important}
+#app[data-ripper-tour-step=remix] #rlSequencer,#app[data-ripper-tour-step=edit] #rlSequencer{flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:auto!important}
+#app[data-ripper-tour-step=remix] #rlSequencer>.grid-wrap,#app[data-ripper-tour-step=edit] #rlSequencer>.grid-wrap{flex:1 1 auto!important;min-height:200px!important;height:auto!important;max-height:none!important}
+#app[data-ripper-tour-step=remix] #sequenceView,#app[data-ripper-tour-step=edit] #sequenceView{min-height:100%!important;height:100%!important;max-height:none!important;overflow:auto!important}
+</style><script id="ripper-tour-script">(()=>{
+ 'use strict';
+ const steps=['play','remix','edit','share'];
+ const labels=['Press play','Switch the video','Change one step','Save or share'];
+ const by=id=>document.getElementById(id);
+ const href=(step='play')=>{const u=new URL(location.pathname,location.origin);u.searchParams.set('tour',step);u.searchParams.set('song','jungle-160');return u.href;};
+ const normalHref=new URL(location.pathname,location.origin).href;
+ function guideMenu(){
+  if(window.ripperPractice){if(by('ripperTourCard')?.hidden)resume();else go(0);return;}
+  dialog('Learn Ripper','<p>A four-step interactive tour in a separate practice tab. Your existing project and autosave stay where they are.</p><div id="ripperLessonLinks" class="rd-menu"></div><p class="tiny muted">Each link opens the ready-made Jungle-160 example. No music theory required.</p>');
+  const box=by('ripperLessonLinks');steps.forEach((s,i)=>{const a=document.createElement('a');a.className='ripper-tour-lesson';a.href=href(s);a.target='_blank';a.rel='noopener';a.textContent=(i+1)+' · '+labels[i];box.append(a);});
+ }
+ let card,halo,practiceBadge,step=0,lane=0,editCol=0,beforeSource=0,beforeCell='',lastTarget=null,originalStep='',active=false,ready=false,playingAt=0,guideTimer=0,complete=false;
+ const isDialog=()=>by('dialog')?.open;
+ const hasBox=el=>{const r=el?.getBoundingClientRect();return !!r&&r.width>0&&r.height>0;};
+ function addButton(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=text;b.className=cls;b.onclick=fn;return b;}
+ function build(){
+  halo=document.createElement('div');halo.id='ripperTourHalo';halo.hidden=true;halo.setAttribute('aria-hidden','true');document.body.append(halo);
+  card=document.createElement('section');card.id='ripperTourCard';card.setAttribute('aria-label','Learn Ripper');card.hidden=true;card.innerHTML='<div class="rt-top"><span id="rtCount"></span><button type="button" id="rtClose" aria-label="Dismiss guided tour">×</button></div><h2 id="rtHeading"></h2><p id="rtInstruction" role="status" aria-live="polite"></p><div class="rt-actions" id="rtActions"></div><div class="rt-footer"><button type="button" id="rtRestart">Restart example</button><a id="rtExit" href="'+normalHref+'">Leave practice</a></div>';document.body.append(card);
+  by('rtClose').onclick=dismiss;by('rtRestart').onclick=()=>{location.replace(href(steps[0]));};
+  practiceBadge=document.createElement('div');practiceBadge.id='ripperPracticeBadge';practiceBadge.textContent='PRACTICE · autosave off';practiceBadge.title='The guided tour will not overwrite your regular autosave or arrangement.';document.querySelector('#app .header')?.append(practiceBadge);
+ }
+ function clearHighlight(){if(lastTarget){lastTarget.classList.remove('ripper-tour-target');lastTarget=null;}halo.hidden=true;}
+ function moveCard(inDialog){const parent=inDialog?by('dialog'):document.body;if(card.parentElement===parent)return;if(inDialog)parent.insertBefore(card,by('dialogBody'));else parent.append(card);card.classList.toggle('rt-in-dialog',inDialog);}
+ function dismiss(){active=false;complete=false;clearInterval(guideTimer);clearHighlight();delete by('app').dataset.ripperTourStep;card.hidden=true;moveCard(false);if(state.playing)stop();practiceBadge.textContent='PRACTICE · Learn to resume';}
+ function resume(){if(!ready){active=true;card.hidden=false;return;}go(step);}
+ function prepare(){
+  if(!journalReady||window.ripperJungleStarterPending)return false;
+  if(!window.ripperJungleStarterLoaded){return false;}
+  switchView('sequence',true);if(state.playing)stop();
+  // Reuse a video-only lane if present, otherwise use an unused row for one
+  // silent starter-video cue. The supplied audio pattern is never modified.
+  lane=state.grid.findIndex((r,i)=>r.some(v=>/^[1-8]$/.test(v))&&!soundBrush(savedLaneBrush(i)));
+  if(lane<0){lane=state.grid.findIndex(r=>r.every(v=>v===''));if(lane>=0){state.assign[lane]=0;state.lanePaints[lane]='1';state.grid[lane][0]='1';}}
+  if(lane<0)lane=0;
+  state.lane=lane;state.source=state.assign[lane];state.ins='lane';state.paint=savedLaneBrush(lane);renderAll();
+  resetEditHistory();journalBaseline=snapshot();ready=true;return true;
+ }
+ function say(head,body){if(by('rtHeading').textContent!==head)by('rtHeading').textContent=head;if(by('rtInstruction').textContent!==body)by('rtInstruction').textContent=body;}
+ function updateActions(){const a=by('rtActions');a.replaceChildren();if(complete){a.append(addButton('Guide again',()=>go(0)),addButton('Finish',dismiss,'rt-primary'));return;}a.append(addButton('Back',()=>{if(step>0)go(step-1)}),addButton(step===3?'Finish without sharing':'Skip step',()=>step===3?finish():go(step+1),'rt-primary'));a.firstChild.disabled=step===0;}
+ function go(n){
+  if(!ready){return;}
+  if(isDialog())close();
+  if(n!==0&&state.playing)stop();
+  step=Math.min(3,Math.max(0,n));by('app').dataset.ripperTourStep=steps[step];complete=false;active=true;playingAt=0;clearHighlight();moveCard(false);card.hidden=false;
+  if(step===1){state.lane=lane;state.source=state.assign[lane];renderAll();beforeSource=state.assign[lane];}
+  if(step===2){state.lane=lane;state.source=state.assign[lane];state.ins='lane';state.paint='1';state.lanePaints[lane]='1';renderAll();editCol=state.grid[lane].findIndex(x=>x==='');if(editCol<0)editCol=0;beforeCell=state.grid[lane][editCol];}
+  by('rtCount').textContent='LEARN RIPPER · '+(step+1)+' / 4';updateActions();practiceBadge.textContent='PRACTICE · autosave off';
+  clearInterval(guideTimer);guideTimer=setInterval(tick,120);tick();
+ }
+ function finish(){complete=true;delete by('app').dataset.ripperTourStep;clearHighlight();by('rtCount').textContent='LEARN RIPPER · DONE';say('You made a remix.','Share a project link, download a song with samples, or export a clip from the bottom dock. You can keep experimenting in this practice tab.');updateActions();moveCard(isDialog());position(null);}
+ function position(target){
+  if(!active)return;
+  const inDialog=isDialog();moveCard(inDialog);
+  if(inDialog){halo.hidden=true;return;}
+  const w=innerWidth,h=innerHeight;const r=target?.getBoundingClientRect();
+  const bw=Math.min(350,w-20);card.style.width=bw+'px';card.style.left=Math.max(10,w-bw-12)+'px';
+  // Keep the action in view. Place the card on the opposite side of the control.
+  let top=12;if(r&&r.top<h/2)top=Math.max(12,h-card.offsetHeight-12);card.style.top=top+'px';
+  if(r&&w>=600&&r.right>w-bw-20&&r.left>w/2){card.style.left='12px';}
+  if(r&&w<600&&r.top<h/2)card.style.top=Math.max(10,h-card.offsetHeight-10)+'px';
+  if(!target||!hasBox(target)){halo.hidden=true;return;}
+  const x=Math.max(0,r.left-5),y=Math.max(0,r.top-5),right=Math.min(w,r.right+5),bottom=Math.min(h,r.bottom+5);
+  if(right<=x||bottom<=y){halo.hidden=true;return;}
+  halo.style.left=x+'px';halo.style.top=y+'px';halo.style.width=(right-x)+'px';halo.style.height=(bottom-y)+'px';halo.hidden=false;
+ }
+ function highlight(target){
+  if(target!==lastTarget){if(lastTarget)lastTarget.classList.remove('ripper-tour-target');lastTarget=target;if(target){target.classList.add('ripper-tour-target');const r=target.getBoundingClientRect();const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(r.top<15||r.bottom>innerHeight-15||r.left<0||r.right>innerWidth||!target.contains(hit))target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});}}
+  position(target);
+ }
+ function tick(){
+  if(!active)return;
+  if(complete){moveCard(isDialog());position(null);return;}
+  let target=null;
+  if(step===0){target=by('rdPlay');say('Press Play','Start the ready-made Jungle-160 project. Watch the steps light up.');if(state.playing){target=by('monitor');if(!playingAt)playingAt=Date.now();say('Nice, it is running!','Listen or watch the playhead. Next we will pause and edit.');if(Date.now()-playingAt>=1600){stop();go(1);return;}}else playingAt=0;}
+  if(step===1){
+   if(state.assign[lane]!==beforeSource&&!isDialog()){go(2);return;}
+   if(isDialog()&&by('dialogTitle').textContent.startsWith('Assign source')){target=by('dialogBody').querySelector('[data-pick-lane-video="'+((beforeSource+1)%4)+'"]');say('Choose another video','Choose the highlighted Video '+(((beforeSource+1)%4)+1)+'. Leave “Switch existing hits too” checked to keep the cue timing.');}
+   else{target=document.querySelector('[data-lane-source="'+lane+'"]');say('Same rhythm. New picture.','Click the highlighted lane source, then choose a different video. The steps stay in their places.');}
+  }
+  if(step===2){target=document.querySelector('#matrix .step[data-r="'+lane+'"][data-c="'+editCol+'"]');say('Click one square','This is a step. Click the highlighted square to add or change a video cue. A number means “play that cue here”.');if(state.grid[lane][editCol]!==beforeCell){go(3);return;}}
+  if(step===3){target=by('shareRemix');say('Keep or share your creation','Click Share Remix. You can copy a link or download a song with samples. Nothing is shared automatically.');if(isDialog()&&by('dialogTitle').textContent==='Share Remix'){finish();return;}}
+  if(isDialog()&&(!target||!by('dialog').contains(target)))target=null;
+  if(!hasBox(target))target=null;
+  highlight(target);
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  const header=document.querySelector('#app .header');if(!header)return;
+  const btn=addButton('Learn',guideMenu,'ripper-learn-btn');btn.id='ripperLearnBtn';btn.title='Interactive quick-start lessons';header.append(btn);
+  if(!window.ripperPractice)return;
+  build();card.hidden=false;active=true;by('rtCount').textContent='LEARN RIPPER · PRACTICE';say('Loading the practice example…','Your regular project stays untouched.');by('rtActions').append(addButton('Dismiss',dismiss));position(null);
+  const start=Date.now();let timer=setInterval(()=>{
+   if(prepare()){clearInterval(timer);if(active)go(Math.max(0,steps.indexOf(new URLSearchParams(location.search).get('tour'))));return;}
+   if(Date.now()-start>20000){clearInterval(timer);say('The example could not load','Check your connection, then restart the example. Your saved work is unchanged.');}
+  },160);
+  addEventListener('resize',()=>{if(active&&ready)tick()});addEventListener('scroll',()=>{if(active&&ready)position(lastTarget)},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active&&!isDialog()){e.preventDefault();dismiss();}},true);
+ });
+})();
+</script></body></html>
