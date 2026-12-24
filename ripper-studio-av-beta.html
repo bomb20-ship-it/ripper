@@ -2513,11 +2513,23 @@ function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32
 function setRange(n){state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,SEQUENCE_STEPS-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
 function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+(visualFxCue(savedLaneBrush(i))?'#d6acf7':imageCue(savedLaneBrush(i))?'#bce9ff':textCue(savedLaneBrush(i))?'#e8f5a1':color(state.assign[i]))+'" data-pad="'+i+'" aria-keyshortcuts="'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'Shift+':'')+k+'">'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'⇧':'')+k+' <small style="opacity:.6;font-size:10px">'+(visualFxCue(savedLaneBrush(i))?'VFX':imageCue(savedLaneBrush(i))?'IMG':textCue(savedLaneBrush(i))?'TXT':('0'+(state.assign[i]+1)))+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
 
+function slotMediaType(i){
+ if(state.letterYoutube[i])return 'YouTube';
+ const item=i<factoryPadCount?audioBank[i]:loopDecks[i-factoryPadCount];
+ return item?.el?.tagName==='VIDEO'?'Video':item?.el||i<factoryPadCount&&!needsAudioRelink(i)?'Audio':'Empty';
+}
+function mixerLaneNames(kind,i){
+ return Array.from({length:16},(_,lane)=>lane).filter(lane=>{
+  const brush=savedLaneBrush(lane),letter=soundBrush(brush),steps=state.grid[lane];
+  return kind==='letter'?letter===audioLetters[i]||steps.some(v=>soundBrush(v)===audioLetters[i]):
+    state.assign[lane]===i&&(!letter&&!visualCue(brush)&&!masterFxCue(brush)||steps.some(v=>/^[1-8]$/.test(dryStep(v))));
+ }).map(lane=>laneKeys[lane]).join(' · ');
+}
 function soundMixerName(i){
  if(state.letterYoutube[i])return 'YouTube · '+state.letterYoutube[i].id;
  return String(i<factoryPadCount?samples[i]:loopDecks[i-factoryPadCount]?.name||(missingLoops.has(i-factoryPadCount)?'Needs file':'Empty'));
 }
-const soundMixerChannels=[];
+const soundMixerChannels=[],videoMixerChannels=[];
 let soundMixerTimer=null,soundMeterSamples=null;
 function refreshSoundStrips(){
  if(state.view!=='mixer')return;
@@ -2525,6 +2537,9 @@ function refreshSoundStrips(){
   const {slot,name,strip,fader,level,mute,solo}=channel;
   const title=soundMixerName(slot),volume=String(soundLevel(slot));
   if(name.textContent!==title){name.textContent=title;name.title=title;}
+   const type=slotMediaType(slot),lanes=mixerLaneNames('letter',slot);
+   strip.querySelector('.mix-source-type').textContent=type+' · '+(lanes?'Lane '+lanes:'Unassigned');
+   strip.dataset.meterUnavailable=String(type==='YouTube');
   if(fader.value!==volume)fader.value=volume;
   if(level.value!==volume)level.value=volume;
   strip.classList.toggle('sound-silenced',soundSuppressed(slot));
@@ -2536,9 +2551,9 @@ function refreshSoundStrips(){
 function renderSoundMixer(){
  const grid=$('audioMixer');
  if(!soundMixerChannels.length){
-  grid.innerHTML=Array.from(audioLetters,(letter,i)=>'<div class="channel" style="border-top:2px solid '+(i<factoryPadCount?'#d4a373':'#83c6a9')+'">'+
-   '<div class="label">SOUND '+letter+'</div><div class="name"></div>'+
-   '<div class="sound-level" aria-hidden="true" title="Post-fader signal, before master effects"><i></i></div>'+
+  grid.innerHTML=Array.from(audioLetters,(letter,i)=>'<div class="channel" style="border-top:2px solid '+soundColor(letter)+'">'+
+   '<div class="label">PAD '+letter+'</div><div class="name"></div><div class="mix-source-type tiny muted"></div>'+
+   '<div class="sound-level" aria-hidden="true" title="Post-fader signal, before master effects"><i></i></div><div class="meter-embed-note">YouTube · meter unavailable</div>'+
    '<div class="sound-fader-row"><input type="range" min="0" max="100" aria-label="Sound '+letter+' volume"><output></output></div>'+
    '<div class="controls"><button type="button" class="small" aria-label="Mute sound '+letter+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" aria-label="Solo sound '+letter+'" title="Solo sound '+letter+'">S</button></div></div>').join('');
   Array.from(grid.children).forEach((strip,slot)=>{
@@ -2573,18 +2588,20 @@ function disconnectSoundMeter(ch){
  ch.taps.clear();ch.analyser=null;renderSoundLevel(ch,0);
 }
 function tickSoundMeters(){
- if(synthContext?.state!=='running')return;
+ if(synthContext?.state!=='running'){[...soundMixerChannels,...videoMixerChannels].forEach(ch=>renderSoundLevel(ch,0));return;}
  const timed=timedWav.meterVoices();
- for(const ch of soundMixerChannels){
+ for(const ch of [...soundMixerChannels,...videoMixerChannels]){
   const i=ch.slot,wanted=new Set();
   const tap=node=>{if(node)wanted.add(node);};
-  tap(synthChannels[i]);
-  const loop=i>=factoryPadCount, item=loop?loopDecks[i-factoryPadCount]:audioBank[i];
-  for(const el of [item?.el,synthSoundFiles[i],audioPeekSlot===i?audioPeek:null]){
-   if(el)tap(masterMedia.get(el));
+  const tapMedia=el=>{if(!el)return; if(!el.paused&&!masterMedia.has(el))routeMasterMedia(el,true);tap(masterMedia.get(el));};
+  if(ch.kind==='video'){tapMedia(videoDecks[i]?.el);}
+  else if(!state.letterYoutube[i]){
+   tap(synthChannels[i]);
+   const loop=i>=factoryPadCount,item=loop?loopDecks[i-factoryPadCount]:audioBank[i];
+   for(const el of [item?.el,synthSoundFiles[i],audioPeekSlot===i?audioPeek:null])tapMedia(el);
+   tap(stutterActive.get(i)?.output);
+   for(const voice of timed)if(voice.slot===i)tap(voice.gain);
   }
-  tap(stutterActive.get(i)?.output);
-  for(const voice of timed)if(voice.slot===i)tap(voice.gain);
   if(!ch.analyser&&wanted.size){
    ch.analyser=synthContext.createAnalyser();ch.analyser.fftSize=4096;
    soundMeterSamples??=new Float32Array(ch.analyser.fftSize);
@@ -2596,7 +2613,7 @@ function tickSoundMeters(){
    node.connect(ch.analyser);ch.taps.add(node);
   }
   let peak=0;
-  if(ch.taps.size&&!soundSuppressed(i)&&!window.ripperBeatLab?.isGroupMuted?.('backing')){
+  if(ch.taps.size&&(ch.kind==='video'?!videoDecks[i]?.el?.muted&&!videoDecks[i]?.el?.paused:!soundSuppressed(i)&&!window.ripperBeatLab?.isGroupMuted?.('backing'))){
    ch.analyser.getFloatTimeDomainData(soundMeterSamples);
    for(const v of soundMeterSamples)peak=Math.max(peak,Math.abs(v));
   }
@@ -2608,19 +2625,20 @@ function refreshSoundMeterActivity(){
  const show=state.view==='mixer'&&!document.hidden;
  if(show&&soundMixerTimer===null){tickSoundMeters();soundMixerTimer=setInterval(tickSoundMeters,65);}
  else if(!show&&soundMixerTimer!==null){
-  clearInterval(soundMixerTimer);soundMixerTimer=null;soundMixerChannels.forEach(disconnectSoundMeter);soundMeterSamples=null;
+  clearInterval(soundMixerTimer);soundMixerTimer=null;[...soundMixerChannels,...videoMixerChannels].forEach(disconnectSoundMeter);soundMeterSamples=null;
  }
 }
 document.addEventListener('visibilitychange',refreshSoundMeterActivity);
 
 function renderMix(){
+ videoMixerChannels.splice(0).forEach(disconnectSoundMeter);
  for(const [target,list,isVideo] of [['videoMixer',sources,true]]){
    $(target).innerHTML=list.map((entry,i)=>{
      const name=isVideo?entry.name:entry;
      const vol=state.sampleVolume[i];
      const muted=isVideo?entry.mute:state.sampleMute[i], solo=isVideo?entry.solo:state.sampleSolo[i];
      const kind=isVideo?'video':'audio';
-     return '<div class="channel" style="border-top:2px solid '+(isVideo?color(i):'#d4a373')+'"><div class="label">'+(isVideo?'SOURCE 0'+(i+1):'SAMPLE '+String.fromCharCode(65+i))+'</div><div class="name" title="'+name+'">'+name+'</div>'+
+     return '<div class="channel" data-meter-unavailable="'+(videoDecks[i]?.kind==='youtube')+'" style="border-top:2px solid '+color(i)+'"><div class="label">VIDEO '+(i+1)+'</div><div class="name" title="'+catalogEscape(name)+'">'+catalogEscape(name)+'</div><div class="mix-source-type tiny muted">'+(videoDecks[i]?.kind==='youtube'?'YouTube':'Native media')+' · '+(mixerLaneNames('video',i)?'Lane '+mixerLaneNames('video',i):'Unassigned')+'</div><div class="sound-level" title="Native media signal before master FX"><i></i></div><div class="meter-embed-note">YouTube · meter unavailable</div>'+
      (isVideo?videoVolumeFader(i):'<input type="range" min="0" max="100" value="'+vol+'" aria-label="'+kind+' '+(i+1)+' volume" data-vol-kind="'+kind+'" data-vol-index="'+i+'">')+
      '<div class="controls"><button class="small '+(muted?'active':'')+'" aria-pressed="'+Boolean(muted)+'" title="Mute '+kind+' '+(i+1)+'" data-mix-mute="'+i+'">M</button><button class="small '+(solo?'active':'')+'" aria-pressed="'+Boolean(solo)+'" title="Solo '+kind+' '+(i+1)+'" data-mix-solo="'+i+'">S</button></div>'+
      (isVideo?'<div class="field" style="margin:10px 0 0"><span class="label">Source tempo</span>'+sourceTempoPanel(i,false)+'</div>'+rateReadout(i)+'':'')+'</div>';
@@ -2641,6 +2659,7 @@ function renderMix(){
      renderMix();
    });
  }
+ Array.from($('videoMixer').children).forEach((strip,slot)=>videoMixerChannels.push({kind:'video',slot,strip,bar:strip.querySelector('i'),value:0,taps:new Set()}));
  renderSoundMixer();renderTempoRates();
 }
 function arrangePositionLabel(entry,bar){
@@ -2665,7 +2684,7 @@ function renderSequencePosition(step=state.playhead){
  setSequencePositionLabel('Bar '+bar,state.pattern);
 }
 function renderAll(){renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();renderSequencePosition();updateUndo();updateInlineSong()}
-function switchView(v,quiet=false){if(v==='arrange')v='sequence';if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;$('app').dataset.studioView=v;for(let w of ['sequence','perform','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer')renderMix();
+function switchView(v,quiet=false){if(v==='arrange')v='sequence';if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;$('app').dataset.studioView=v;for(let w of ['sequence','perform','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer'){wakeSynth();renderMix();}
  refreshSoundMeterActivity();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
@@ -4476,14 +4495,16 @@ function openLaneSource(lane){
   '<div class="lane-route-options"><label><input type="checkbox" id="laneRetarget" checked> Switch existing hits too</label>'+
   '<label><input type="checkbox" id="lanePresetLock" '+(lanePresetLocked(lane)?'checked':'')+'> Lock lane across beat presets</label>'+
   '<p class="tiny muted">A lock keeps this lane’s source and step pattern. You can still edit it. Switch existing hits preserves their numbered cue (and audio stop commands when applicable).</p></div>'+
-  '<h4>Master FX</h4><div class="project-actions"><button type="button" id="lanePickMasterFx" aria-pressed="'+Boolean(fx)+'">Master FX</button></div><p class="tiny muted">Paint effect cues on this lane to process the master mix. YouTube embed audio is outside this bus.</p>'+
-   '<h4>Text · visual instrument</h4><div class="project-actions"><button type="button" id="lanePickText" aria-pressed="'+Boolean(textCue(brush))+'">TXT · Eight text cues</button></div>'+
-  '<h4>3D FX · visual instrument</h4><div class="project-actions"><button type="button" id="lanePickVisualFx" aria-pressed="'+Boolean(visualFxCue(brush))+'">VFX · Eight geometry cues</button></div>'+
-  '<h4>Image · visual instrument</h4><div class="project-actions"><button type="button" id="lanePickImage" aria-pressed="'+Boolean(imageCue(brush))+'">IMG · Eight image cues</button></div>'+
-  '<h4>Video</h4><div class="project-actions">'+sources.map((s,i)=>'<button type="button" data-pick-lane-video="'+i+'" aria-pressed="'+(!fx&&!chosen&&!visualCue(brush)&&state.assign[lane]===i)+'">Video '+(i+1)+' · '+catalogEscape(s.name)+'</button>').join('')+'</div>'+
-  '<h4>Sounds A–X · samples and loops</h4><div class="project-actions">'+[...audioLetters].map((letter,i)=>{
-   return '<button type="button" data-pick-lane-sample="'+letter+'" aria-pressed="'+(chosen===letter)+'">Sound '+letter+' · '+catalogEscape(soundMixerName(i))+'</button>'; 
-  }).join('')+'</div>');
+   '<div class="ripper-route-picker"><section class="route-group"><h4>◈ Visual instruments &amp; master effects</h4><div class="route-grid">'+
+   '<button type="button" class="route-tile" style="--slot-accent:#aab0ff" id="lanePickMasterFx" aria-pressed="'+Boolean(fx)+'"><b>FX</b><span>Master FX<small>Process the master mix</small></span></button>'+
+   '<button type="button" class="route-tile" style="--slot-accent:#e8f5a1" id="lanePickText" aria-pressed="'+Boolean(textCue(brush))+'"><b>TXT</b><span>Text<small>8 text cues</small></span></button>'+
+   '<button type="button" class="route-tile" style="--slot-accent:#d6acf7" id="lanePickVisualFx" aria-pressed="'+Boolean(visualFxCue(brush))+'"><b>VFX</b><span>3D / vector FX<small>8 geometry cues</small></span></button>'+
+   '<button type="button" class="route-tile" style="--slot-accent:#bce9ff" id="lanePickImage" aria-pressed="'+Boolean(imageCue(brush))+'"><b>IMG</b><span>Image<small>8 image cues</small></span></button></div></section>'+
+   '<section class="route-group"><h4>▶ Video sources · V1–4</h4><div class="route-grid">'+sources.map((v,i)=>'<button type="button" class="route-tile" style="--slot-accent:'+color(i)+'" data-pick-lane-video="'+i+'" aria-pressed="'+(!fx&&!chosen&&!visualCue(brush)&&state.assign[lane]===i)+'"><b>V'+(i+1)+'</b><span>'+catalogEscape(v.name)+'<small>'+(videoDecks[i]?.kind==='youtube'?'YouTube':videoDecks[i]?'Video / media':'Empty')+'</small></span></button>').join('')+'</div></section>'+
+   [0,6].map((first,g)=>'<section class="route-group"><h4>'+(g?'▤ Media pads G–X':'♪ Media pads A–F')+'</h4><div class="route-grid">'+[...audioLetters].slice(first,g?24:6).map((letter,j)=>{
+    const i=first+j,type=slotMediaType(i);
+    return '<button type="button" class="route-tile" style="--slot-accent:'+soundColor(letter)+'" data-pick-lane-sample="'+letter+'" aria-pressed="'+(chosen===letter)+'"><b>'+letter+'</b><span>'+catalogEscape(soundMixerName(i))+'<small>'+({YouTube:'▶ YouTube',Video:'▶ Video',Audio:'♪ Audio',Empty:'— Empty'}[type])+'</small></span></button>';
+   }).join('')+'</div></section>').join('')+'</div>');
  const body=$('dialogBody');
  $('lanePresetLock').onchange=e=>{
   if(barRun){e.target.checked=lanePresetLocked(lane);return;}
@@ -5952,11 +5973,16 @@ let masterFx=null;
 const defaultMasterEffects=()=>({reverb:0,delay:0,saturation:0,masterChain:'aggro'});
 let masterEffectAmounts=defaultMasterEffects();
 const hasMasterEffects=()=>masterEffectAmounts.masterChain!=='off'||['reverb','delay','saturation'].some(k=>masterEffectAmounts[k]>0);
-const masterMedia=new WeakMap();
-function routeMasterMedia(el){
- if(!masterFx||!el||masterMedia.has(el))return;
- try{const source=synthContext.createMediaElementSource(el);source.connect(masterFx.input);masterMedia.set(el,source)}
- catch{/* Keep native playback if the browser cannot route this element. */}
+const masterMedia=new WeakMap(),masterMediaOutput=new WeakMap();
+function routeMasterMedia(el,meterOnly=false){
+ if(!el||!synthContext||!masterOutput||(!masterFx&&!meterOnly))return;
+ const dest=masterFx?.input||masterOutput;
+ const existing=masterMedia.get(el);
+ if(existing){const old=masterMediaOutput.get(el);if(old!==dest){try{if(old)existing.disconnect(old);existing.connect(dest);masterMediaOutput.set(el,dest);}catch{}}return;}
+ // Do not reroute arbitrary cross-origin streams just to make a meter work.
+ if(!masterFx){try{const u=new URL(el.currentSrc||el.src,location.href);if(!['blob:','data:'].includes(u.protocol)&&u.origin!==location.origin&&!el.crossOrigin)return;}catch{return;}}
+ try{const source=synthContext.createMediaElementSource(el);source.connect(dest);masterMedia.set(el,source);masterMediaOutput.set(el,dest);}
+ catch{/* Preserve native playback if the browser cannot route this element. */}
 }
 function disconnectMasterMedia(el){
  masterMedia.get(el)?.disconnect();
@@ -10472,4 +10498,21 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
 /* Keep the three ruler rows aligned with the actual step columns. No duplicate controls. */
 #matrix .ripper-sticky-ruler{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;row-gap:inherit;column-gap:inherit;position:sticky;top:0;z-index:12;background:var(--panel,#181c1f);padding-block:3px 4px;box-shadow:0 2px 0 var(--line,#343c41)}
 .grid-wrap:has(#matrix .ripper-sticky-ruler){scroll-padding-top:86px}
+</style><style id="ripper-source-picker-and-meter-style">
+.ripper-route-picker{display:grid;gap:14px;margin-top:12px}
+.route-group{border-top:1px solid var(--line,#444);padding-top:12px}
+.route-group h4{margin:0 0 9px;color:var(--txt);font-size:12px;letter-spacing:.04em}
+.route-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.route-tile{min-width:0;display:flex;align-items:center;text-align:left;gap:10px;padding:8px;min-height:53px;border-left:3px solid var(--slot-accent);background:#22282c}
+.route-tile b{min-width:32px;text-align:center;color:var(--slot-accent);font:800 13px var(--mono);background:#141719;border:1px solid color-mix(in srgb,var(--slot-accent),transparent 60%);padding:5px 3px;border-radius:4px}
+.route-tile span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;font-size:12px}
+.route-tile small{display:block;color:var(--muted);font-size:10px;font-weight:400;margin-top:3px}
+.route-tile[aria-pressed=true]{border-color:var(--slot-accent);background:color-mix(in srgb,var(--slot-accent) 15%,#202426);box-shadow:inset 0 0 0 1px var(--slot-accent)}
+.route-tile:hover{border-color:var(--slot-accent)}
+.mix-source-type{margin-top:5px;min-height:1.3em;overflow-wrap:anywhere}
+.meter-embed-note{display:none;font:10px var(--mono);color:var(--muted);margin:7px 0}
+.channel[data-meter-unavailable=true] .sound-level{display:none}
+.channel[data-meter-unavailable=true] .meter-embed-note{display:block}
+#videoMixer .sound-level,#audioMixer .sound-level{height:8px;border-radius:2px}
+@media(max-width:520px){.route-grid{grid-template-columns:1fr}}
 </style></body></html>
