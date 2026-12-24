@@ -4034,7 +4034,21 @@ async function openSharedRemix(url,guard=()=>true){
    const local=videoDecks.some(v=>v?.kind==='file')||audioBank.some(a=>a?.kind==='file')||loopDecks.some(v=>v&&!v.classicId);
    if((local||projectComparable(capture())!==projectComparable(cleanSession))&&!confirm('Replace current remix? Unsaved changes and local files may be lost.'))return false;
  }
- if(custom){
+ if(window.ripperPractice&&!custom&&hash==='#s=9mYvMXwRZUCPf4E_'){
+  // Practice-only view of the existing reference. Remove backing drum hits
+  // and local sample dependencies; retain all saved video URLs, cue positions,
+  // visual/text lanes, tempo and existing Q video events.
+  const strip=grid=>grid.map(row=>row.map(v=>soundBrush(v)?'':v));
+  d.grid=strip(d.grid);
+  if(d.arrangement?.sets)d.arrangement.sets=d.arrangement.sets.map(set=>({...set,grid:strip(set.grid)}));
+  d.audio=Array(6).fill(false);d.loopFiles=Array(loopLetters.length).fill(false);
+  d.sampleMute=Array(6).fill(true);
+  if(d.lanePaints)d.lanePaints=d.lanePaints.map(v=>soundBrush(v)?null:v);
+  // Remove only audio pad references in this isolated practice session.
+  for(const key of ['classicPads','cloudPads','amenBuiltIn','breakcorePads','hardDrums','letterYoutube'])delete d[key];
+  if(d.beatLab)d.beatLab={...d.beatLab,pads:Array(6).fill(null)};
+  apply(d,'Practice remix · Q video');
+ }else if(custom){
   const results=await Promise.allSettled(custom.files.map(prepareCustomSound));
   const ready=results.filter(x=>x.status==='fulfilled').map(x=>x.value);
   const failure=results.find(x=>x.status==='rejected');
@@ -11196,7 +11210,7 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
 #videoMixer .sound-level,#audioMixer .sound-level{height:8px;border-radius:2px}
 @media(max-width:520px){.route-grid{grid-template-columns:1fr}}
 </style><style id="hard-drum-ruler-final">#matrix .ripper-sticky-ruler{z-index:20;box-shadow:0 -16px 0 var(--panel,#181c1f),0 2px 0 var(--line,#343c41)}.ripper-editor-popup .grid-wrap{isolation:isolate;overflow:auto!important;padding-top:0!important}.ripper-editor-popup #audioPalette .paint-button.audio{border-color:color-mix(in srgb,var(--paint-color) 45%,#353b40);color:var(--paint-color)}.ripper-editor-popup #audioPalette .paint-button.audio.active{background:var(--paint-color);color:#171717}</style><style id="ripper-tour-style">.ripper-learn-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:750;border:1px solid #bf2727;color:#fff3f3;background:#552323;border-radius:4px;padding:7px 10px;white-space:nowrap}.ripper-learn-btn:hover{background:#713030}.ripper-learn-btn:focus-visible{outline:2px solid #fff}.ripper-practice-simple #ripperPracticeBadge{font:700 10px var(--mono);letter-spacing:.03em;color:#ffb5b5;border:1px solid #9a4848;padding:5px 7px;border-radius:3px;white-space:nowrap}
-#ripperPracticeBanner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid #e34f4f;border-radius:5px;background:#351f22;color:#fff;flex:0 0 auto;margin:5px 5px 0}#ripperPracticeBanner[hidden]{display:none!important}.rp-copy strong{font:700 11px var(--mono);letter-spacing:.07em;color:#ffafa7}.rp-copy p{font-size:13px;margin:2px 0 0;line-height:1.35}.rp-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:none}.rp-actions button,.rp-actions a{font-size:12px}.rp-actions a{color:#ffd0cb;text-decoration:underline;white-space:nowrap}.rp-play{background:#c33232!important;color:white!important;border-color:#ea5555!important;font-weight:750;min-width:76px}.rp-dismiss{font-size:17px!important;color:#ffdbd9;background:transparent;padding:3px 8px}
+#ripperPracticeBanner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid #e34f4f;border-radius:5px;background:#351f22;color:#fff;flex:0 0 auto;margin:5px 5px 0}#ripperPracticeBanner[hidden]{display:none!important}#ripperPracticeBanner.rp-complete{border-color:#9bd98e;background:#203829}.rp-copy strong{font:700 11px var(--mono);letter-spacing:.07em;color:#ffafa7}.rp-copy p{font-size:13px;margin:2px 0 0;line-height:1.35}.rp-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:none}.rp-actions button,.rp-actions a{font-size:12px}.rp-actions a{color:#ffd0cb;text-decoration:underline;white-space:nowrap}.rp-play{background:#c33232!important;color:white!important;border-color:#ea5555!important;font-weight:750;min-width:76px}.rp-dismiss{font-size:17px!important;color:#ffdbd9;background:transparent;padding:3px 8px}
 /* The practice banner only adds a compact row. Ensure that the actual grid
    stays reachable even where a saved Studio layout made its viewport short. */
 #app.ripper-practice-simple #rlSequencer{flex:1 0 auto!important;min-height:500px!important;height:auto!important;max-height:none!important;overflow:visible!important}#app.ripper-practice-simple #rlSequencer>.grid-wrap{min-height:240px!important;flex:1 1 auto!important;max-height:430px!important}#app.ripper-practice-simple #sequenceView{min-height:100%!important;height:auto!important;max-height:none!important;overflow:visible!important}#app.ripper-practice-simple .center{overflow:auto!important}
@@ -11217,26 +11231,39 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
  const normalURL=new URL(location.pathname,location.origin).href;
  const currentExample=location.href;
  function button(label,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;return b;}
- let banner=null,playButton=null,ready=false,played=false,highlight=null;
- function v1Lane(){
-  return state.assign.findIndex((slot,r)=>slot===0&&/^([1-8]|0)$/.test(savedLaneBrush(r)));
+ let banner=null,playButton=null,ready=false,played=false,done=false,highlight=null,originalQ='',editWatch=0;
+ const practiceLane=0;
+ function guideQ(){
+  // Q is lane 0 and already holds the chosen video in the shared project.
+  // Never retarget it to another video source, even if its slot isn't V1.
+  highlight.textContent='#app.ripper-practice-simple #matrix .lane[data-lane="0"]{outline:2px solid #ffcf52;outline-offset:-2px;background:#57441f!important}#app.ripper-practice-simple #matrix .step[data-r="0"]{box-shadow:inset 0 0 0 1px #ffcf52}';
+  const scroller=by('matrix')?.closest('.grid-wrap');if(scroller)scroller.scrollTop=0;
  }
- function guideV1(){
-  const lane=v1Lane();if(lane<0)return false;
-  highlight.textContent='#app.ripper-practice-simple #matrix .lane[data-lane="'+lane+'"]{outline:2px solid #ffcf52;outline-offset:-2px;background:#57441f!important}#app.ripper-practice-simple #matrix .step[data-r="'+lane+'"]{box-shadow:inset 0 0 0 1px #ffcf52}';
-  document.querySelector('#matrix .lane[data-lane="'+lane+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-  return true;
+ function checkDrawing(){
+  if(!ready||!played||done)return;
+  if(JSON.stringify(state.grid[practiceLane])===originalQ)return;
+  done=true;clearInterval(editWatch);editWatch=0;
+  by('rpTip').textContent='3. Nice! You changed the video pattern. Keep drawing, try other cues, or reset.';
+  banner?.classList.add('rp-complete');
  }
  function syncPlay(){
   if(!playButton)return;
   playButton.textContent=state.playing?'❚❚ Pause':'▶ Play';playButton.setAttribute('aria-pressed',String(state.playing));
-  if(ready&&state.playing&&!played){played=true;const laneFound=guideV1();by('rpTip').textContent=laneFound?'2. Draw a few squares in the highlighted V1 row while it plays.':'2. Choose a V1 lane and draw a few squares while it plays.';}
+  if(ready&&state.playing&&!played){
+   played=true;originalQ=JSON.stringify(state.grid[practiceLane]);guideQ();
+   by('rpTip').textContent='2. Draw in the yellow Q row. Add, change or remove a square.';
+   editWatch=setInterval(checkDrawing,120);
+  }
+  checkDrawing();
  }
  function startPractice(){
   if(!journalReady)return false;
   if(window.ripperPracticeOpened!==true){by('rpTip').textContent='The shared example could not open. Use Reset example to retry.';return 'failed';}
-  switchView('sequence',true);ready=true;playButton.disabled=false;
-  by('rpTip').textContent='1. Press Play. Watch the existing video pattern.';
+  switchView('sequence',true);
+  state.lane=practiceLane;state.source=state.assign[practiceLane];state.ins='lane';state.paint=savedLaneBrush(practiceLane);
+  state.segment=Math.min(visibleCueCount,eventCue(state.paint));
+  renderAll();guideQ();ready=true;playButton.disabled=false;
+  by('rpTip').textContent='1. Press Play to watch the video pattern.';
   syncPlay();return true;
  }
  document.addEventListener('DOMContentLoaded',()=>{
