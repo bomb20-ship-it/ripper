@@ -2329,12 +2329,12 @@ function eventCue(value){const raw=dryStep(value)||'';return visualCue(raw)||(/^
 function retargetLaneSteps(row,kind,target,videoCue){
  return row.map(value=>{
   if(!value)return value;
-  const raw=dryStep(value),audio=soundBrush(raw),stop=audio&&raw.slice(1)==='0',cue=audio||visualCue(raw)||/^([1-9]|10)$/.test(raw)?eventCue(raw):videoCue;
+  const raw=dryStep(value),audio=soundBrush(raw),stop=raw==='0'||audio&&raw.slice(1)==='0',cue=audio||visualCue(raw)||/^([1-9]|10)$/.test(raw)?eventCue(raw):videoCue;
   if(kind==='visual-fx')return stop?'':'VX'+Math.min(8,cue);
   if(kind==='image')return stop?'':'IM'+Math.min(8,cue);
   if(kind==='text')return stop?'':'TX'+Math.min(8,cue);
   if(kind==='fx')return stop?value:target;
-  if(kind==='video')return stop?value:String(cue);
+  if(kind==='video')return stop?'0':String(cue);
   const next=target+(stop?'0':String(cue)),fx=readStutter(value);
   return fx&&!stop?encodeStutter(next,fx[2],fx[3],fx[4]):next;
  });
@@ -2357,13 +2357,13 @@ function setPaint(v,forceVideo=false){
  const switchInspector=Boolean((soundBrush(v)||visualCue(v))&&state.ins!=='lane');if(switchInspector)state.ins='lane';
  state.paint=v;
  if(v!=='erase')state.lanePaints[state.lane]=v;
- if(v!=='erase'&&!masterFxCue(v))state.segment=Math.min(visibleCueCount,eventCue(v));
+ if(v!=='erase'&&v!=='0'&&!masterFxCue(v))state.segment=Math.min(visibleCueCount,eventCue(v));
  renderPalette();
  if(v!=='erase'&&(Boolean(visualFxCue(v))!==Boolean(visualFxCue(previous))||Boolean(imageCue(v))!==Boolean(imageCue(previous))||Boolean(textCue(v))!==Boolean(textCue(previous))||Boolean(masterFxCue(v))!==Boolean(masterFxCue(previous))||soundBrush(v)!==oldSound)){renderMatrix();if(state.ins==='lane')renderInspector();}else if(switchInspector){renderMatrix();renderInspector();}
  if(v!=='erase'){renderCue();if(explicitSound)revealEditorSound(true);if((soundBrush(v)||visualCue(v))&&state.ins==='lane')renderInspector();}
 }
 function laneStepText(event,lane){
- const raw=dryStep(event);const letter=soundBrush(raw);if(visualFxCue(raw))return visualFxCue(savedLaneBrush(lane))?String(visualFxCue(raw)):raw;if(imageCue(raw))return imageCue(savedLaneBrush(lane))?String(imageCue(raw)):raw;if(textCue(raw))return textCue(savedLaneBrush(lane))?String(textCue(raw)):raw;
+ const raw=dryStep(event);if(raw==='0')return '■';const letter=soundBrush(raw);if(visualFxCue(raw))return visualFxCue(savedLaneBrush(lane))?String(visualFxCue(raw)):raw;if(imageCue(raw))return imageCue(savedLaneBrush(lane))?String(imageCue(raw)):raw;if(textCue(raw))return textCue(savedLaneBrush(lane))?String(textCue(raw)):raw;
  if(!letter||letter!==soundBrush(savedLaneBrush(lane)))return raw;return raw.length>1?(raw.slice(1)==='0'?'■':raw.slice(1)):(state.audioCues?.[audioLetters.indexOf(letter)]?.[0]?'▷':'1');
 }
 function renderPalette(){
@@ -2371,7 +2371,7 @@ function renderPalette(){
  $('videoPalette').style.setProperty('--paint-color',cueColor);
  $('videoPaletteLabel').textContent=vx?'3D FX cues':img?'Image cues':txt?'Text cues':fx?'FX cues':sound?'Sound '+sound+' cues':'Video cues';
  $('videoPalette').innerHTML=fx?Object.entries(masterFxCues).map(([v,f])=>'<button class="paint-button '+(state.paint===v?'active':'')+'" data-paint="'+v+'" aria-label="FX cue '+v.slice(2)+' · '+f.name+'">'+v.slice(2)+' · '+f.name+'</button>').join(''):
- Array.from({length:visibleCueCount},(_,i)=>i+1).map(n=>{const ev=(vx?'VX':img?'IM':txt?'TX':sound||'')+n;return '<button class="paint-button '+(state.paint===ev?'active':'')+'" data-paint="'+ev+'" aria-label="'+(vx?'Visual FX cue ':img?'Image cue ':txt?'Text cue ':sound?'Sound '+sound+' cue ':'Video cue ')+n+'">'+n+'</button>';}).join('')+(sound?'<button class="paint-button '+(state.paint===sound+'0'?'active':'')+'" data-paint="'+sound+'0" title="Stop sound '+sound+'">■</button>':'');
+ Array.from({length:visibleCueCount},(_,i)=>i+1).map(n=>{const ev=(vx?'VX':img?'IM':txt?'TX':sound||'')+n;return '<button class="paint-button '+(state.paint===ev?'active':'')+'" data-paint="'+ev+'" aria-label="'+(vx?'Visual FX cue ':img?'Image cue ':txt?'Text cue ':sound?'Sound '+sound+' cue ':'Video cue ')+n+'">'+n+'</button>';}).join('')+(sound?'<button class="paint-button '+(state.paint===sound+'0'?'active':'')+'" data-paint="'+sound+'0" title="Stop sound '+sound+'">■</button>':!vx&&!img&&!txt?'<button class="paint-button '+(state.paint==='0'?'active':'')+'" data-paint="0" aria-label="Video stop step" title="Place a stop note: stop only this lane’s video, then reveal any still-running covered video">■ Stop</button>':'');
  $('audioPalette').innerHTML=[...audioLetters].map((s,i)=>'<button class="paint-button audio '+(i>=factoryPadCount?'rgh-paint-loop ':'')+(soundBrush(state.paint)===s?'active':'')+'" style="--paint-color:'+soundColor(s)+'" data-paint="'+s+'"'+(i>=factoryPadCount?' data-loop-drop="'+(i-factoryPadCount)+'" title="Drop audio or video here or choose the media to paint"':' title="Sound '+s+'"')+'>'+s+'</button>').join('');
  [$('videoPalette'),$('audioPalette')].flatMap(el=>[...el.querySelectorAll('[data-paint]')]).forEach(b=>b.onclick=()=>setPaint(b.dataset.paint));
  $('erase').classList.toggle('active',state.paint==='erase');$('erase').setAttribute('aria-pressed',String(state.paint==='erase'));
@@ -2454,7 +2454,7 @@ if(state.ins==='lane'&&laneSound){
  $('laneSoundChange').onclick=()=>openLaneSource(r);$('laneSoundAudition').onclick=()=>playRipperPad(r);$('laneSoundEdit').onclick=()=>audioSetup(slot,cue);return;
 }
 let cs=color(state.assign[r]);let srcButtons='<div class="source-select">'+sources.map((_,i)=>'<button style="--deck:'+color(i)+'" data-assign="'+i+'" class="'+(i===state.assign[r]?'active':'')+'">0'+(i+1)+'</button>').join('')+'</div>';
-if(state.ins==='step'){let v=dryStep(state.grid[r][c]);$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:visibleCueCount},(_,i)=>i+1).concat(audioEvents,Object.keys(masterFxCues),v&&!Array.from({length:visibleCueCount},(_,i)=>String(i+1)).concat(audioEvents,Object.keys(masterFxCues)).includes(v)?[v]:[]).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+((/^\d+$/.test(String(q)))?'Video cue '+q:masterFxCue(q)?'Master FX · '+masterFxCue(q).name:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses a numbered video cue, an independent sound, or a Master FX cue.</div>';$('eventType').onchange=e=>{checkpoint();const old=readStutter(state.grid[r][c]),next=e.target.value;state.grid[r][c]=old&&/^[A-X](?:10|[1-9])?$/.test(next)?encodeStutter(next,old[2],old[3],old[4]):next;focusStepCue(next);renderMatrix();renderInspector();renderCue()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
+if(state.ins==='step'){let v=dryStep(state.grid[r][c]);$('inspector').innerHTML='<div class="detail-title">Step '+String(c+1).padStart(2,'0')+'</div><div class="detail-sub">Lane '+laneKeys[r]+' · Bar '+(Math.floor(c/16)+1)+' · Beat '+(Math.floor(c%16/4)+1)+'</div>'+field('Event','<select id="eventType"><option value="" '+(!v?'selected':'')+'>Empty</option>'+Array.from({length:visibleCueCount+1},(_,i)=>i).concat(audioEvents,Object.keys(masterFxCues),v&&!Array.from({length:visibleCueCount+1},(_,i)=>String(i)).concat(audioEvents,Object.keys(masterFxCues)).includes(v)?[v]:[]).map(q=>'<option '+(String(q)===v?'selected':'')+' value="'+q+'">'+(String(q)==='0'?'Video stop':(/^\d+$/.test(String(q)))?'Video cue '+q:masterFxCue(q)?'Master FX · '+masterFxCue(q).name:audioEventLabel(q))+'</option>').join('')+'</select>')+field('Lane source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'">')+'<div class="field-actions"><button onclick="actions.audition()">Audition</button><button class="danger" id="eraseStep">Erase step</button></div><div class="hint" style="margin-top:12px">Each event uses a numbered video cue, an independent sound, or a Master FX cue.</div>';$('eventType').onchange=e=>{checkpoint();const old=readStutter(state.grid[r][c]),next=e.target.value;state.grid[r][c]=old&&/^[A-X](?:10|[1-9])?$/.test(next)?encodeStutter(next,old[2],old[3],old[4]):next;focusStepCue(next);renderMatrix();renderInspector();renderCue()};$('eraseStep').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll()}}
 else{$('inspector').innerHTML='<div class="detail-title" style="color:'+cs+'">Pad '+laneKeys[r]+'</div><div class="detail-sub">Lane '+String(r+1).padStart(2,'0')+' · '+catalogEscape(sources[state.assign[r]].name)+'</div>'+field('Assigned video source',srcButtons)+field('Cue position','<input type="range" id="cuePos" value="'+state.pos[r]+'"><div class="readouts"><div class="readout"><small>POSITION</small><strong id="posRead">'+state.pos[r].toFixed(2)+'%</strong></div><div class="readout"><small>TIMECODE</small><strong id="timeRead">'+fmt(state.pos[r]/100*sources[state.assign[r]].duration)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.audition()">▷ Audition</button><button onclick="actions.capture()">Capture cue</button><button onclick="actions.randomCue()">⤨ Random cue</button><button onclick="actions.resetCue()">Reset cue</button></div><div class="inspect-section"><h4>Lane controls</h4>'+field('Keyboard / MIDI trigger','<div class="readouts"><div class="readout"><small>PAD</small><strong>'+laneKeys[r]+'</strong></div><div class="readout"><small>MIDI</small><strong>Note '+(60+r)+'</strong></div></div>')+'<div class="field-actions"><button onclick="actions.remap()">Remap</button><button onclick="actions.muteLane()">'+(state.mutes[r]?'Unmute':'Mute lane')+'</button></div></div>'}
 if(state.ins==='step'&&audioStep(state.grid[r][c])){const event=dryStep(state.grid[r][c]),button=document.createElement('button');button.type='button';button.textContent='Edit '+event[0]+' sound cues';button.onclick=()=>audioSetup(audioLetters.indexOf(event[0]),Number(event.slice(1))||1);$('inspector').querySelector('.field-actions')?.prepend(button);}
 if(state.ins==='step'){if(!masterFxCue(state.grid[r][c])&&!masterFxCue(savedLaneBrush(r)))renderMasterStepInspector(c);if(readStutter(state.grid[r][c]))renderStutterInspector(r,c);}
@@ -2902,7 +2902,7 @@ const liveNotes=(()=>{
  function allowed(lane,event){
   if(!Number.isInteger(lane)||lane<0||lane>=state.grid.length||laneSilent(lane)||!event)return false;
   if(masterFxCue(event)||visualCue(event))return true;
-  if(/^([1-9]|10)$/.test(event))return !!videoDecks[state.assign[lane]];
+  if(/^([0-9]|10)$/.test(event))return !!videoDecks[state.assign[lane]];
   if(audioStep(event)){
    const dry=dryStep(event),slot=audioLetters.indexOf(dry[0]);
    if(slot<0||soundSuppressed(slot)||window.ripperBeatLab?.isGroupMuted?.('backing'))return false;
@@ -2968,7 +2968,7 @@ const liveNotes=(()=>{
   const next=last.step+1>=start+length?start:last.step+1;
   const ahead=when>=(last.due+clockDue)/2;
   const step=ahead?next:last.step,key=lane+':'+step;
-  const note={lane,step,event,source:/^([1-9]|10)$/.test(event)?state.assign[lane]:null};
+  const note={lane,step,event,source:/^([0-9]|10)$/.test(event)?state.assign[lane]:null};
   if(grid[lane][step]===event){say('Already on '+laneKeys[lane]+' · step '+(step+1)+'.');return false;}
   if(grid[lane][step]||pending.has(key)){say('Occupied: '+laneKeys[lane]+' · step '+(step+1)+'. Kept existing hit.');return false;}
   if(ahead){pending.set(key,note);say('Queued '+laneKeys[lane]+' · step '+(step+1));return true;}
@@ -3094,7 +3094,7 @@ const num=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const int=(v,a,b)=>Number.isInteger(v)&&num(v,a,b);
 const list=(v,n,test)=>Array.isArray(v)&&v.length===n&&v.every(test);
 const bool=v=>typeof v==='boolean';
-const cell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v)||Boolean(masterFxCue(v))||Boolean(visualCue(v)));
+const cell=v=>typeof v==='string'&&(/^(?:[0-9]|10)?$/.test(v)||audioStep(v)||Boolean(masterFxCue(v))||Boolean(visualCue(v)));
 const boundedLabel=(v,n)=>v==null||(typeof v==='string'&&v.length<=n);
 const deck=v=>v===null||v==='file'||validAgentRef(v)||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8)&&boundedLabel(v.title,100)&&boundedLabel(v.detail,120));
 function validSessionFx(f){
@@ -4381,7 +4381,7 @@ function renderInlineVideoLayers(){
  const cfg=state.videoLayers,blocked=layerEditBlocked();button.textContent=cfg.enabled?'Layers: ON':'Layers: OFF';button.title='Enable independent video layers';button.setAttribute('aria-pressed',String(cfg.enabled));button.disabled=blocked;panel.hidden=!cfg.enabled;
  if(!cfg.enabled)return;
  const lane=inlineLayerLane,rank=cfg.order.indexOf(lane);
- panel.innerHTML='<div class="layer-order-line"><strong>FRONT</strong><div class="layer-order-chips">'+cfg.order.map((l,i)=>'<button type="button" class="layer-chip '+(l===lane?'active':'')+'" data-layer-chip="'+l+'" aria-label="Layer '+laneKeys[l]+' '+layerSourceLabel(l)+', priority '+(i+1)+'" title="Drag to reorder · click to edit group or key">'+(i+1)+' · '+laneKeys[l]+'/'+layerSourceLabel(l)+'</button>').join('')+'</div><strong>BACK</strong></div><div class="layer-inline-controls"><span class="layer-hint">Drag the ⇅ handles on lanes or the chips.</span><b>'+laneKeys[lane]+' / '+layerSourceLabel(lane)+'</b><button type="button" id="layerRaise" '+(rank===0||blocked?'disabled':'')+' title="Raise layer priority">↑</button><button type="button" id="layerLower" '+(rank===15||blocked?'disabled':'')+' title="Lower layer priority">↓</button><label>Choke <select id="layerGroup" '+(blocked?'disabled':'')+'>'+[0,1,2,3,4].map(g=>'<option value="'+g+'" '+(cfg.groups[lane]===g?'selected':'')+'>'+(g||'None')+'</option>').join('')+'</select></label><label title="Cover temporarily mutes the older video and reveals it when the new one stops">Mode <select id="layerCoverMode" '+(blocked||!cfg.groups[lane]?'disabled':'')+'><option value="cut" '+(!cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cut</option><option value="cover" '+(cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cover &amp; return</option></select></label><label>Key <select id="layerKey" '+(blocked?'disabled':'')+'>'+['off','green','blue'].map(k=>'<option '+(cfg.keys[lane]===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><label class="key-adjust" title="Higher tolerance removes more of the selected green or blue">Tolerance <input id="layerTolerance" aria-label="Chroma key tolerance" type="range" min="0" max="100" value="'+cfg.tolerance[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerToleranceValue">'+cfg.tolerance[lane]+'%</output></label><label class="key-adjust" title="Higher softness feathers the edges">Softness <input id="layerSoftness" aria-label="Chroma key softness" type="range" min="0" max="100" value="'+cfg.softness[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerSoftnessValue">'+cfg.softness[lane]+'%</output></label><button type="button" id="layerKeyReset" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+' title="Reset tolerance and softness to 50%">Reset key</button><button type="button" id="layerIndependent" '+(blocked?'disabled':'')+' title="No cross-lane video choking">All independent</button></div><div class="layer-hint">Same choke number: Cut stops it; Cover &amp; return keeps the previous video running silently and brings it back. None plays independently. Green/blue key: local or direct video only, not YouTube.</div>';
+ panel.innerHTML='<div class="layer-order-line"><strong>FRONT</strong><div class="layer-order-chips">'+cfg.order.map((l,i)=>'<button type="button" class="layer-chip '+(l===lane?'active':'')+'" data-layer-chip="'+l+'" aria-label="Layer '+laneKeys[l]+' '+layerSourceLabel(l)+', priority '+(i+1)+'" title="Drag to reorder · click to edit group or key">'+(i+1)+' · '+laneKeys[l]+'/'+layerSourceLabel(l)+'</button>').join('')+'</div><strong>BACK</strong></div><div class="layer-inline-controls"><span class="layer-hint">Drag the ⇅ handles on lanes or the chips.</span><b>'+laneKeys[lane]+' / '+layerSourceLabel(lane)+'</b><button type="button" id="layerRaise" '+(rank===0||blocked?'disabled':'')+' title="Raise layer priority">↑</button><button type="button" id="layerLower" '+(rank===15||blocked?'disabled':'')+' title="Lower layer priority">↓</button><label>Choke <select id="layerGroup" '+(blocked?'disabled':'')+'>'+[0,1,2,3,4].map(g=>'<option value="'+g+'" '+(cfg.groups[lane]===g?'selected':'')+'>'+(g||'None')+'</option>').join('')+'</select></label><label title="Cover temporarily mutes the older video and reveals it when the new one stops">Mode <select id="layerCoverMode" '+(blocked||!cfg.groups[lane]?'disabled':'')+'><option value="cut" '+(!cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cut</option><option value="cover" '+(cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cover &amp; return</option></select></label><label>Key <select id="layerKey" '+(blocked?'disabled':'')+'>'+['off','green','blue'].map(k=>'<option '+(cfg.keys[lane]===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><label class="key-adjust" title="Higher tolerance removes more of the selected green or blue">Tolerance <input id="layerTolerance" aria-label="Chroma key tolerance" type="range" min="0" max="100" value="'+cfg.tolerance[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerToleranceValue">'+cfg.tolerance[lane]+'%</output></label><label class="key-adjust" title="Higher softness feathers the edges">Softness <input id="layerSoftness" aria-label="Chroma key softness" type="range" min="0" max="100" value="'+cfg.softness[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerSoftnessValue">'+cfg.softness[lane]+'%</output></label><button type="button" id="layerKeyReset" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+' title="Reset tolerance and softness to 50%">Reset key</button><button type="button" id="layerIndependent" '+(blocked?'disabled':'')+' title="No cross-lane video choking">All independent</button></div><div class="layer-hint">Same choke number: Cut stops it; Cover &amp; return keeps the previous video running silently and brings it back. None plays independently. Green/blue key: local or direct video only, not YouTube.</div><div class="layer-hint" id="layerCoverStatus" role="status"></div>';coverStatus();
  for(const chip of panel.querySelectorAll('[data-layer-chip]')){
   const l=+chip.dataset.layerChip;connectLayerDrag(chip,chip,l);chip.onclick=()=>{inlineLayerLane=l;renderInlineVideoLayers();};
  }
@@ -4486,7 +4486,7 @@ function playRipperPad(lane){
  const brush=savedLaneBrush(lane);
  if(!soundBrush(brush)&&!masterFxCue(brush)&&!visualCue(brush))state.source=state.assign[lane];
  if(oldSource!==state.source){renderMonitor();renderDecks();}
- const event=audioStep(brush)||masterFxCue(brush)||visualCue(brush)?brush:String(state.segment);
+ const event=brush==='0'||audioStep(brush)||masterFxCue(brush)||visualCue(brush)?brush:String(state.segment);
  triggerLane(lane,event,true);liveNotes.hit(lane,event,hitAt);
  if(oldLane!==lane){
   $('matrix').querySelectorAll('[data-lane]').forEach(n=>n.classList.toggle('selected',+n.dataset.lane===lane));
@@ -4669,6 +4669,21 @@ function registerLayer(entry,lane){
  layeredVideos.delete(entry);layeredVideos.set(entry,lane);entry.ripperLane=lane;
  if(entry.el&&!entry.el.ripperLayerBound){entry.el.ripperLayerBound=true;entry.el.addEventListener('ended',()=>{layeredVideos.delete(entry);refreshVisualLayers()});entry.el.addEventListener('pause',()=>{if(!entry.el.ended&&!entry.el.paused)return;layeredVideos.delete(entry);refreshVisualLayers()});}
 }
+function stopVideoLane(lane,index){
+ const entry=videoDecks[index];if(!entry)return false;
+ const owner=layeredVideos.get(entry)??entry.ripperLane;
+ if(Number.isInteger(owner)&&owner!==lane)return false;
+ if(cuePreview?.entry===entry)stopCuePreview();
+ if(ytHandoff?.entry===entry)cancelYtHandoff();
+ layeredVideos.delete(entry);entry.catalogAutoStart=false;entry.layerSeekingUntil=0;clearTimeout(entry.agentTail);
+ pauseLayerEntry(entry);refreshVisualLayers();return true;
+}
+function coverStatus(){
+ const el=$('layerCoverStatus');if(!el)return;
+ const rows=[];for(const [entry,lane] of layeredVideos){const group=state.videoLayers.groups[lane];if(!groupCovers(group)||laneSilent(lane))continue;rows.push(laneKeys[lane]+'/'+layerSourceLabel(lane)+(layerCovered(entry)?' running silently':' visible'));}
+ const label=rows.length?rows.join(' · '):'Cover groups: trigger one video, then another; place a ■ Stop note on the foreground lane to return.';
+ if(el.textContent!==label)el.textContent=label;
+}
 function clearVisualLayers(){
  for(const [entry] of [...layeredVideos])pauseLayerEntry(entry);
  layeredVideos.clear();for(const el of [...keyedVideo.keys()])releaseKey(el);
@@ -4714,7 +4729,7 @@ function refreshVisualLayers(){
    wrapper.style.zIndex=String(visualPriority(lane));wrapper.style.display='block';el.hidden=false;el.style.cssText='width:100%;height:100%;object-fit:contain;pointer-events:none';setChroma(el,state.videoLayers.keys[lane],wrapper,state.videoLayers.tolerance[lane],state.videoLayers.softness[lane]);
   }else if(wrapper){wrapper.style.display='none';releaseKey(el);if(!on){document.body.append(el);el.hidden=true;el.style.cssText='';wrapper.remove();entry.visualWrapper=null}}
  }
- syncMediaMix();
+ syncMediaMix();coverStatus();
 }
 
 function mountVideos(){
@@ -5460,6 +5475,7 @@ function triggerAudio(index,manual,cue=0,lane=null,velocity=1){
 }
 function triggerLane(lane,event,manual,barCue=null,velocity=1){
   if(laneSilent(lane)||!event)return;
+  if(event==='0'){const index=barCue?.[0]??state.assign[lane];if(stopVideoLane(lane,index)&&manual)toast('Video '+(index+1)+' stopped · covered layer returned');return;}
   if(visualFxCue(event)){if(manual)previewVisualFx(lane,visualFxCue(event));return;}
   if(imageCue(event)){if(manual)previewImageCue(lane,imageCue(event));return;}
   if(textCue(event)){if(manual)previewTextCue(lane,textCue(event));return;}
@@ -6450,7 +6466,7 @@ $('sourcePresets').onclick=()=>{
 const barSetsKey='ripper.av-beta.bar-sets.v1';
 const emptyArrangement=()=>({version:1,sets:[],slots:Array(16).fill(null),repeats:1,loop:true});
 let arrangement=emptyArrangement(), barRun=null, barAuditionKey="", seqBarSelection="";
-const savedBarCell=v=>typeof v==='string'&&(/^(?:[1-9]|10)?$/.test(v)||audioStep(v)||Boolean(masterFxCue(v))||Boolean(visualCue(v)));
+const savedBarCell=v=>typeof v==='string'&&(/^(?:[0-9]|10)?$/.test(v)||audioStep(v)||Boolean(masterFxCue(v))||Boolean(visualCue(v)));
 const barInt=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 const barNumber=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b;
 const barArray=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test);
@@ -7635,7 +7651,7 @@ setMode(mode,false);
   input.onchange=()=>{config[name]=input.value;try{localStorage.setItem(key,JSON.stringify(config))}catch{}sync();};
  }
  sync();
- const isVideoStep=value=>/^([1-9]|10)$/.test(value);
+ const isVideoStep=value=>/^([0-9]|10)$/.test(value);
  const isAudioStep=value=>oneShotEvent(value);
  function recipeGrid(mode,style,cut){
   const grid=state.grid.map(row=>row.map(cell=>
