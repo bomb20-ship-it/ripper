@@ -4539,7 +4539,13 @@ window.ripperSoundDrop=Object.freeze({item:rackAudioEntry,name:rackName,remoteNa
 // Shipped archives contain the user's supplied, unmodified kits and songs.
 const shippedArchivePresets=Object.freeze({
  'jungle-160':{label:'Jungle-160',file:'Jungle-160.ripper',assets:14},
- 'breakcore-200':{label:'Breakcore-200',file:'Breakcore-200.ripper',assets:16}
+ 'breakcore-200':{label:'Breakcore-200',file:'Breakcore-200.ripper',assets:16},
+ 'cellar-76':{label:'Cellar-76',file:'Cellar-76.ripper',assets:16},
+ 'dirty-dembow-110':{label:'Dirty-Dembow-110',file:'Dirty-Dembow-110.ripper',assets:16},
+ 'dirty-trap-140':{label:'Dirty-Trap-140',file:'Dirty-Trap-140.ripper',assets:16},
+ 'dirty-uk-drill-144':{label:'Dirty-UK-Drill-144',file:'Dirty-UK-Drill-144.ripper',assets:16},
+ 'neurofunk-174':{label:'Neurofunk-174',file:'Neurofunk-174.ripper',assets:16},
+ 'ripper-soul-174':{label:'Ripper-Soul-174',file:'Ripper-Soul-174.ripper',assets:20}
 });
 let junglePresetBusy=false;
 async function loadJungleStarter(includeSong,guard=()=>true,fresh=false,presetId='jungle-160'){
@@ -9277,6 +9283,18 @@ document.addEventListener('DOMContentLoaded',()=>{
   ['Jungle-160 · Kit only',()=>window.ripperJunglePreset?.(false)],
   ['Breakcore-200 · Kit + Song',()=>window.ripperShippedPreset?.('breakcore-200',true)],
   ['Breakcore-200 · Kit only',()=>window.ripperShippedPreset?.('breakcore-200',false)],
+  ['Cellar-76 · Kit + Song',()=>window.ripperShippedPreset?.('cellar-76',true)],
+  ['Cellar-76 · Kit only',()=>window.ripperShippedPreset?.('cellar-76',false)],
+  ['Dirty-Dembow-110 · Kit + Song',()=>window.ripperShippedPreset?.('dirty-dembow-110',true)],
+  ['Dirty-Dembow-110 · Kit only',()=>window.ripperShippedPreset?.('dirty-dembow-110',false)],
+  ['Dirty-Trap-140 · Kit + Song',()=>window.ripperShippedPreset?.('dirty-trap-140',true)],
+  ['Dirty-Trap-140 · Kit only',()=>window.ripperShippedPreset?.('dirty-trap-140',false)],
+  ['Dirty-UK-Drill-144 · Kit + Song',()=>window.ripperShippedPreset?.('dirty-uk-drill-144',true)],
+  ['Dirty-UK-Drill-144 · Kit only',()=>window.ripperShippedPreset?.('dirty-uk-drill-144',false)],
+  ['Neurofunk-174 · Kit + Song',()=>window.ripperShippedPreset?.('neurofunk-174',true)],
+  ['Neurofunk-174 · Kit only',()=>window.ripperShippedPreset?.('neurofunk-174',false)],
+  ['Ripper-Soul-174 · Kit + Song',()=>window.ripperShippedPreset?.('ripper-soul-174',true)],
+  ['Ripper-Soul-174 · Kit only',()=>window.ripperShippedPreset?.('ripper-soul-174',false)],
   ['Agent Presets',()=>native(quick()?'agentQuick':'agentStudio')],
   ['Beat presets',()=>native('browse')],
   ['Drum presets',()=>native(quick()?'sfQuick':'sfStudio')],
