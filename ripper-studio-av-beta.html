@@ -4203,6 +4203,38 @@ $('localSave').onclick=quickLocalSave;$('localOpen').onclick=()=>localProjectDia
 localProjectButtons();
 
 window.ripperSoundDrop=Object.freeze({item:rackAudioEntry,name:rackName,remoteName,open:openRackMedia,install:installCustomShareSounds,installVideo:installRackVideo,archiveLimit:archiveMax});
+// The shipped Jungle-160 archive is the user's supplied, unmodified kit + song.
+let junglePresetBusy=false;
+async function loadJungleStarter(includeSong,guard=()=>true,fresh=false){
+ if(junglePresetBusy)return false;
+ junglePresetBusy=true;
+ try{
+  const response=await fetch('./Jungle-160.ripper',{signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('Jungle-160 preset could not be downloaded.');
+  const data=await readArchive(await response.blob());
+  if(!data.song||data.assets.length!==14)throw Error('Jungle-160 preset is incomplete.');
+  if(!guard())return false;
+  // Retain the existing four silent starter video sources on fresh launch.
+  // The original audio grid, samples and tempo remain exactly as supplied.
+  if(fresh){
+   const starterNames=['Vintage Dance 1913','Hanoi Train Street','Elk Standoff','Bird Hide and Seek'];
+   data.session.video=starterNames.map((title,i)=>({kind:'agent',id:'beta-starter-'+(i+1),title}));
+   data.session.assign=data.session.assign.slice();
+   for(let i=0;i<4;i++)data.session.assign[i]=i;
+   data.session.cueFractions=emptyCueFractions();
+   for(let i=0;i<4;i++){const start=[.10,.16,.12,.17][i];for(let j=0;j<8;j++)data.session.cueFractions[i][j]=start+(.84-start)*j/7;}
+  }
+  const installed=await installArchive(data,includeSong,guard);
+  if(installed){if(fresh)window.ripperJungleStarterLoaded=true;if(includeSong)$('blStudio')?.click();toast('Jungle-160 '+(includeSong?'kit + four-bar song':'kit')+' ready · Press Play');}
+  return installed;
+ }finally{junglePresetBusy=false;}
+}
+window.ripperJunglePreset=async(includeSong=true)=>{
+ if(junglePresetBusy||!confirm(includeSong?'Load Jungle-160 kit and four-bar song? This replaces the current project. Save your work first.':'Load Jungle-160 kit? This replaces the sound pads but preserves your sequence.'))return;
+ const original=capture(),url=location.href;
+ try{await loadJungleStarter(includeSong,()=>location.href===url&&projectComparable(capture())===projectComparable(original));}
+ catch(e){report(e)}
+};
 function setupArchiveControls(){
  const input=$('archiveFile'),note=$('archiveNote'),buttons=[$('archiveExport'),$('archiveImport'),$('archiveKitLoad'),$('archiveSongLoad')];
  const alive=()=>$('archiveFile')===input&&$('dialog').open;
@@ -4366,6 +4398,18 @@ window.addEventListener('DOMContentLoaded',async ()=>{
   const raw=localStorage.getItem(key);
   if(raw){const saved=check(JSON.parse(raw),'session');apply({...saved,arrangement:savedBarSets||saved.arrangement},'Default loaded');if(!requested)return;}
   else if(savedBarSets){arrangement=savedBarSets;renderBarSets();}
+  const hasDraft=!!localStorage.getItem(draftStorageKey(draftIdentity()));
+  const hasArrangement=!!savedBarSets?.sets?.length;
+  if(!raw&&!requested&&!url.searchParams.has('song')&&!hasDraft&&!hasArrangement){
+   window.ripperJungleStarterPending=true;
+   // Skip the old async 909 and 162 banks while this archive is staging.
+   const originalGrid=state.grid,initialURL=location.href;
+   try{
+    if(await loadJungleStarter(true,()=>location.href===initialURL&&state.grid===originalGrid&&!state.playing,true))return;
+   }catch(e){console.warn('Jungle starter failed:',e.message);toast('Jungle-160 unavailable; using the original starter banks.');}
+   finally{window.ripperJungleStarterPending=false;}
+   if(!window.ripperJungleStarterLoaded&&location.href===initialURL&&state.grid===originalGrid&&!state.playing)window.ripperLegacyBetaStarter?.();
+  }
   // No default-bank overwrite of saved/shared remixes. Explicit load link is one-time.
   if(!raw||requested){
    const count=await load162Bank();
@@ -7981,7 +8025,7 @@ setMode(mode,false);
 })();
 </script>
 <script src="ripper-themes.js"></script>
-<script src="ripper-studio-agent-presets-64.js?v=1"></script>
+<script src="ripper-studio-agent-presets-jungle.js?v=1"></script>
 <script>
 (()=>{
  const q=id=>document.getElementById(id);
@@ -8711,6 +8755,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  const quick=()=>app.classList.contains('ripper-quick');
  const presets=btn('Presets',()=>list('Presets',[
+  ['Jungle-160 · Kit + Song',()=>window.ripperJunglePreset?.(true)],
+  ['Jungle-160 · Kit only',()=>window.ripperJunglePreset?.(false)],
   ['Agent Presets',()=>native(quick()?'agentQuick':'agentStudio')],
   ['Beat presets',()=>native('browse')],
   ['Drum presets',()=>native(quick()?'sfQuick':'sfStudio')],
@@ -9861,7 +9907,7 @@ window.addEventListener('pagehide',()=>redockEditor());
 .stutter-step label{display:flex;align-items:center;gap:7px;min-height:30px}.stutter-step select{min-width:100px}.stutter-step .muted{margin:5px 0}.step.stutter-on::after{content:'·';position:absolute;top:0;right:2px;color:#ffe485;font-weight:900;line-height:1}.step.stutter-on{box-shadow:inset 0 -2px #e8ba5b}
 .seq .matrix{grid-template-columns:99px minmax(0,1fr)}.lane .lane-solo{padding:0 2px;flex:none;color:#a6bbc4}.lane .lane-solo.active{background:#f2d375;color:#1b1913;border-radius:3px}.lane.lane-inaudible .lane-key,.lane.lane-inaudible .lane-source{opacity:.55}
 .step-label.master-step-on{color:#ffdc7f;box-shadow:inset 0 -2px #e8ba5b}
-</style><script src="ripper-av-beta-performance.js?v=1"></script>
+</style><script src="ripper-av-beta-performance-jungle.js?v=1"></script>
 <style>
 .ripper-group-volumes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;align-items:center;margin:8px 0}
 .ripper-group-volumes label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;min-width:0;font-size:12px}
@@ -9882,7 +9928,7 @@ window.addEventListener('pagehide',()=>redockEditor());
 window.addEventListener('DOMContentLoaded',()=>{
  let fresh=false;
  try{fresh=!/^#(?:ripper|s|k|local)=/.test(location.hash)&&!new URLSearchParams(location.search).has('song')&&!localStorage.getItem('ripper.av-beta.default.v1');}catch{}
- if(!fresh)return;
+ if(!fresh||window.ripperJungleStarterPending)return;
  ['909-29','909-10','909-07','909-05','909-08','909-27'].forEach((id,i)=>{
   stopSound(i);setBankMode(i,id);window.ripperCloudKits.restore(i,id);
  });
