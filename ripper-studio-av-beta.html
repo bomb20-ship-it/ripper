@@ -4224,6 +4224,14 @@ async function loadJungleStarter(includeSong,guard=()=>true,fresh=false){
    data.session.cueFractions=emptyCueFractions();
    for(let i=0;i<4;i++){const start=[.10,.16,.12,.17][i];for(let j=0;j<8;j++)data.session.cueFractions[i][j]=start+(.84-start)*j/7;}
   }
+  // The source archive has a four-bar editable pattern but no song order.
+  // Reference that exact existing pattern as part 01 so both Play and Play song work.
+  if(includeSong&&!data.session.arrangement?.sets?.length){
+   const grid=data.session.grid.map(row=>row.slice());
+   data.session.arrangement={version:1,sets:[{id:1,name:data.session.pattern,color:0,length:grid[0].length,grid,cues:Array(16).fill(null)}],slots:[1,...Array(15).fill(null)],repeats:1,loop:true};
+   data.session.selectedBarSet='slot:0';
+   check(data.session,'session');
+  }
   const installed=await installArchive(data,includeSong,guard);
   if(installed){if(fresh)window.ripperJungleStarterLoaded=true;if(includeSong)$('blStudio')?.click();toast('Jungle-160 '+(includeSong?'kit + four-bar song':'kit')+' ready · Press Play');}
   return installed;
@@ -4231,9 +4239,20 @@ async function loadJungleStarter(includeSong,guard=()=>true,fresh=false){
 }
 window.ripperJunglePreset=async(includeSong=true)=>{
  if(junglePresetBusy||!confirm(includeSong?'Load Jungle-160 kit and four-bar song? This replaces the current project. Save your work first.':'Load Jungle-160 kit? This replaces the sound pads but preserves your sequence.'))return;
- const original=capture(),url=location.href;
- try{await loadJungleStarter(includeSong,()=>location.href===url&&projectComparable(capture())===projectComparable(original));}
- catch(e){report(e)}
+ const original=JSON.stringify(state.grid),url=location.href;
+ // Media metadata, meter and background loading can legitimately update
+ // captured session values while the archive is staged. Only user edits,
+ // transport starts and navigation cancel the requested load.
+ let interrupted=false;
+ const interrupt=()=>{interrupted=true};
+ document.addEventListener('pointerdown',interrupt,true);
+ document.addEventListener('keydown',interrupt,true);
+ toast('Loading Jungle-160…');
+ try{
+  const loaded=await loadJungleStarter(includeSong,()=>!interrupted&&location.href===url&&JSON.stringify(state.grid)===original&&!state.playing);
+  if(!loaded)toast('Jungle-160 load cancelled by a new action. Choose the preset again.');
+ }catch(e){report(e)}
+ finally{document.removeEventListener('pointerdown',interrupt,true);document.removeEventListener('keydown',interrupt,true);}
 };
 function setupArchiveControls(){
  const input=$('archiveFile'),note=$('archiveNote'),buttons=[$('archiveExport'),$('archiveImport'),$('archiveKitLoad'),$('archiveSongLoad')];
@@ -4387,6 +4406,17 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    if(location.hash.startsWith(browserSaveFragment))toast('Opening browser save…');
    else if(location.hash.startsWith(shortFragment)||location.hash.startsWith(customKitFragment))toast('Opening shared remix…');
    await openSharedRemix(initialURL,()=>location.href===initialURL);return;
+  }
+  if(new URLSearchParams(location.search).get('song')==='jungle-160'){
+   // An explicit preset URL is a new session, never a request to overwrite
+   // saved defaults or an existing share link. Skip both legacy startup banks.
+   window.ripperJungleStarterPending=true;
+   const initialURL=location.href;
+   toast('Loading Jungle-160…');
+   try{
+    if(!await loadJungleStarter(true,()=>location.href===initialURL&&!state.playing,true))toast('Jungle-160 load cancelled. Choose it in Presets to retry.');
+   }finally{window.ripperJungleStarterPending=false;}
+   return;
   }
   if(new URLSearchParams(location.search).get('song')==='signal-relay'){
    apply(check(JSON.parse(JSON.stringify(signalRelayDemo)),'session'),'Signal Relay ready · press Play song');
