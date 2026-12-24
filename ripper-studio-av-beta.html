@@ -484,7 +484,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 </main>
 <aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–8</span> select the assigned source’s cue<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
 </div>
-<div class="bottom-dock" id="liveVfxStrip"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Soft dim pulse on the video output · motion preference respected">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><button class="fx-button" data-fx="Ascii" aria-pressed="false">ASCII</button><button class="small" id="asciiSettings">ASCII settings…</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
+<div class="bottom-dock" id="liveVfxStrip"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Soft dim pulse on the video output · motion preference respected">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><button class="fx-button" data-fx="Ascii" aria-pressed="false">ASCII</button><button class="small" id="asciiSettings">ASCII settings…</button><button class="fx-button" data-fx="Crt" aria-pressed="false">CRT</button><button class="fx-button" data-fx="Vhs" aria-pressed="false">VHS</button><button class="small" id="retroSettings">CRT / VHS settings…</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
 <footer class="status"><span><i class="dot"></i>Music presets ready</span><span>·</span><span>MIDI: simulated</span><span>·</span><meter id="kitMeter" aria-label="Synthesized audio level" min="0" max="1" value="0" title="Synthesized audio level"></meter><span id="statusText">Lane Q · Source 01 · Segment 1</span><div class="spacer"></div><span>Local files and YouTube · recording, MIDI and chains are previews</span></footer>
 </div>
 <section id="ripperSpectrum" hidden aria-labelledby="spectrumTitle">
@@ -1375,8 +1375,12 @@ const asciiCharsets={classic:' .:-=+*#%@',blocks:' ░▒▓█',binary:' 01',ma
 function defaultAsciiOptions(){return {charset:'classic',custom:' .:-=+*#%@',density:72,contrast:100,brightness:0,invert:false,mode:'mono',color:'#ffffff',background:'solid',bgColor:'#080a0b',opacity:100,rate:24};}
 function validAsciiOptions(v){return v&&Object.hasOwn(asciiCharsets,v.charset)&&typeof v.custom==='string'&&Array.from(v.custom).length>=2&&Array.from(v.custom).length<=64&&!/[\r\n\t]/.test(v.custom)&&Number.isInteger(v.density)&&v.density>=16&&v.density<=160&&Number.isInteger(v.contrast)&&v.contrast>=25&&v.contrast<=300&&Number.isInteger(v.brightness)&&Math.abs(v.brightness)<=100&&typeof v.invert==='boolean'&&['mono','color'].includes(v.mode)&&/^#[0-9a-f]{6}$/i.test(v.color)&&['solid','transparent'].includes(v.background)&&/^#[0-9a-f]{6}$/i.test(v.bgColor)&&Number.isInteger(v.opacity)&&v.opacity>=0&&v.opacity<=100&&[12,15,24,30].includes(v.rate);}
 state.asciiOptions=defaultAsciiOptions();state.asciiCues=Array(8).fill(false);
+function defaultRetroOptions(){return {amount:85,scanlines:65,lineSize:3,grille:32,vignette:65,glass:32,corners:16,noise:65,tracking:55,head:55,fade:35,motion:true,osd:false};}
+function validRetroOptions(v){return v&&Object.keys(defaultRetroOptions()).every(k=>typeof defaultRetroOptions()[k]==='boolean'?typeof v[k]==='boolean':Number.isInteger(v[k])&&v[k]>=(k==='lineSize'?2:0)&&v[k]<=(k==='lineSize'?8:k==='corners'?35:100));}
+const validRetroCue=v=>['none','crt','vhs','both'].includes(v);
+state.retroOptions=defaultRetroOptions();state.retroCues=Array(8).fill('none');
 const geometryDescriptor=n=>state.geometryCues[n-1]||null;
-const visualFxName=n=>state.asciiCues[n-1]?'ASCII video':geometryDescriptor(n)?.name||visualFxNames[n-1]||'Geometry';
+const visualFxName=n=>state.retroCues[n-1]!=='none'?({crt:'CRT',vhs:'VHS',both:'CRT + VHS'}[state.retroCues[n-1]]):state.asciiCues[n-1]?'ASCII video':geometryDescriptor(n)?.name||visualFxNames[n-1]||'Geometry';
 const geomNumRaw='[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?';
 const geomNumFull=new RegExp('^'+geomNumRaw+'$');
 function geomNumber(s){if(typeof s!=='string'||!geomNumFull.test(s.trim()))throw Error('Invalid geometry coordinate.');const n=Number(s);if(!Number.isFinite(n)||Math.abs(n)>1e6)throw Error('Geometry coordinate is out of range.');return n;}
@@ -1464,7 +1468,7 @@ const visualFxLayers=new WeakMap();
 function visualFxStill(){return matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function visualFxPhase(){return visualFxStill()?0:Math.max(0,(performance.now()-visualFxStart)/60000*getMasterBpm())*Math.PI/8;}
 function drawVisualFx(g,cue,x,y,w,h,phase=visualFxPhase()){
- if(!cue||w<1||h<1||state.asciiCues[cue-1])return;
+ if(!cue||w<1||h<1||state.asciiCues[cue-1]||state.retroCues[cue-1]!=='none')return;
  const imported=geometryDescriptor(cue);if(imported){drawImportedGeometry(g,imported,x,y,w,h,phase);return;}
  const scale=Math.min(w,h),cx=x+w/2,cy=y+h/2;
  const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
@@ -1525,6 +1529,7 @@ function tickVisualFx(now){
  if(!visualFxStill())visualFxRaf=requestAnimationFrame(tickVisualFx);
 }
 function refreshVisualFx(){
+ refreshRetro();
  for(const m of textMonitors())paintVisualFx(m);
  if(activeVisualFx&&!visualFxRaf&&!visualFxStill())visualFxRaf=requestAnimationFrame(tickVisualFx);
  if((!activeVisualFx||visualFxStill())&&visualFxRaf){cancelAnimationFrame(visualFxRaf);visualFxRaf=0;}
@@ -1552,11 +1557,12 @@ function editorVisualFx(){
 function renderVisualFxLaneCue(){
  const lane=state.lane,cue=editorVisualFx()||1,panel=$('laneAudioCuePanel'),model=geometryDescriptor(cue);
  $('cueCard').style.setProperty('--deck','#d6acf7');$('cueSource').textContent='VFX';$('cueSource').style.color='#d6acf7';$('cueTitle').textContent='2D / 3D FX instrument · pad '+laneKeys[lane];
- panel.innerHTML='<div class="cue-points visual-fx-picks">'+visualFxNames.map((name,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(geometryDescriptor(i+1)?'marked':'')+'" data-visual-fx-paint="'+(i+1)+'" title="'+catalogEscape(visualFxName(i+1))+'">'+(i+1)+' · '+catalogEscape(visualFxName(i+1))+'</button>').join('')+'</div><p class="tiny muted">Each step holds the selected effect. ASCII transforms native video; geometry overlays it. Consecutive hits continue the motion.</p><div class="row" style="flex-wrap:wrap"><button type="button" id="visualFxPreview" class="small">▶ Preview cue '+cue+'</button><button type="button" id="visualFxImport" class="small">Import SVG / OBJ…</button><input id="visualFxFile" type="file" accept=".svg,.obj,image/svg+xml,text/plain" hidden>'+ (model?'<button type="button" id="visualFxRevert" class="small">Restore '+catalogEscape(visualFxNames[cue-1])+'</button>':'')+'</div>'+(model?'<div class="cue-detail-row"><span class="tiny muted">'+model.kind.toUpperCase()+' · '+model.vertices.length+' vertices / '+model.edges.length+' edges</span><label>Motion <select id="visualFxMotion"><option value="rotate">Rotate</option><option value="pulse">Pulse</option><option value="orbit">Orbit</option></select></label></div>':'')+'<p class="tiny muted">Local vector outlines and wireframe models only. SVG paths/shapes and OBJ vertices/faces/lines; no images, fonts, materials or embedded code. 64 KB file, 128 vertices / 192 edges per cue. Geometry is saved in songs and share links.</p>';
+ panel.innerHTML='<div class="cue-points visual-fx-picks">'+visualFxNames.map((name,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(geometryDescriptor(i+1)?'marked':'')+'" data-visual-fx-paint="'+(i+1)+'" title="'+catalogEscape(visualFxName(i+1))+'">'+(i+1)+' · '+catalogEscape(visualFxName(i+1))+'</button>').join('')+'</div><p class="tiny muted">Each step holds the selected effect. ASCII transforms native video; CRT/VHS and geometry overlay it. Consecutive hits continue the motion.</p><div class="row" style="flex-wrap:wrap"><button type="button" id="visualFxPreview" class="small">▶ Preview cue '+cue+'</button><button type="button" id="visualFxImport" class="small">Import SVG / OBJ…</button><input id="visualFxFile" type="file" accept=".svg,.obj,image/svg+xml,text/plain" hidden>'+ (model?'<button type="button" id="visualFxRevert" class="small">Restore '+catalogEscape(visualFxNames[cue-1])+'</button>':'')+'</div>'+(model?'<div class="cue-detail-row"><span class="tiny muted">'+model.kind.toUpperCase()+' · '+model.vertices.length+' vertices / '+model.edges.length+' edges</span><label>Motion <select id="visualFxMotion"><option value="rotate">Rotate</option><option value="pulse">Pulse</option><option value="orbit">Orbit</option></select></label></div>':'')+'<p class="tiny muted">Local vector outlines and wireframe models only. SVG paths/shapes and OBJ vertices/faces/lines; no images, fonts, materials or embedded code. 64 KB file, 128 vertices / 192 edges per cue. Geometry is saved in songs and share links.</p>';
  panel.querySelectorAll('[data-visual-fx-paint]').forEach(b=>b.onclick=()=>setPaint('VX'+b.dataset.visualFxPaint));
  $('visualFxPreview').onclick=()=>previewVisualFx(lane,cue);
- const asciiToggle=document.createElement('button');asciiToggle.type='button';asciiToggle.textContent=state.asciiCues[cue-1]?'Use geometric effect for cue '+cue:'Use ASCII video for cue '+cue;asciiToggle.setAttribute('aria-pressed',String(state.asciiCues[cue-1]));asciiToggle.onclick=()=>{checkpoint();state.asciiCues[cue-1]=!state.asciiCues[cue-1];renderAll();window.ripperDraft?.changed();};panel.append(asciiToggle);
+ const asciiToggle=document.createElement('button');asciiToggle.type='button';asciiToggle.textContent=state.asciiCues[cue-1]?'Use geometric effect for cue '+cue:'Use ASCII video for cue '+cue;asciiToggle.setAttribute('aria-pressed',String(state.asciiCues[cue-1]));asciiToggle.onclick=()=>{checkpoint();state.asciiCues[cue-1]=!state.asciiCues[cue-1];if(state.asciiCues[cue-1])state.retroCues[cue-1]='none';renderAll();window.ripperDraft?.changed();};panel.append(asciiToggle);
  const asciiSettings=document.createElement('button');asciiSettings.type='button';asciiSettings.textContent='ASCII settings…';asciiSettings.onclick=openAsciiSettings;panel.append(asciiSettings);
+ const retroPick=document.createElement('select');retroPick.setAttribute('aria-label','Retro effect for this cue');for(const [v,t] of [['none','Original / ASCII'],['crt','CRT scanlines'],['vhs','VHS tape'],['both','CRT + VHS']])retroPick.add(new Option(t,v));retroPick.value=state.retroCues[cue-1];retroPick.onchange=()=>{checkpoint();state.retroCues[cue-1]=retroPick.value;if(retroPick.value!=='none')state.asciiCues[cue-1]=false;renderAll();window.ripperDraft?.changed()};panel.append(retroPick);const retroButton=document.createElement('button');retroButton.textContent='CRT / VHS settings…';retroButton.onclick=openRetroSettings;panel.append(retroButton);
  const file=$('visualFxFile');$('visualFxImport').onclick=()=>file.click();file.onchange=()=>{const f=file.files[0];file.value='';importGeometryFile(cue,f).catch(e=>toast(e.message||'Could not import geometry.'));};
  if(model){$('visualFxMotion').value=model.motion;$('visualFxMotion').onchange=e=>{try{updateGeometryCue(cue,{...model,motion:e.target.value})}catch(err){toast(err.message)}};$('visualFxRevert').onclick=()=>{try{updateGeometryCue(cue,null);toast('Built-in VFX restored.')}catch(err){toast(err.message)}};}
 }
@@ -2154,13 +2160,13 @@ function reassignLaneVideo(lane,next,record=true){
  state.cueFractions[lane]=saved?saved[3].slice():Array(10).fill(null);
 }
 // A single edit journal for both Sequence and Arrange; UI focus and transport ticks are not edits.
-const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','hardDrums','textCues','textOpacity','letterYoutube','imageCues','geometryCues','asciiOptions','asciiCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
+const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','hardDrums','textCues','textOpacity','letterYoutube','imageCues','geometryCues','asciiOptions','asciiCues','retroOptions','retroCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
 const journalObjects=new WeakMap();let journalObjectId=0,journalBaseline=null,journalReady=false,journalTimer=0;
 let rhythmPreviewActive=false,finishRhythmPreview=null;
 function journalMediaId(item){if(!item||typeof item!=='object')return 0;if(!journalObjects.has(item))journalObjects.set(item,++journalObjectId);return journalObjects.get(item)}
 function snapshot(){
  const edit={};for(const k of journalFields)edit[k]=state[k];
- return JSON.stringify({edit,arrangement,bpm:getMasterBpm(),mix:sources.map((s,i)=>({bpm:s.bpm,volume:getVideoVolume(i),mute:!!s.mute,solo:!!s.solo,manual:videoDecks[i]?.manualTempo})),groupVolumes,effects:{audio:masterEffectAmounts,visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,ascii:liveVfx.ascii,timing:vfxTiming.value,rate:vfxRate.value}},media:[...videoDecks,...audioBank,...loopDecks].map(journalMediaId)});
+ return JSON.stringify({edit,arrangement,bpm:getMasterBpm(),mix:sources.map((s,i)=>({bpm:s.bpm,volume:getVideoVolume(i),mute:!!s.mute,solo:!!s.solo,manual:videoDecks[i]?.manualTempo})),groupVolumes,effects:{audio:masterEffectAmounts,visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,ascii:liveVfx.ascii,crt:liveVfx.crt,vhs:liveVfx.vhs,timing:vfxTiming.value,rate:vfxRate.value}},media:[...videoDecks,...audioBank,...loopDecks].map(journalMediaId)});
 }
 function journalPush(stack,value){if(stack.at(-1)!==value)stack.push(value);if(stack.length>40)stack.shift()}
 function journalObserve(){
@@ -2176,7 +2182,7 @@ function checkpoint(){if(!journalReady||barRun)return;journalObserve();journalPu
 function restore(j){
  const d=JSON.parse(j);
  if(barRun)stop();else if(state.playing)stop();
- Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.edit.asciiOptions)?d.edit.asciiOptions:defaultAsciiOptions();state.asciiCues=d.edit.asciiCues||Array(8).fill(false);state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
+ Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.edit.asciiOptions)?d.edit.asciiOptions:defaultAsciiOptions();state.asciiCues=d.edit.asciiCues||Array(8).fill(false);state.retroOptions=validRetroOptions(d.edit.retroOptions)?d.edit.retroOptions:defaultRetroOptions();state.retroCues=Array.isArray(d.edit.retroCues)&&d.edit.retroCues.length===8&&d.edit.retroCues.every(validRetroCue)?d.edit.retroCues:Array(8).fill('none');state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
  try{if(!location.hash)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
  d.mix.forEach((v,i)=>{Object.assign(sources[i],{bpm:v.bpm,volume:v.volume,mute:v.mute,solo:v.solo});if(videoDecks[i])videoDecks[i].manualTempo=v.manual});
  const route=state.tempoSource;setMasterBpm(d.bpm,-1);state.tempoSource=route;
@@ -3239,7 +3245,7 @@ const boundedLabel=(v,n)=>v==null||(typeof v==='string'&&v.length<=n);
 const deck=v=>v===null||v==='file'||validAgentRef(v)||(v?.kind==='youtube'&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,1e8)&&boundedLabel(v.title,100)&&boundedLabel(v.detail,120));
 function validSessionFx(f){
  return f&&f.audio&&['reverb','delay','saturation'].every(k=>int(f.audio[k],0,100))&&(f.audio.masterChain==null||['off','tame','aggro'].includes(f.audio.masterChain))&&f.visual&&
-   ['enabled','blur','strobe'].every(k=>bool(f.visual[k]))&&(f.visual.ascii==null||bool(f.visual.ascii))&&['On-beat','Continuous'].includes(f.visual.timing)&&
+   ['enabled','blur','strobe'].every(k=>bool(f.visual[k]))&&(f.visual.ascii==null||bool(f.visual.ascii))&&(f.visual.crt==null||bool(f.visual.crt))&&(f.visual.vhs==null||bool(f.visual.vhs))&&['On-beat','Continuous'].includes(f.visual.timing)&&
    ['Every beat','Every 2 beats','Every 4 beats'].includes(f.visual.rate);
 }
 function validCueBankEntry(x){
@@ -3256,7 +3262,7 @@ function check(d,kind){
  !list(d.mutes,16,bool)||(d.laneSolos!=null&&!list(d.laneSolos,16,bool))||(d.masterSteps!=null&&!list(d.masterSteps,d.grid[0].length,masterStepValid))||!list(d.sampleMute,6,bool)||
  (d.videoLayers!=null&&!validVideoLayers(d.videoLayers))||(d.lanePaints!=null&&!list(d.lanePaints,16,v=>v===null||Boolean(v)&&cell(v)))||
  (d.alignment!=null&&!validAlignment(d.alignment))||(d.cueGains!=null&&!validCueVolumeData(d.cueGains))||(d.lanePresetLocks!=null&&!list(d.lanePresetLocks,16,bool))||(d.grooves!=null&&!validGrooves(d.grooves))||(d.groovePhase!=null&&!int(d.groovePhase,0,15))||
- (d.textOpacity!=null&&!list(d.textOpacity,8,v=>int(v,0,100)))||(d.textCues!=null&&!list(d.textCues,8,validTextCue))||(d.imageCues!=null&&!list(d.imageCues,8,validImageCue))||(d.geometryCues!=null&&!validGeometryCues(d.geometryCues))||(d.asciiOptions!=null&&!validAsciiOptions(d.asciiOptions))||(d.asciiCues!=null&&!list(d.asciiCues,8,bool))||
+ (d.textOpacity!=null&&!list(d.textOpacity,8,v=>int(v,0,100)))||(d.textCues!=null&&!list(d.textCues,8,validTextCue))||(d.imageCues!=null&&!list(d.imageCues,8,validImageCue))||(d.geometryCues!=null&&!validGeometryCues(d.geometryCues))||(d.asciiOptions!=null&&!validAsciiOptions(d.asciiOptions))||(d.asciiCues!=null&&!list(d.asciiCues,8,bool))||(d.retroOptions!=null&&!validRetroOptions(d.retroOptions))||(d.retroCues!=null&&!list(d.retroCues,8,validRetroCue))||
  (d.audioCues!=null&&(![legacySoundCount,16,audioLetters.length].includes(d.audioCues.length)||!list(d.audioCues,d.audioCues.length,row=>(row?.length===4||row?.length===audioCueCount)&&list(row,row.length,v=>num(v,0,43200)))))||
  (d.loopMix!=null&&(![2,10,loopLetters.length].includes(d.loopMix.length)||!list(d.loopMix,d.loopMix.length,m=>m&&num(m.bpm,30,300)&&num(m.volume,0,100)&&bool(m.mute)&&(m.solo==null||bool(m.solo)))))||
  (d.soundModes!=null&&(![8,16,audioLetters.length].includes(d.soundModes.length)||!list(d.soundModes,d.soundModes.length,m=>m&&bool(m.loop)&&bool(m.stretch)&&num(m.bpm,30,300))))||
@@ -3286,7 +3292,7 @@ function capture(type='session'){
  if(state.textCues.some((v,i)=>v!==defaultTextCues()[i]))d.textCues=state.textCues.slice();
  if(state.textOpacity.some(v=>v!==100))d.textOpacity=state.textOpacity.slice();
  d.imageCues=state.imageCues.map(v=>v?{...v}:null);
- if(state.geometryCues.some(Boolean))d.geometryCues=state.geometryCues;if(JSON.stringify(state.asciiOptions)!==JSON.stringify(defaultAsciiOptions()))d.asciiOptions=state.asciiOptions;if(state.asciiCues.some(Boolean))d.asciiCues=state.asciiCues;
+ if(state.geometryCues.some(Boolean))d.geometryCues=state.geometryCues;if(JSON.stringify(state.asciiOptions)!==JSON.stringify(defaultAsciiOptions()))d.asciiOptions=state.asciiOptions;if(state.asciiCues.some(Boolean))d.asciiCues=state.asciiCues;if(JSON.stringify(state.retroOptions)!==JSON.stringify(defaultRetroOptions()))d.retroOptions=state.retroOptions;if(state.retroCues.some(v=>v!=='none'))d.retroCues=state.retroCues;
  if(state.masterSteps.some(Boolean))d.masterSteps=state.masterSteps;
  if(state.lanePaints.some(Boolean))d.lanePaints=state.lanePaints;
  if(state.lanePresetLocks.some(Boolean))d.lanePresetLocks=state.lanePresetLocks;
@@ -3325,7 +3331,7 @@ function capture(type='session'){
   if(levels.some(level=>level!==DEFAULT_VIDEO_VOLUME))d.videoVolume=levels;
   d.mix=sources.map((s,i)=>({vol:levels[i],bpm:s.bpm,mute:!!s.mute,solo:!!s.solo}));
   d.chains=legacyChains;
-  d.fx={audio:{...masterEffectAmounts},visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,ascii:liveVfx.ascii,timing:vfxTiming.value,rate:vfxRate.value}};
+  d.fx={audio:{...masterEffectAmounts},visual:{enabled:liveVfx.enabled,blur:liveVfx.blur,strobe:liveVfx.strobe,ascii:liveVfx.ascii,crt:liveVfx.crt,vhs:liveVfx.vhs,timing:vfxTiming.value,rate:vfxRate.value}};
   d.output={fourUp:!!state.layout,solo:!!state.solo,source:state.source};
   if(arrangement.sets.length){
    d.arrangement=arrangement;
@@ -3369,7 +3375,7 @@ function restoreSessionPads(d,missing){
 function apply(d,label){
  activeLocalProject=null;localProjectButtons();
  const full=d.type==='session',missing=[];
- stop();resetEditHistory();state.textCues=d.textCues?.slice()||defaultTextCues();state.textOpacity=d.textOpacity?.slice()||Array(8).fill(100);state.imageCues=d.imageCues?.map(v=>v?{...v}:null)||(d.grid.some(row=>row.some(v=>imageCue(v)))?Array(8).fill(null):defaultAnimalCues());state.geometryCues=d.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.asciiOptions)?d.asciiOptions:defaultAsciiOptions();state.asciiCues=d.asciiCues||Array(8).fill(false);prepareImageCues();
+ stop();resetEditHistory();state.textCues=d.textCues?.slice()||defaultTextCues();state.textOpacity=d.textOpacity?.slice()||Array(8).fill(100);state.imageCues=d.imageCues?.map(v=>v?{...v}:null)||(d.grid.some(row=>row.some(v=>imageCue(v)))?Array(8).fill(null):defaultAnimalCues());state.geometryCues=d.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.asciiOptions)?d.asciiOptions:defaultAsciiOptions();state.asciiCues=d.asciiCues||Array(8).fill(false);state.retroOptions=validRetroOptions(d.retroOptions)?d.retroOptions:defaultRetroOptions();state.retroCues=Array.isArray(d.retroCues)&&d.retroCues.length===8&&d.retroCues.every(validRetroCue)?d.retroCues:Array(8).fill('none');prepareImageCues();
  if(full){
   restoreGroupVolumes(d.groupVolumes);
   restoreLoopFiles(d.loopFiles);
@@ -4468,7 +4474,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
 
 $('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">1–8</span> Select cue on the assigned sound or video<br><span class="key">Q W E R</span> Beat Lab front page: trigger Video 1–4 with the selected cue<br><span class="key">A S D F G H</span> Trigger sounds A–F<br><span class="key">Z X</span> Start or stop Loops G and H<br><span class="key">Lane letters</span> Full Studio: trigger the assigned lane. Click a grid letter to remap it. A ⇧ label means hold Shift.<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Ctrl / ⌘ + Shift + Z · Ctrl + Y</span> Redo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
 $('mode').onclick=()=>{state.simple=!state.simple;$('app').classList.toggle('simple',state.simple);$('mode').textContent=state.simple?'Quick ▾':'Studio ▾';if(state.simple)switchView('perform');else switchView('sequence')};
-const liveVfx={enabled:false,blur:false,strobe:false,ascii:false,armed:false,lastPulse:-Infinity};
+const liveVfx={enabled:false,blur:false,strobe:false,ascii:false,crt:false,vhs:false,armed:false,lastPulse:-Infinity};
 const continuousVfx=new Map(), beatVfx=new Map(), styledVfx=new Set();
 const vfxTiming=document.querySelector('[aria-label="Strobe timing"]');
 const vfxRate=document.querySelector('[aria-label="Strobe rate"]');
@@ -4480,6 +4486,7 @@ function vfxFilter(dim=false){
  return blur+(dim?'brightness(.60)':'brightness(1)');
 }
 function applyLiveVfx(){
+ refreshRetro();
  const media=liveVfxMedia(), active=new Set(media);
  const moving=!lowFiEnabled()&&liveVfx.enabled&&liveVfx.strobe&&liveVfx.armed&&!reduceVfxMotion.matches&&!state.blackout;
  const continuous=moving&&vfxTiming.value==='Continuous';
@@ -4513,7 +4520,7 @@ function pulseLiveVfx(step){
 function updateVfxButtons(){
  $('allFx').classList.toggle('active',liveVfx.enabled);
  $('allFx').setAttribute('aria-pressed',String(liveVfx.enabled));
- $('allFx').textContent=liveVfx.enabled?'VFX On':'VFX Off';$('rdVfxPanel')?.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur||liveVfx.ascii));
+ $('allFx').textContent=liveVfx.enabled?'VFX On':'VFX Off';$('rdVfxPanel')?.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur||liveVfx.ascii||liveVfx.crt||liveVfx.vhs));
  document.querySelectorAll('[data-fx]').forEach(b=>{
    const selected=liveVfx[b.dataset.fx.toLowerCase()];
    b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));
@@ -4522,12 +4529,14 @@ function updateVfxButtons(){
 }
 document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{
  const key=b.dataset.fx.toLowerCase();
+ checkpoint();
  liveVfx[key]=!liveVfx.enabled||!liveVfx[key];
  if(liveVfx[key]){liveVfx.enabled=true;liveVfx.armed=true;}
- updateVfxButtons();
+ updateVfxButtons();window.ripperDraft?.changed();
 });
-$('allFx').onclick=()=>{liveVfx.enabled=!liveVfx.enabled;liveVfx.armed=liveVfx.enabled;updateVfxButtons()};
+$('allFx').onclick=()=>{checkpoint();liveVfx.enabled=!liveVfx.enabled;liveVfx.armed=liveVfx.enabled;updateVfxButtons();window.ripperDraft?.changed()};
 $('asciiSettings').onclick=openAsciiSettings;
+$('retroSettings').onclick=openRetroSettings;
 $('fxSettings').onclick=()=>{switchView('mixer');$('masterEffectStatus').parentElement.scrollIntoView({block:'nearest'})};
 vfxTiming.onchange=refreshLiveVfx;
 vfxRate.onchange=refreshLiveVfx;
@@ -4652,7 +4661,7 @@ function openLaneSource(lane){
    '<div class="ripper-route-picker"><section class="route-group"><h4>◈ Visual instruments &amp; master effects</h4><div class="route-grid">'+
    '<button type="button" class="route-tile" style="--slot-accent:#aab0ff" id="lanePickMasterFx" aria-pressed="'+Boolean(fx)+'"><b>FX</b><span>Master FX<small>Process the master mix</small></span></button>'+
    '<button type="button" class="route-tile" style="--slot-accent:#e8f5a1" id="lanePickText" aria-pressed="'+Boolean(textCue(brush))+'"><b>TXT</b><span>Text<small>8 text cues</small></span></button>'+
-   '<button type="button" class="route-tile" style="--slot-accent:#d6acf7" id="lanePickVisualFx" aria-pressed="'+Boolean(visualFxCue(brush))+'"><b>VFX</b><span>3D / vector / ASCII FX<small>8 assignable visual cues</small></span></button>'+
+   '<button type="button" class="route-tile" style="--slot-accent:#d6acf7" id="lanePickVisualFx" aria-pressed="'+Boolean(visualFxCue(brush))+'"><b>VFX</b><span>3D / vector / ASCII / retro FX<small>8 assignable visual cues</small></span></button>'+
    '<button type="button" class="route-tile" style="--slot-accent:#bce9ff" id="lanePickImage" aria-pressed="'+Boolean(imageCue(brush))+'"><b>IMG</b><span>Image<small>8 image cues</small></span></button></div></section>'+
    '<section class="route-group"><h4>▶ Video sources · V1–4</h4><div class="route-grid">'+sources.map((v,i)=>'<button type="button" class="route-tile" style="--slot-accent:'+color(i)+'" data-pick-lane-video="'+i+'" aria-pressed="'+(!fx&&!chosen&&!visualCue(brush)&&state.assign[lane]===i)+'"><b>V'+(i+1)+'</b><span>'+catalogEscape(v.name)+'<small>'+(videoDecks[i]?.kind==='youtube'?'YouTube':videoDecks[i]?'Video / media':'Empty')+'</small></span></button>').join('')+'</div></section>'+
    [0,6].map((first,g)=>'<section class="route-group"><h4>'+(g?'▤ Media pads G–X':'♪ Media pads A–F')+'</h4><div class="route-grid">'+[...audioLetters].slice(first,g?24:6).map((letter,j)=>{
@@ -4953,6 +4962,76 @@ function openAsciiSettings(){
  field('charset','Character set','select',Object.keys(asciiCharsets).map(v=>[v,v]));field('custom','Custom set (low to high density)','text');field('density','Columns / character density','range',[16,160,1]);field('contrast','Contrast','range',[25,300,1]);field('brightness','Brightness','range',[-100,100,1]);field('invert','Invert glyph density','checkbox');field('mode','Glyph color mode','select',[['mono','Monochrome'],['color','Source color']]);field('color','Mono glyph color','color');field('background','Background','select',[['solid','Solid'],['transparent','Transparent']]);field('bgColor','Background color','color');field('opacity','Effect opacity %','range',[0,100,1]);field('rate','Maximum FPS','select',[[12,'12'],[15,'15'],[24,'24'],[30,'30']]);$('asciiReset').onclick=()=>{checkpoint();state.asciiOptions=defaultAsciiOptions();window.ripperDraft?.changed();openAsciiSettings();};
 }
 window.addEventListener('DOMContentLoaded',()=>{if(!asciiRAF)asciiRAF=requestAnimationFrame(tickAscii);});
+
+// Transparent analogue texture: no video pixel access, including embedded streams.
+const retroLayers=new WeakMap(),retroTextures=new Map();
+let retroTimer=0;
+function retroModes(){
+ const cue=activeVisualFx?state.retroCues[activeVisualFx.cue-1]:'none';
+ return {crt:(liveVfx.enabled&&liveVfx.crt)||cue==='crt'||cue==='both',vhs:(liveVfx.enabled&&liveVfx.vhs)||cue==='vhs'||cue==='both'};
+}
+function retroTexture(w,h,m,o){
+ const key=JSON.stringify([w,h,m,o]);if(retroTextures.has(key))return retroTextures.get(key);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ const unit=Math.max(1,h/480),a=o.amount/100;
+ if(m.crt){
+  const pitch=Math.max(2,Math.round(o.lineSize*unit));g.fillStyle='rgba(0,0,0,'+(.65*o.scanlines/100*a)+')';
+  for(let y=pitch-1;y<h;y+=pitch)g.fillRect(0,y,w,Math.max(1,Math.floor(pitch/3)));
+  if(o.grille){const rgb=['255,30,30','30,255,90','30,105,255'];for(let x=0;x<w;x++){g.fillStyle='rgba('+rgb[x%3]+','+(.20*o.grille/100*a)+')';g.fillRect(x,0,1,h);}}
+  const edge=g.createRadialGradient(w/2,h/2,h*.2,w/2,h/2,Math.hypot(w/2,h/2));edge.addColorStop(0,'transparent');edge.addColorStop(.64,'transparent');edge.addColorStop(1,'rgba(0,0,0,'+(.94*o.vignette/100*a)+')');g.fillStyle=edge;g.fillRect(0,0,w,h);
+  const glass=g.createLinearGradient(0,0,w,h);glass.addColorStop(0,'rgba(211,240,255,'+(.12*o.glass/100*a)+')');glass.addColorStop(.48,'transparent');glass.addColorStop(1,'rgba(40,70,100,'+(.05*o.glass/100*a)+')');g.fillStyle=glass;g.fillRect(0,0,w,h);
+  if(o.corners){g.fillStyle='rgba(0,0,0,'+a+')';g.beginPath();g.rect(0,0,w,h);g.roundRect?.(0,0,w,h,Math.min(w,h)*o.corners/250);if(g.roundRect)g.fill('evenodd');}
+ }
+ if(m.vhs){
+  let seed=2203;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296};
+  const im=g.getImageData(0,0,w,h),d=im.data;
+  // Sparse tape-grain overlay, alpha composited over the CRT texture.
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(rand()>.15)continue;const alpha=rand()*.30*o.noise/100*a,b=rand()<.5?0:255,old=d[i+3]/255,out=alpha+old*(1-alpha);if(out){for(let j=0;j<3;j++)d[i+j]=(b*alpha+d[i+j]*old*(1-alpha))/out;d[i+3]=out*255;}}
+  g.putImageData(im,0,0);
+  const tape=g.createLinearGradient(0,0,0,h);tape.addColorStop(0,'rgba(35,95,170,'+(.14*o.fade/100*a)+')');tape.addColorStop(.5,'transparent');tape.addColorStop(1,'rgba(167,30,100,'+(.16*o.fade/100*a)+')');g.fillStyle=tape;g.fillRect(0,0,w,h);
+  if(o.head){const band=h*.045;g.fillStyle='rgba(160,170,195,'+(.22*o.head/100*a)+')';g.fillRect(0,h-band,w,band);for(let y=h-band;y<h;y+=3){g.fillStyle='rgba(0,0,0,'+(.45*o.head/100*a)+')';g.fillRect(0,y,w,1);}}
+ }
+ if(retroTextures.size>=4)retroTextures.delete(retroTextures.keys().next().value);retroTextures.set(key,c);return c;
+}
+function drawRetro(g,x,y,w,h,now=performance.now()){
+ const m=retroModes(),o=state.retroOptions;if(!(m.crt||m.vhs)||!o.amount||state.blackout||w<1||h<1)return;
+ const scale=Math.min(1,(lowFiEnabled()?480:960)/w,(lowFiEnabled()?270:540)/h),tw=Math.max(1,Math.round(w*scale)),th=Math.max(1,Math.round(h*scale));
+ g.save();g.drawImage(retroTexture(tw,th,m,o),x,y,w,h);
+ if(m.vhs&&o.tracking){
+  const moving=o.motion&&!lowFiEnabled()&&!visualFxStill(),p=moving?(now%9000)/9000:.78,bandY=y+h*p,bandH=Math.max(3,h*.045);
+  const band=g.createLinearGradient(0,bandY-bandH,0,bandY+bandH);
+  const a=o.tracking/100*o.amount/100;band.addColorStop(0,'transparent');band.addColorStop(.45,'rgba(214,231,247,'+(.23*a)+')');band.addColorStop(.52,'rgba(44,55,80,'+(.30*a)+')');band.addColorStop(1,'transparent');
+  g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle=band;g.fillRect(x,bandY-bandH,w,bandH*2);
+  g.fillStyle='rgba(230,235,255,'+(.25*a)+')';g.fillRect(x+w*.12,bandY,w*.66,Math.max(1,h/450));
+ }
+ if(m.vhs&&o.osd){g.fillStyle='rgba(230,240,238,'+(.8*o.amount/100)+')';g.font='bold '+Math.max(11,Math.floor(h*.043))+'px monospace';g.textBaseline='top';g.fillText('▶ PLAY  SP',x+w*.05,y+h*.055);}
+ g.restore();
+}
+function refreshRetro(){
+ const modes=retroModes(),o=state.retroOptions,active=(modes.crt||modes.vhs)&&!!o.amount&&!state.blackout;
+ for(const m of textMonitors()){
+  let rec=retroLayers.get(m);
+  if(!active||m.classList.contains('blackout')||!m.clientWidth||!m.clientHeight){if(rec){rec.canvas.remove();retroLayers.delete(m)}continue}
+  if(!rec||!rec.canvas.isConnected){const c=m.ownerDocument.createElement('canvas');c.dataset.ripperRetro='';c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:49;';m.append(c);rec={canvas:c,key:''};retroLayers.set(m,rec)}
+  const c=rec.canvas,s=Math.min(1,(lowFiEnabled()?480:960)/m.clientWidth,(lowFiEnabled()?270:540)/m.clientHeight);
+  const w=Math.max(1,Math.round(m.clientWidth*s)),h=Math.max(1,Math.round(m.clientHeight*s)),moving=modes.vhs&&o.tracking&&o.motion&&!visualFxStill()&&!lowFiEnabled();
+  const key=JSON.stringify([w,h,modes,o,moving?Math.floor(performance.now()/90):0]);
+  if(key!==rec.key){rec.key=key;if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;const g=c.getContext('2d');g.clearRect(0,0,w,h);drawRetro(g,0,0,w,h)}
+ }
+ if(active&&!retroTimer)retroTimer=setInterval(refreshRetro,90);
+ else if(!active&&retroTimer){clearInterval(retroTimer);retroTimer=0;}
+}
+function openRetroSettings(){
+ dialog('CRT / VHS video FX','<p class="tiny muted">Transparent analogue video layer over all sources, including embedded video. No source pixels are read. Turn CRT and VHS on separately or together.</p><div class="row" style="flex-wrap:wrap" id="retroPresets"></div><div id="retroForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-top:12px"></div>');
+ const presets={ '90s TV':{amount:85,scanlines:65,lineSize:3,grille:32,vignette:65,glass:32,corners:16},'Arcade CRT':{amount:100,scanlines:90,lineSize:4,grille:68,vignette:78,glass:15,corners:20},'Rental VHS':{amount:100,noise:90,tracking:75,head:70,fade:65,osd:true},'Broken broadcast':{amount:100,scanlines:77,grille:28,noise:100,tracking:100,head:95,fade:80,osd:true},'Reset':{}};
+ for(const [name,v] of Object.entries(presets)){const b=document.createElement('button');b.textContent=name;b.className='small';b.onclick=()=>{checkpoint();state.retroOptions={...defaultRetroOptions(),...v};if(name!=='Reset'){liveVfx.enabled=true;liveVfx.crt=name!=='Rental VHS';liveVfx.vhs=['Rental VHS','Broken broadcast'].includes(name);updateVfxButtons()}refreshRetro();window.ripperDraft?.changed();openRetroSettings()};$('retroPresets').append(b)}
+ const form=$('retroForm');for(const [k,label,max,min] of [['amount','Overall intensity',100,0],['scanlines','CRT scanlines',100,0],['lineSize','Scanline spacing',8,2],['grille','RGB phosphor grille',100,0],['vignette','CRT edge darkening',100,0],['glass','Glass reflection',100,0],['corners','Rounded screen corners',35,0],['noise','VHS grain',100,0],['tracking','VHS tracking band',100,0],['head','VHS head-switch noise',100,0],['fade','Tape colour cast',100,0],['motion','Moving tracking band'],['osd','VHS PLAY / SP display']]){
+  const l=document.createElement('label'),e=document.createElement('input');l.style.cssText='display:flex;flex-direction:column;gap:4px';l.textContent=label;e.setAttribute('aria-label',label);
+  if(max==null){e.type='checkbox';e.checked=state.retroOptions[k];e.onchange=()=>{checkpoint();state.retroOptions={...state.retroOptions,[k]:e.checked};refreshRetro();window.ripperDraft?.changed()};}
+  else {e.type='range';e.min=min;e.max=max;e.step=1;e.value=state.retroOptions[k];const val=document.createElement('span');val.textContent=e.value;l.append(val);let started=false;e.oninput=()=>{if(!started){checkpoint();started=true}val.textContent=e.value;state.retroOptions={...state.retroOptions,[k]:+e.value};refreshRetro()};e.onchange=()=>{started=false;window.ripperDraft?.changed()};}
+  l.append(e);form.append(l);
+ }
+}
 
 function pauseLayerEntry(entry){
  if(Number.isInteger(entry.slot)&&letterYTPlayers.get(entry.slot)===entry){stopLetterYT(entry.slot);return;}
@@ -6304,7 +6383,7 @@ function restoreSessionEffects(f){
  for(const el of document.querySelectorAll('[data-master-effect]'))el.value=String(masterEffectAmounts[el.dataset.masterEffect]);
  masterFxStatus(hasMasterEffects()?'Audio effects loaded. Press Play to hear them.':'');
  applyMasterParameters(true);
- Object.assign(liveVfx,{enabled:f?.visual.enabled??false,blur:f?.visual.blur??false,strobe:f?.visual.strobe??false,ascii:f?.visual.ascii??false,armed:false,lastPulse:-Infinity});
+ Object.assign(liveVfx,{enabled:f?.visual.enabled??false,blur:f?.visual.blur??false,strobe:f?.visual.strobe??false,ascii:f?.visual.ascii??false,crt:f?.visual.crt??false,vhs:f?.visual.vhs??false,armed:false,lastPulse:-Infinity});
  vfxTiming.value=f?.visual.timing??'On-beat';vfxRate.value=f?.visual.rate??'Every beat';
  updateVfxButtons();
 }
@@ -10094,6 +10173,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const previousMount=brand.mount,previousPaint=brand.paint;
   brand.mount=function(m){previousMount.call(this,m);mountTextCue(m);mountImageCue(m);};
   brand.paint=function(g,m,x,y,w,h){
+   if(!m.classList.contains('blackout'))drawRetro(g,x,y,w,h);
    drawImageCue(g,m,x,y,w,h);
    if(activeTextCue&&!m.classList.contains('blackout')){g.save();g.globalAlpha*=state.textOpacity[activeTextCue.cue-1]/100;drawTextCue(g,state.textCues[activeTextCue.cue-1],x,y,w,h);g.restore();}
    if(activeVisualFx&&!m.classList.contains('blackout'))drawVisualFx(g,activeVisualFx.cue,x,y,w,h);
@@ -10262,7 +10342,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const strip=by('rlPanelStrip'),layout=by('rlPanel');if(strip&&layout)layout.append(strip);
  const vfxStrip=by('liveVfxStrip'),dock=by('rdDock');
  if(vfxStrip&&dock){const b=document.createElement('button');b.type='button';b.id='rdVfxPanel';b.textContent='VFX';b.title='Show or hide live video effects';b.setAttribute('aria-controls',vfxStrip.id);
-  const sync=()=>{b.setAttribute('aria-expanded',String(getComputedStyle(vfxStrip).display!=='none'));b.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur||liveVfx.ascii));};
+  const sync=()=>{b.setAttribute('aria-expanded',String(getComputedStyle(vfxStrip).display!=='none'));b.classList.toggle('active',liveVfx.enabled&&(liveVfx.strobe||liveVfx.blur||liveVfx.ascii||liveVfx.crt||liveVfx.vhs));};
   b.onclick=()=>{app.dataset.studioVfxPanel=getComputedStyle(vfxStrip).display==='none'?'open':'closed';sync();};
   by('rdClip')?.before(b);if(!b.parentNode)dock.append(b);new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['data-studio-view','data-studio-vfx-panel','class']});sync();
  }
