@@ -38,7 +38,21 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 <link rel="stylesheet" href="quick-mode.css">
 <link rel="stylesheet" href="ripper-themes.css">
 <link rel="stylesheet" href="agent-presets.css?v=variations">
-<style>.source-fader{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--muted)}.source-fader-controls{display:grid;justify-items:center;gap:3px}.source-fader-controls button{min-height:23px;min-width:28px;padding:0 6px}.source-bpm-fader{--source-bpm-position:65%;width:28px;height:58px;position:relative;cursor:ns-resize;touch-action:none;border-radius:4px}.source-bpm-fader:focus-visible{outline:2px solid var(--focus)}.source-bpm-fader::before{content:'';position:absolute;inset:4px 12px;border-radius:4px;background:var(--line)}.source-bpm-fader i{position:absolute;height:8px;left:4px;right:4px;top:clamp(0px,calc(var(--source-bpm-position) - 4px),50px);border-radius:3px;background:var(--focus);pointer-events:none}.source-bpm-fader[aria-disabled=true]{opacity:.4;cursor:default}</style>
+<style>
+.source-tempo-panel{margin:8px 0 12px;min-width:0}.source-tempo-panel .tempo-match-option{display:block;margin:0 0 8px}
+.source-fader{display:grid;grid-template-columns:minmax(74px,1fr) minmax(100px,1.35fr);gap:10px;align-items:stretch;margin:8px 0;color:var(--muted);min-width:0}
+.source-fader-controls{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:4px;min-width:0;border:1px solid #34393d;border-radius:4px;padding:8px;background:#101416}
+.source-fader-controls button{min-height:28px;padding:1px 5px;width:100%;font-size:13px;font-weight:700}
+.source-fader-axis{position:relative;display:grid;grid-template-columns:minmax(30px,1fr) minmax(32px,1fr);align-items:stretch;padding:0 2px;gap:3px;min-height:145px;flex:1}
+.source-bpm-fader{--source-bpm-position:50%;--bpm-limit-top:0%;--bpm-limit-bottom:100%;width:100%;height:100%;min-height:145px;position:relative;cursor:ns-resize;touch-action:none;border-radius:5px;border:1px solid #474e52;overflow:hidden;background:linear-gradient(to bottom,#343f4e 0 50%,#493632 50% 100%)}
+.source-bpm-fader:focus-visible{outline:2px solid #fff;outline-offset:2px}.source-bpm-fader::before{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,#191d21b8 0 var(--bpm-limit-top),transparent var(--bpm-limit-top) var(--bpm-limit-bottom),#191d21b8 var(--bpm-limit-bottom) 100%);pointer-events:none}
+.source-bpm-fader::after{content:'';position:absolute;top:50%;left:0;right:0;height:1px;background:#f0f3f5;pointer-events:none;opacity:.65}
+.source-bpm-fader i{position:absolute;height:10px;left:2px;right:2px;top:clamp(0px,calc(var(--source-bpm-position) - 5px),calc(100% - 10px));border-radius:2px;background:#ef3833;border:1px solid #ffaaa4;box-shadow:0 1px 5px #000;pointer-events:none;z-index:2}
+.source-bpm-fader[aria-disabled=true]{opacity:.55;cursor:default}.source-fader-scale{display:flex;flex-direction:column;justify-content:space-between;font:10px/1.2 ui-monospace,monospace;text-align:right;white-space:nowrap;position:relative}.source-fader-scale .scale-center{position:absolute;top:50%;right:0;transform:translateY(-50%);color:#fff;font-weight:750}.source-fader-controls small{font-size:10px;line-height:1.3;text-align:center;color:#c5c8ca}
+.tempo-dashboard{display:flex;min-width:0;container-type:inline-size;flex-direction:column;justify-content:space-between;border:1px solid #565b60;background:#101416;padding:10px;border-radius:4px;color:#cbd2d7;gap:8px}
+.tempo-dashboard label,.tempo-dashboard .tempo-metric small{display:block;font:10px/1.2 ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:#b8c2c7;font-weight:650}.tempo-edit{display:flex;align-items:baseline;gap:3px;min-width:0}.tempo-edit input[type=number]{display:block;width:100%;min-width:0;padding:3px 2px;border:none;border-bottom:1px solid #656c71;background:transparent;color:#fff;font-size:clamp(18px,25cqw,36px);font-weight:850;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;appearance:textfield;line-height:1.1}.tempo-edit input::-webkit-inner-spin-button,.tempo-edit input::-webkit-outer-spin-button{appearance:none}.tempo-edit input:disabled{color:#aab1b5}.tempo-edit span{font-size:10px;font-weight:700;white-space:nowrap}.tempo-dashboard .tempo-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tempo-metric{min-width:0}.tempo-metric strong{display:block;font:750 clamp(12px,12cqw,24px)/1.1 ui-monospace,monospace;color:#f5f5f5;white-space:nowrap;overflow-wrap:normal;letter-spacing:-.04em}.tempo-dashboard .tempo-metric[data-meter=actual] strong{color:#ff6962}.tempo-dashboard[data-tempo-mismatch=true] .tempo-metric[data-meter=actual] strong{color:#ffbd66}.tempo-dashboard .tempo-status{font-size:10px;line-height:1.35;color:#aab5bc;min-height:2.7em}.tempo-dashboard[data-tempo-mismatch=true] .tempo-status{color:#ffbd66}.tempo-dashboard .bpm-scale{display:flex;gap:4px}.tempo-dashboard .bpm-scale button{flex:1;font-size:12px;min-height:25px;padding:0 4px}
+@media (max-width:560px){.source-fader{gap:6px;grid-template-columns:minmax(64px,.85fr) minmax(92px,1.15fr)}.tempo-dashboard{padding:7px}.source-fader-controls{padding:5px}.tempo-edit input[type=number]{font-size:clamp(18px,25cqw,32px)}}
+</style>
 <style>.cue-preview-toggle{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}.cue-actions .cue-preview-toggle input{width:auto;height:auto;accent-color:var(--focus);margin:0}.cue-card[data-previewing] #marker{box-shadow:0 0 7px var(--deck)}</style>
 <style>.startup-sound{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;padding:8px 14px;background:var(--panel2);color:var(--txt);border-bottom:1px solid var(--line);font-size:.875rem;flex:none}.startup-sound button{min-height:32px}</style>
 <style>
@@ -2434,7 +2448,7 @@ function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v=
 
 function field(label,html){return '<div class="field"><span class="label">'+label+'</span>'+html+'</div>'}
 function renderInspector(){document.querySelectorAll('[data-ins]').forEach(b=>b.classList.toggle('active',b.dataset.ins===state.ins));let s=sources[state.source],r=state.lane,c=state.step;let badge=state.ins==='source'?'SOURCE 0'+(state.source+1):state.ins==='step'?'STEP '+String(c+1).padStart(2,'0'):'LANE '+laneKeys[r];$('insBadge').textContent=badge;
-if(state.ins==='source'){$('inspector').innerHTML='<div class="detail-title" style="color:'+color(state.source)+'">'+catalogEscape(s.name)+'</div><div class="detail-sub">'+catalogEscape(s.detail)+' · Video source 0'+(state.source+1)+'</div>'+field('Source BPM',ytTempoOption(state.source)+'<input type="number" id="srcBpm" data-source-bpm="'+state.source+'" value="'+sourceBpmDisplay(state.source)+'" min="30" max="300" step="0.1" aria-label="Video '+(state.source+1)+' source BPM">'+bpmScaleMarkup(state.source)+sourceBpmFader(state.source))+rateReadout(state.source)+(videoDecks[state.source]?.kind==='file'?'<button type="button" class="small" id="srcLoopFit">Video Loop Fit</button>':'')+field('Role','<select><option>Music</option><option>Speech</option><option>Visual</option></select>')+videoVolumeFader(state.source)+field('Tempo master','<select id="syncMaster"><option>Sequencer</option><option>Video 1</option><option>Video 2</option><option>Video 3</option><option>Video 4</option></select><p class="tiny muted">Speed = Master BPM ÷ Source BPM. Halving Source BPM requests a faster clip; doubling it requests a slower clip. Edit Master BPM to return to the sequencer clock.</p>')+'<div class="field-actions"><button onclick="actions.randomCue()">Random cues</button><button onclick="actions.load()">Replace media</button></div>';$('srcBpm').onchange=e=>editTempo(state.source,e.target);if($('srcLoopFit'))$('srcLoopFit').onclick=()=>openVideoLoopFit(state.source);$('syncMaster').selectedIndex=state.tempoSource+1;$('syncMaster').onchange=e=>setMasterBpm(getMasterBpm(),e.target.selectedIndex-1);renderTempoRates(state.source);return}
+if(state.ins==='source'){$('inspector').innerHTML='<div class="detail-title" style="color:'+color(state.source)+'">'+catalogEscape(s.name)+'</div><div class="detail-sub">'+catalogEscape(s.detail)+' · Video source 0'+(state.source+1)+'</div>'+field('Source BPM',sourceTempoPanel(state.source,true))+rateReadout(state.source)+(videoDecks[state.source]?.kind==='file'?'<button type="button" class="small" id="srcLoopFit">Video Loop Fit</button>':'')+field('Role','<select><option>Music</option><option>Speech</option><option>Visual</option></select>')+videoVolumeFader(state.source)+field('Tempo master','<select id="syncMaster"><option>Sequencer</option><option>Video 1</option><option>Video 2</option><option>Video 3</option><option>Video 4</option></select><p class="tiny muted">Speed = Master BPM ÷ Source BPM. Halving Source BPM requests a faster clip; doubling it requests a slower clip. Edit Master BPM to return to the sequencer clock.</p>')+'<div class="field-actions"><button onclick="actions.randomCue()">Random cues</button><button onclick="actions.load()">Replace media</button></div>';$('srcBpm').onchange=e=>editTempo(state.source,e.target);if($('srcLoopFit'))$('srcLoopFit').onclick=()=>openVideoLoopFit(state.source);$('syncMaster').selectedIndex=state.tempoSource+1;$('syncMaster').onchange=e=>setMasterBpm(getMasterBpm(),e.target.selectedIndex-1);renderTempoRates(state.source);return}
 if(editorVisualFx()){
  const n=editorVisualFx();$('inspector').innerHTML='<div class="detail-title" style="color:#d6acf7">3D FX instrument</div><div class="detail-sub">'+catalogEscape(visualFxName(n))+' · Lane '+laneKeys[r]+'</div>'+field('Visual only','<p>Projected geometry follows the beat. Low-Fi and reduced motion freeze motion without changing audio.</p>')+'<div class="field-actions"><button id="visualFxLaneChange" type="button">Change source</button><button id="visualFxLaneAudition" type="button">▷ Preview</button></div>'+(state.ins==='step'?'<button type="button" id="visualFxStepErase">Delete step</button>':'');
  $('visualFxLaneChange').onclick=()=>openLaneSource(r);$('visualFxLaneAudition').onclick=()=>previewVisualFx(r,n);if($('visualFxStepErase'))$('visualFxStepErase').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll();};return;
@@ -2572,7 +2586,7 @@ function renderMix(){
      return '<div class="channel" style="border-top:2px solid '+(isVideo?color(i):'#d4a373')+'"><div class="label">'+(isVideo?'SOURCE 0'+(i+1):'SAMPLE '+String.fromCharCode(65+i))+'</div><div class="name" title="'+name+'">'+name+'</div>'+
      (isVideo?videoVolumeFader(i):'<input type="range" min="0" max="100" value="'+vol+'" aria-label="'+kind+' '+(i+1)+' volume" data-vol-kind="'+kind+'" data-vol-index="'+i+'">')+
      '<div class="controls"><button class="small '+(muted?'active':'')+'" aria-pressed="'+Boolean(muted)+'" title="Mute '+kind+' '+(i+1)+'" data-mix-mute="'+i+'">M</button><button class="small '+(solo?'active':'')+'" aria-pressed="'+Boolean(solo)+'" title="Solo '+kind+' '+(i+1)+'" data-mix-solo="'+i+'">S</button></div>'+
-     (isVideo?'<div class="field" style="margin:10px 0 0"><label class="label">Source tempo <input type="number" min="30" max="300" step="0.1" data-tempo="'+i+'" data-source-bpm="'+i+'" value="'+sourceBpmDisplay(i)+'" aria-label="Video '+(i+1)+' source BPM"></label>'+bpmScaleMarkup(i)+ytTempoOption(i)+sourceBpmFader(i)+'</div>'+rateReadout(i)+'':'')+'</div>';
+     (isVideo?'<div class="field" style="margin:10px 0 0"><span class="label">Source tempo</span>'+sourceTempoPanel(i,false)+'</div>'+rateReadout(i)+'':'')+'</div>';
    }).join('');
    $(target).querySelectorAll('[data-vol-index]').forEach(x=>x.oninput=()=>{
      const i=+x.dataset.volIndex;state.sampleVolume[i]=+x.value;syncAudioBank();
@@ -4767,11 +4781,17 @@ $('performFull').onclick=()=>expandMonitor('perform');
 function bpmScaleMarkup(i){
   return '<span class="bpm-scale"><button type="button" class="small" data-bpm-factor=".5" data-bpm-index="'+i+'" title="Halve Video '+(i+1)+' source BPM" aria-label="Halve Video '+(i+1)+' source BPM">½</button><button type="button" class="small" data-bpm-factor="2" data-bpm-index="'+i+'" title="Double Video '+(i+1)+' source BPM" aria-label="Double Video '+(i+1)+' source BPM">2×</button></span>';
 }
-function sourceBpmFader(i){
+// Two equal visual halves around 1× (source equals master). The ends are the
+// editable 30–300 BPM bounds; the darker mask shows unsupported speed range.
+function bpmFaderPosition(bpm,master){
+ const center=Math.max(30,Math.min(300,master)),v=Math.max(30,Math.min(300,bpm));
+ if(v===center)return 50;
+ return v>center?50-50*(v-center)/Math.max(1,300-center):50+50*(center-v)/Math.max(1,center-30);
+}
+function sourceTempoPanel(i,inspector=false){
  const label='Video '+(i+1)+' source BPM',v=sourceBpmDisplay(i);
- return '<div class="source-fader"><div class="source-fader-controls"><button type="button" class="small" data-source-bpm-nudge="1" data-bpm-index="'+i+'" aria-label="Increase '+label+'">▴</button>'+
- '<div class="source-bpm-fader" tabindex="0" role="slider" aria-orientation="vertical" aria-label="'+label+' fader" aria-valuemin="30" aria-valuemax="300" aria-valuenow="'+v+'" data-source-bpm-fader="'+i+'"><i aria-hidden="true"></i></div>'+
- '<button type="button" class="small" data-source-bpm-nudge="-1" data-bpm-index="'+i+'" aria-label="Decrease '+label+'">▾</button></div><small>↑↓ 1 BPM<br>Alt: 0.1 BPM</small></div>';
+ const metric=(key,name)=>'<div class="tempo-metric" data-meter="'+key+'"><small>'+name+'</small><strong data-tempo-value="'+key+'">—</strong></div>';
+ return '<div class="source-tempo-panel">'+ytTempoOption(i)+'<div class="source-fader"><div class="source-fader-controls"><button type="button" class="small" data-source-bpm-nudge="1" data-bpm-index="'+i+'" aria-label="Increase '+label+'">▲ +</button><div class="source-fader-axis"><div class="source-fader-scale" aria-hidden="true"><span>300</span><span class="scale-center" data-bpm-master="'+i+'">'+getMasterBpm()+'</span><span>30</span></div><div class="source-bpm-fader" tabindex="0" role="slider" aria-orientation="vertical" aria-label="'+label+' fader" aria-valuemin="30" aria-valuemax="300" aria-valuenow="'+v+'" data-source-bpm-fader="'+i+'"><i aria-hidden="true"></i></div></div><button type="button" class="small" data-source-bpm-nudge="-1" data-bpm-index="'+i+'" aria-label="Decrease '+label+'">▼ −</button><small>↑↓ 1 BPM<br>Shift / Alt: 0.1</small></div><div class="tempo-dashboard" data-tempo-dashboard="'+i+'"><div><label for="'+(inspector?'srcBpm':'mixBpm'+i)+'">Source BPM</label><div class="tempo-edit"><input type="number" id="'+(inspector?'srcBpm':'mixBpm'+i)+'" '+(inspector?'':'data-tempo="'+i+'" ')+'data-source-bpm="'+i+'" value="'+v+'" min="30" max="300" step="0.1" aria-label="'+label+'"><span>BPM</span></div></div><div class="tempo-metrics">'+metric('master','Master BPM')+metric('effective','Effective BPM')+metric('requested','Target speed')+metric('actual','Actual speed')+'</div><div class="tempo-status" data-tempo-value="status" role="status">—</div>'+bpmScaleMarkup(i)+'</div></div></div>';
 }
 const dragSourceBpm=new WeakMap();
 function nudgeSourceBpm(i,amount){
@@ -4785,25 +4805,25 @@ document.addEventListener('keydown',e=>{
  const i=+(el.dataset.sourceBpmFader??el.dataset.sourceBpm);
  if(videoUsesOriginalSpeed(i))return;
  e.preventDefault();e.stopPropagation();
- nudgeSourceBpm(i,(e.key==='ArrowUp'?1:-1)*(e.altKey?.1:1));
+ nudgeSourceBpm(i,(e.key==='ArrowUp'?1:-1)*((e.altKey||e.shiftKey)?.1:1));
 });
 document.addEventListener('click',e=>{
  const el=e.target.closest?.('[data-source-bpm-nudge]');
- if(el)nudgeSourceBpm(+el.dataset.bpmIndex,+el.dataset.sourceBpmNudge*(e.altKey?.1:1));
+ if(el)nudgeSourceBpm(+el.dataset.bpmIndex,+el.dataset.sourceBpmNudge*((e.altKey||e.shiftKey)?.1:1));
 });
 document.addEventListener('pointerdown',e=>{
  const el=e.target.closest?.('[data-source-bpm-fader]');
  if(!el||e.button!==0||videoUsesOriginalSpeed(+el.dataset.sourceBpmFader))return;
  e.preventDefault();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);
- dragSourceBpm.set(el,{id:e.pointerId,y:e.clientY,carry:0,fine:e.altKey});
+ dragSourceBpm.set(el,{id:e.pointerId,y:e.clientY,carry:0,fine:e.altKey||e.shiftKey});
 });
 document.addEventListener('pointermove',e=>{
  const el=e.target.closest?.('[data-source-bpm-fader]'),d=el&&dragSourceBpm.get(el);
  if(!d||d.id!==e.pointerId)return;
- if(d.fine!==e.altKey){d.fine=e.altKey;d.carry=0}
+ const fine=e.altKey||e.shiftKey;if(d.fine!==fine){d.fine=fine;d.carry=0}
  d.carry+=d.y-e.clientY;d.y=e.clientY;
  const steps=Math.trunc(d.carry/3);
- if(steps){d.carry-=steps*3;nudgeSourceBpm(+el.dataset.sourceBpmFader,steps*(e.altKey?.1:1))}
+ if(steps){d.carry-=steps*3;nudgeSourceBpm(+el.dataset.sourceBpmFader,steps*((e.altKey||e.shiftKey)?.1:1))}
 });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,e=>{
  const el=e.target.closest?.('[data-source-bpm-fader]');if(el&&dragSourceBpm.get(el)?.id===e.pointerId)dragSourceBpm.delete(el);
@@ -4825,7 +4845,7 @@ function tempoRateText(i){
     return 'Speed '+speed(actual)+(Math.abs(actual-requested)>.001?' ('+speed(requested)+' requested)':'')+'. '+clock;
   }
   const monitor=activeMonitor();
-  const rec=media.players.get(monitor.id);
+  const rec=media.players.get(monitor?.id);
   if(!rec?.ready)return 'YouTube: '+speed(requested)+' requested. Open this video’s preview to check its speed. '+clock;
   const {actual,nearest}=youtubeRateInfo(rec,goal);
   if(actual==null||nearest==null)return 'YouTube: '+speed(requested)+' requested; player speed not confirmed. '+clock;
@@ -4848,8 +4868,8 @@ function youtubeRateInfo(rec,goal){
     const rates=Array.isArray(available)?available.filter(n=>Number.isFinite(n)&&n>0):[];
     const nearest=rates.length?rates.reduce((a,b)=>Math.abs(b-goal)<Math.abs(a-goal)||
       (Math.abs(b-goal)===Math.abs(a-goal)&&Math.abs(b-1)<Math.abs(a-1))?b:a):null;
-    return {actual,nearest};
-  }catch{return {actual:null,nearest:null}}
+    return {actual,nearest,rates};
+  }catch{return {actual:null,nearest:null,rates:[]}}
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-bpm-factor]');
@@ -4873,6 +4893,18 @@ function sourceBpmDisplay(i){return sources[i].bpm;}
 function ytTempoOption(i){
  return videoDecks[i]?'<label class="tiny muted" style="display:block;margin:4px 0"><input type="checkbox" data-yt-manual="'+i+'" '+(videoUsesOriginalSpeed(i)?'':'checked')+'> Manual source BPM · tempo-match video</label>':'';
 }
+function tempoDashboardData(i){
+ const master=getMasterBpm(),source=sourceBpmDisplay(i),item=videoDecks[i],fit=videoLoopFit(i),manual=!videoUsesOriginalSpeed(i),requested=fit?.requested??(manual?master/source:1);
+ let actual=null,rates=[],status='No media loaded',low=.25,high=4,mismatch=false;
+ if(item?.kind==='youtube'){
+  const rec=item.players.get(activeMonitor()?.id);if(rec?.ready){const info=youtubeRateInfo(rec,Math.max(.25,Math.min(4,requested)));actual=info.actual;rates=info.rates;}
+  if(rates.length){low=Math.min(...rates);high=Math.max(...rates);status='YouTube: discrete speeds';}else{low=high=null;status='YouTube speed not confirmed';}
+ }else if(item){actual=Number.isFinite(item.el.playbackRate)?item.el.playbackRate:null;status=fit?videoFitLabel(fit.bars)+' loop fit':manual?'Continuous speed':'Original speed · 1×';}
+ if(actual!=null&&Math.abs(actual-requested)>.001){mismatch=true;status=item?.kind==='youtube'?'Nearest supported / actual speed':'Speed limited';}
+ const n=v=>Number.isFinite(v)?Number(v.toFixed(1)).toString():'—',speed=v=>Number.isFinite(v)?Number(v.toFixed(2))+'×':'—';
+ const supported=low!=null&&high!=null,top=supported?bpmFaderPosition(master/low,master):0,bottom=supported?bpmFaderPosition(master/high,master):100;
+ return {master:n(master),effective:item&&manual&&actual!=null&&!fit?n(source*actual):'—',requested:item?speed(requested):'—',actual:speed(actual),status,mismatch,top,bottom};
+}
 function refreshYoutubeTempoUI(i){
  const follow=videoUsesOriginalSpeed(i);
  document.querySelectorAll('[data-source-bpm="'+i+'"]').forEach(el=>{
@@ -4886,8 +4918,9 @@ function refreshYoutubeTempoUI(i){
  document.querySelectorAll('[data-source-bpm-fader="'+i+'"]').forEach(el=>{
   const bpm=sourceBpmDisplay(i);el.setAttribute('aria-valuenow',String(bpm));
   el.setAttribute('aria-valuetext',bpm+' BPM');el.setAttribute('aria-disabled',String(follow));
-  el.tabIndex=follow?-1:0;el.style.setProperty('--source-bpm-position',((300-bpm)/270*100)+'%');
+  el.tabIndex=follow?-1:0;el.style.setProperty('--source-bpm-position',bpmFaderPosition(bpm,getMasterBpm())+'%');const d=tempoDashboardData(i);el.style.setProperty('--bpm-limit-top',d.top+'%');el.style.setProperty('--bpm-limit-bottom',d.bottom+'%');
  });
+ const d=tempoDashboardData(i);document.querySelectorAll('[data-bpm-master="'+i+'"]').forEach(el=>{if(el.textContent!==d.master)el.textContent=d.master;});document.querySelectorAll('[data-tempo-dashboard="'+i+'"]').forEach(el=>{el.dataset.tempoMismatch=String(d.mismatch);el.querySelectorAll('[data-tempo-value]').forEach(n=>{const value=d[n.dataset.tempoValue];if(n.textContent!==value)n.textContent=value;});});
  document.querySelectorAll('[data-yt-manual="'+i+'"]').forEach(el=>{if(el.checked===follow)el.checked=!follow;});
 }
 document.addEventListener('change',e=>{
