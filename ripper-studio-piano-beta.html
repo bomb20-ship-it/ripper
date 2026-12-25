@@ -407,9 +407,21 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 
 .cl-thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;opacity:.65;filter:saturate(.85)}.cl-waveform{z-index:1}.cl-clip .cl-preview,.cl-clip .cl-caption,.cl-step .cl-step-caption{z-index:2}.cl-clip.has-source-thumb .cl-caption,.cl-step.has-source-thumb .cl-step-caption{background:#121c22ac;color:#fff;text-shadow:0 1px 2px #000;align-self:end}.cl-clip.has-source-thumb .cl-preview i.on{background:#f0f3f5;opacity:.85}.cl-clip.visual-no-thumb .cl-caption{font-size:9px;color:#b8c2c7}.cl-step.visual-no-thumb .cl-step-caption::after{content:' •';color:#8ea2ac}
 </style><style id="ripper-preset-browser-style">
-.ripper-preset-browser{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:12px;border:1px solid #6c555a;background:#202529;margin-bottom:12px}
-.preset-head,.preset-loaded,.preset-actions,#patchDetail{grid-column:1/-1}.preset-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;color:#fff}.preset-head strong{font:800 15px var(--mono)}.preset-head small{color:#aab8bf}.preset-loaded{background:#12191d;border-left:3px solid #e86c6c;padding:8px;color:#f5e5e5;font:700 12px var(--mono)}.ripper-preset-browser label{display:grid;gap:4px;min-width:0;color:#d9e3e7;font-size:12px}.ripper-preset-browser input,.ripper-preset-browser select{min-width:0;width:100%;height:42px;font-size:14px}.preset-actions{display:grid;grid-template-columns:44px 44px 1fr 44px 1fr;gap:6px}.preset-actions button{min-height:44px;white-space:nowrap}#patchDetail{margin:0}
-@media(max-width:760px){.ripper-preset-browser{grid-template-columns:1fr 1fr;padding:8px}.ripper-preset-browser label:has(#patchSelect){grid-column:1/-1}.preset-actions{grid-template-columns:38px 38px 1fr 38px 1fr;gap:3px}.preset-actions button{padding:4px;font-size:12px}.preset-head small{font-size:10px}}
+#dialog:has(#instrumentControls){width:min(720px,calc(100vw - 12px));max-width:calc(100vw - 12px)}
+.ripper-preset-browser{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;border:1px solid #6c555a;background:#202529;margin-bottom:8px;min-width:0}
+.preset-head,.preset-search,.preset-list-meta,#patchSelect,.preset-actions,#patchDetail{grid-column:1/-1}
+.preset-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;color:#fff}.preset-head strong{font:800 16px var(--mono)}.preset-head .preset-pad-label{display:flex;align-items:center;gap:6px}.preset-head .preset-pad-label select{width:auto;min-width:70px;height:36px}
+.preset-loaded{grid-column:1/-1;background:#12191d;border-left:3px solid #e86c6c;padding:8px;color:#f5e5e5;font:700 12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ripper-preset-browser label{display:grid;gap:3px;min-width:0;color:#d9e3e7;font-size:12px}.ripper-preset-browser input:not([type=checkbox]),.ripper-preset-browser select{min-width:0;width:100%;height:39px;font-size:14px}
+.preset-search{display:grid;grid-template-columns:1fr 40px;gap:4px}.preset-search button{min-height:39px}.preset-list-meta{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#d9e3e7}.preset-list-meta label{display:flex;align-items:center;gap:5px}.preset-list-meta input{width:20px;height:20px}
+#patchSelect{height:clamp(150px,34dvh,350px);min-height:150px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #58666e;background:#11171a;scrollbar-color:#87959a #1c2327}
+.preset-group{position:sticky;top:0;z-index:1;background:#263137;border-bottom:1px solid #58666e;padding:5px 8px;font:700 10px var(--mono);letter-spacing:.04em;color:#d9e3e7;pointer-events:none}
+#patchSelect .preset-row{display:flex;width:100%;min-height:42px;border:0;border-bottom:1px solid #37454c;border-radius:0;text-align:left;justify-content:space-between;align-items:center;gap:8px;padding:7px 8px;background:#172126;color:#dce4e8;font-size:13px;font-weight:650;touch-action:pan-y}
+#patchSelect .preset-row[aria-selected=true]{background:#79383e;box-shadow:inset 4px 0 #f99;color:white}#patchSelect .preset-row small{flex:0 0 auto;font-size:10px;color:#c0ccd1}#patchSelect:focus-visible{outline:2px solid #f99}
+.preset-detail{font:600 11px var(--mono);margin:0;color:#e3d1d1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.preset-empty{padding:10px;color:#d1dce0}
+.preset-actions{display:grid;grid-template-columns:44px 44px 1fr 44px 1.1fr;gap:5px}.preset-actions button{min-height:44px;white-space:nowrap}.preset-footer{display:flex;justify-content:space-between;gap:5px}.preset-footer button{min-height:39px;flex:1}
+#instrumentSettings{margin-top:8px;border-top:1px solid #56616a;padding-top:6px}#instrumentSettings summary{min-height:32px;cursor:pointer;color:#c1ced2;font-size:12px}
+@media(max-width:760px){.ripper-preset-browser{padding:6px;gap:5px}.preset-actions{grid-template-columns:36px 36px 1fr 36px 1fr;gap:3px}.preset-actions button{padding:4px;font-size:12px}.preset-head strong{font-size:14px}.preset-footer button{font-size:12px;padding:4px}#patchSelect{height:clamp(146px,29dvh,255px);min-height:146px}.preset-row{min-height:44px!important}}
 </style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
@@ -977,7 +989,74 @@ const synthPatchBank=synthPatchCategories.flatMap((category,ci)=>synthPatchFamil
  return {id:'ripper-patch-'+(ci+1)+'-'+(fi+1)+'-'+(vi+1),category,name:family+' / '+art,patch};
 })));
 const synthPatchBySignature=new Map(synthPatchBank.map(x=>[synthPatchKey(x.patch),x]));
-function loadedSynthPatch(p){return p?synthPatchBySignature.get(synthPatchKey(p))||null:null;}
+// Genre-specific sound design profiles, in the order of the eight general categories.
+// Fields: transpose (semitones), attack/decay/sustain/release scale, lowpass scale,
+// resonance offset, drive offset, FM index offset, gate scale, LFO speed scale, trim.
+const genrePatchProfiles=[
+ {id:'boom-bap',name:'Boom Bap / Hip-Hop',label:'Dust',profiles:[
+ [-2,1.3,1.2,.65,.95,.62,.7,12,0,.95,.8,-1],[-4,1.6,1.35,.8,1.05,.46,1.2,14,.5,1.05,.7,-2],[-3,1.4,1.3,.85,1.15,.62,1.6,9,1,1.15,.7,-1],[-5,1.8,1.5,.75,1.2,.52,1,8,.4,1.1,.65,-1],[-5,1.2,1.1,.9,1.1,.48,1,5,0,1.2,.6,-1],[-3,1.4,1.05,.78,.85,.58,1.1,10,.4,.9,.7,-1],[-2,1.7,1.25,.78,1.1,.43,2,12,1,1.1,.75,-2],[-5,1.3,1.25,.85,1.1,.44,2,10,1.3,1.1,.8,-2]],
+ tags:[[0,1,2,6,8],[0,1,2,3,7,8],[1,2,3,8,9],[1,2,5,7],[0,1,5,6],[0,2,5,7,9],[1,3,6,9],[2,5,6,8]]},
+ {id:'trap-drill',name:'Trap / Drill',label:'Substreet',profiles:[
+ [-5,.8,1.85,1.5,1.65,.54,.5,18,0,1.8,.7,-4],[2,.75,.68,.5,.75,1.2,.5,16,2,.65,1.3,-1],[-7,.7,1.8,1.6,1.45,.42,1.3,17,1.2,1.75,1.2,-4],[7,1,.75,.8,.9,.78,2,9,1.8,.7,1.2,-2],[2,1.3,1,.8,1.4,.62,2,6,1.8,1.3,.9,-2],[4,.8,.68,.68,1.2,.95,1.5,6,2,.65,1.2,-2],[1,.65,.72,.68,.8,1.15,2.1,13,2,.7,1.5,-2],[1,.7,.9,1.25,1.05,.75,3,15,2.8,.85,1.5,-4]],
+ tags:[[0,2,3,8],[0,2,4,5,6],[0,1,2,4,6],[2,3,7,8],[1,3,4,8],[3,4,5,7],[0,4,8],[0,3,4,9]]},
+ {id:'dembow-reggaeton',name:'Dembow / Reggaeton',label:'Tropical',profiles:[
+ [2,.8,.68,.75,.65,.8,1,13,0,.7,1.15,-1],[3,.7,.72,.65,.6,1.08,1.2,12,1,.65,1.25,-2],[-2,.85,.9,1.1,.8,.8,1.5,10,.8,.82,1.25,-2],[3,.7,.8,.9,.8,1.1,1.4,8,1.1,.8,1.15,-1],[4,.9,.85,.85,.9,.95,1,3,1.2,.9,1.35,-1],[5,.6,.7,.65,.7,1.2,1,7,.8,.62,1.15,-1],[2,.8,.8,.8,.72,.86,1.5,7,1,.75,1.2,-1],[4,.7,.8,.9,.75,1.05,1.5,11,1.7,.85,1.35,-2]],
+ tags:[[1,2,5,6,8],[0,2,4,6,7,8,9],[0,1,2,3,8],[0,1,2,7],[0,3,5,7],[0,3,5,7,9],[0,1,8,9],[2,3,6,7]]},
+ {id:'jungle-breakcore',name:'Jungle / Breakcore',label:'Rupture',profiles:[
+ [1,.75,.72,.72,.8,.84,1.3,24,1,.8,1.25,-5],[4,.6,.62,.55,.68,1.15,1.5,23,2,.6,1.4,-5],[-3,.8,.9,1.2,.78,.72,2.5,22,3,.8,1.5,-5],[2,.6,.7,.65,.72,1.25,2.4,20,3,.7,1.6,-5],[-2,.75,.9,.85,1.1,.66,3,17,2,1.15,1.2,-5],[3,.7,.75,.65,.72,.95,2,17,2,.65,1.35,-4],[2,.7,.75,.65,.78,1.05,2.8,24,3,.7,1.75,-5],[4,.6,.65,.85,.8,1.24,2.5,24,3.8,.72,1.75,-5]],
+ tags:[[1,3,5,7,9],[1,2,4,5,6,7],[0,2,4,5,7,9],[0,4,5,8,9],[2,3,6,9],[1,3,4,6],[0,3,4,5,7,8],[0,3,4,6,7,9]]},
+ {id:'dnb-neurofunk',name:'Drum & Bass / Neurofunk',label:'Neuro',profiles:[
+ [-1,.6,.7,.65,.7,.98,1.4,20,1.5,.7,1.2,-4],[2,.65,.78,.7,.7,1.15,1.3,18,1.5,.75,1.3,-4],[-4,.75,1.25,1.3,1.2,.8,4,26,4,1.25,1.75,-6],[0,.65,.85,.9,.88,.95,2.8,17,3.2,.85,1.6,-4],[-4,1,1.1,1.25,1.2,.65,3,16,2.7,1.3,1.4,-4],[1,.7,.85,.85,.9,1.12,2.4,13,2.9,.85,1.2,-3],[-1,.75,.88,1.1,.95,.85,4,20,3.2,1.05,1.9,-5],[-3,.7,1,1.15,1.05,.93,4,24,4.2,1.15,1.75,-6]],
+ tags:[[0,1,3,7,9],[0,2,4,5,6],[0,1,2,4,5,6,7,9],[0,3,4,5,8,9],[1,4,6,7,9],[1,3,4,8],[2,3,4,5,6,7],[0,2,3,4,5,7,8]]},
+ {id:'techno-acid',name:'Techno / Acid',label:'Voltage',profiles:[
+ [0,.8,1.12,.8,1.15,.92,1.4,18,0,1.05,1.1,-3],[0,.85,.82,.75,.9,.95,1.2,12,1,.8,1.1,-3],[-1,.7,.72,.75,.68,.85,5.5,24,2.5,.72,1.65,-4],[1,.8,.9,.9,.8,.85,4.8,16,2.1,.92,1.5,-3],[-3,1.1,1.2,1.1,1.35,.6,3.2,11,1.6,1.3,1.1,-3],[0,.75,.8,.85,.9,.83,3,13,2,.85,1.2,-3],[1,.8,.9,1.1,.85,.75,3.5,15,2.2,1,1.6,-4],[-1,.8,1,1.15,1,.72,4.3,20,3,1.2,1.8,-5]],
+ tags:[[0,1,3,7,8],[0,2,4,5,6],[0,2,3,4,6,7,9],[0,1,4,5,8,9],[0,1,2,5,7],[3,5,6,8],[0,3,5,6,8],[0,2,4,5,8,9]]},
+ {id:'gabber-frenchcore',name:'Gabber / Frenchcore',label:'Overload',profiles:[
+ [-3,.6,1.48,1.7,1.6,.88,3.8,38,3,1.5,1.2,-8],[1,.55,.58,.65,.65,1.25,1.4,35,3,.57,1.5,-7],[-2,.75,1.45,1.6,1.5,.66,3.7,38,5.2,1.4,1.3,-8],[8,.65,.8,.9,.8,1.3,2.3,29,4.1,.78,1.45,-7],[-2,1.05,1.15,1.35,1.3,.7,3.3,22,2.7,1.2,1.4,-7],[4,.6,.7,.7,.75,1.15,2,26,3.2,.7,1.3,-6],[3,.5,.7,.9,.85,1.3,2.9,32,4,.72,1.6,-7],[2,.6,1,1.15,1.1,1.1,4.1,35,5,1.05,1.6,-8]],
+ tags:[[1,3,4,7,9],[2,4,5,6,9],[0,2,4,6,7],[0,1,4,5,8,9],[1,2,7,9],[1,3,4,6],[0,3,4,5,7,8],[0,3,4,6,7,8,9]]},
+ {id:'industrial-hard-electronic',name:'Industrial / Hard Electronic',label:'Machine',profiles:[
+ [-1,.7,1.22,1.6,.95,.67,2.7,32,2.8,1.18,1.5,-6],[1,.9,1.1,.9,.95,.72,3.5,25,4.1,.95,1.5,-6],[-5,.85,1.15,1.3,1.2,.48,3.6,32,5.5,1.25,1.65,-7],[-2,.78,.9,.85,1.05,.7,3.8,26,5,.95,1.7,-6],[-6,1.3,1.4,1.25,1.4,.45,4.8,22,4.2,1.55,1.4,-7],[-1,.82,.92,1.2,1,.68,4.3,24,4,.95,1.4,-6],[0,.68,1.2,1.1,1.1,.76,4.6,30,4.9,1.1,1.8,-7],[-2,.85,1.1,1.4,1.3,.62,4.5,33,5.7,1.25,1.9,-8]],
+ tags:[[1,3,4,6,7,9],[1,2,4,6,7,9],[0,2,3,4,5,6,7,9],[1,4,5,8,9],[1,2,6,7,9],[1,2,6,8],[3,4,5,6,7],[0,1,2,4,5,6,7,8,9]]},
+ {id:'dub-reggae',name:'Dub / Reggae',label:'Echo chamber',profiles:[
+ [-4,1.22,1.25,1.1,1.35,.43,1,3,0,1.2,.6,-1],[-1,1.25,1.1,.85,1.5,.6,2,5,.8,1.15,.7,-1],[-6,1.15,1.5,1.45,1.5,.46,2.1,5,.8,1.5,.65,-2],[-2,1.25,.95,.7,1.25,.68,1.9,5,1.1,1.05,.65,-1],[-5,1.5,1.2,1.25,1.5,.4,2.4,3,.9,1.5,.45,-2],[-3,1.15,.88,.65,1.25,.64,2.5,3,.8,.93,.6,-1],[-3,1.45,1.45,.9,1.55,.47,2.8,4,1.2,1.35,.45,-2],[-5,1.35,1.4,1.05,1.45,.46,3,7,1.4,1.45,.6,-2]],
+ tags:[[0,2,5,6,8],[0,1,3,7,8,9],[1,2,3,5,8,9],[2,3,6,7],[0,1,5,6,7],[0,2,5,8,9],[1,2,3,6,9],[1,2,5,8,9]]},
+ {id:'ambient-experimental',name:'Ambient / Experimental',label:'Atmosphere',profiles:[
+ [-5,1.7,1.6,1.3,1.7,.58,1.5,-4,1,1.5,.65,-3],[-2,1.5,1.6,1.4,1.6,.68,2.4,-5,2,1.45,.7,-3],[-5,1.65,1.8,1.3,1.65,.55,2.7,-3,2.2,1.6,.55,-3],[5,1.6,1.45,1.16,1.55,.88,2.3,-4,2.8,1.4,.6,-3],[-1,1.5,1.35,1.2,1.4,.75,1.8,-2,2.4,1.5,.55,-2],[2,1.6,1.6,1.55,1.5,.85,2,-3,2.4,1.45,.52,-2],[0,1.7,1.65,1.25,1.6,.8,2.6,-2,3,1.45,.65,-3],[2,1.6,1.6,1.4,1.55,.92,3.1,-2,3.4,1.5,.7,-3]],
+ tags:[[2,5,6,8,9],[3,5,7,8],[1,3,5,8,9],[2,3,6,7],[0,1,2,3,4,5,6,7,8,9],[0,1,2,3,4,5,7,8,9],[1,2,6,7,9],[1,2,3,5,7,8,9]]}
+];
+const genrePatchById=new Map(genrePatchProfiles.map(g=>[g.id,g]));
+const genrePatchBounds=(n,lo,hi,digits=3)=>+Math.min(hi,Math.max(lo,n)).toFixed(digits);
+// Generate at most one category's 50 patches, with a 2-bank cache. Stable deterministic inputs
+// are embedded as a few kilobytes, not thousands of PCM files or preallocated voices.
+const genrePatchCache=new Map();
+function makeGenrePatch(g,ci,fi,vi){
+ const original=synthPatchBank[ci*50+fi*5+vi],p=JSON.parse(JSON.stringify(original.patch)),pr=g.profiles[ci];
+ const [pitch,a,d,s,r,cut,res,grit,fm,hold,lfo,trim]=pr,cl=genrePatchBounds;
+ const engine=instrumentPresets[p.preset].engine;
+ Object.assign(p,{attack:cl(p.attack*a,.001,1),decay:cl(p.decay*d,.02,2),sustain:cl(p.sustain*s,0,1),release:cl(p.release*r,.02,2),q:cl(p.q+res,.1,18),drive:cl(p.drive+grit,0,60,0),mod:engine==='fm'?cl(p.mod+fm,0,20):p.mod,lfo:cl(p.lfo*lfo,0,12),out:cl(p.out+trim,-30,-12,0)});
+ const c=p.cues[0],n=engine==='noise'?c.note:cl(c.note+pitch,12,108,0),hz=cl(c.cutoff*cut,50,16000,0),gate=cl(c.gate*hold,.125,8);
+ p.cues=Array.from({length:8},()=>({note:n,cutoff:hz,gate}));
+ const id='ripper-genre-'+g.id+'-'+(ci+1)+'-'+(fi+1)+'-'+(vi+1);
+ p.libraryPatch=id; // optional stable identity; never trusted without parameter comparison.
+ return {id,genre:g.id,category:original.category,name:g.label+' · '+original.name,patch:p};
+}
+function genrePatchRows(genre,category){
+ const ci=synthPatchCategories.indexOf(category),g=genrePatchById.get(genre);
+ if(!g||ci<0)return synthPatchBank.filter(x=>x.category===category);
+ const key=genre+'|'+category;
+ if(genrePatchCache.has(key))return genrePatchCache.get(key);
+ const newRows=Array.from({length:50},(_,i)=>makeGenrePatch(g,ci,Math.floor(i/5),i%5)),oldRows=synthPatchBank.filter((x,i)=>x.category===category&&g.tags[ci].includes(Math.floor((i%50)/5))).map(x=>({...x,existing:true}));
+ const rows=[...newRows,...oldRows];if(genrePatchCache.size>=2)genrePatchCache.delete(genrePatchCache.keys().next().value);genrePatchCache.set(key,rows);return rows;
+}
+function findGenrePatch(p){
+ if(typeof p?.libraryPatch!=='string')return null;
+ const m=/^ripper-genre-([a-z-]+)-(\d+)-(\d+)-(\d+)$/.exec(p.libraryPatch),g=m&&genrePatchById.get(m[1]);
+ if(!g)return null;const ci=+m[2]-1,fi=+m[3]-1,vi=+m[4]-1;
+ if(ci<0||ci>=8||fi<0||fi>=10||vi<0||vi>=5)return null;
+ const candidate=makeGenrePatch(g,ci,fi,vi);return synthPatchKey(candidate.patch)===synthPatchKey(p)?candidate:null;
+}
+
+function loadedSynthPatch(p){return p?synthPatchBySignature.get(synthPatchKey(p))||findGenrePatch(p)||null:null;}
 function synthPatchLabel(p){return loadedSynthPatch(p)?.name||instrumentPresets[p.preset].name;}
 
 function validInstrument(p){
@@ -1032,37 +1111,74 @@ function playInstrument(i,cue=1,lane=null,velocity=1,piano=null,preview=null){
   if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);return token;
  }catch(e){cleanup();console.warn('Ripper synth',e);toast('Synth could not start: '+e.message);}
 }
+const patchBrowseMemory=new Map();
+let patchAutoPreview=true;
 function openInstruments(initial=0,initialCue=1){
  if(hardDrumGuard()){toast('Stop Song / recording before editing synth.');return;}
  let slot=Math.max(0,Math.min(23,initial|0)),cue=Math.max(1,Math.min(8,initialCue|0)),advanced=false;
- stopPresetAudition();let chosen=loadedSynthPatch(state.instruments[slot]),category=chosen?.category||synthPatchCategories[0],query='',patchId=chosen?.id||'';
- dialog('INSTRUMENT · A–X','<p class="tiny muted">Choose a preset, audition it, then draw its numbered cues into the existing sequencer. Your original media remains loaded. Each cue has its own pitch, filter and gate.</p><div id="instrumentControls"></div>');
+ stopPresetAudition();let genre='general',category=synthPatchCategories[0],query='',patchId='',patchScroll=0,settingsOpen=false;
+ const requestedGenre=new URLSearchParams(location.search).get('genre');
+ function recall(){
+  const chosen=loadedSynthPatch(state.instruments[slot]),memo=patchBrowseMemory.get(slot);
+  genre=chosen?.genre||'general';category=chosen?.category||synthPatchCategories[0];query='';patchId=chosen?.id||'';patchScroll=0;
+  if(memo&&memo.loaded===(chosen?.id||'')){({genre,category,query,patchId,patchScroll}=memo);}
+  else if(!chosen&&genrePatchById.has(requestedGenre))genre=requestedGenre;
+ }
+ function remember(){patchBrowseMemory.set(slot,{genre,category,query,patchId,patchScroll,loaded:loadedSynthPatch(state.instruments[slot])?.id||''});}
+ recall();
+ dialog('INSTRUMENT · A–X','<div id="instrumentControls"></div>');
  const panel=$('instrumentControls');
  const presetWatch=setInterval(()=>{if(!panel.isConnected||!$('dialog')?.open){clearInterval(presetWatch);if(!$('instrumentControls')||!$('dialog')?.open)stopPresetAudition();}},100);
  const save=()=>{syncAudioBank();syncLoopMix();window.ripperDraft?.changed();renderAll();};
  const change=(fn,redraw=true)=>{stopPresetAudition();checkpoint();fn();save();if(redraw)render();else if($('presetLoaded'))$('presetLoaded').textContent='PAD '+audioLetters[slot]+' · Loaded: '+synthPatchLabel(state.instruments[slot]);};
  function render(){
   const active=state.instruments[slot],p=active||instrumentDefault(),c=p.cues[cue-1],kind=instrumentPresets[p.preset].engine;
-  panel.innerHTML='<div class="ripper-preset-browser"><div class="preset-head"><strong>400 SOUND PATCHES</strong><small>50 per category · preview before loading</small></div><div class="preset-loaded" id="presetLoaded"></div><label>Category<select id="patchCategory" aria-label="Sound category"></select></label><label>Find sound<input id="patchSearch" type="search" placeholder="Search category" aria-label="Search sound presets"></label><label>Patch<select id="patchSelect" aria-label="Sound patch"></select></label><div class="preset-actions"><button id="patchPrev" title="Previous patch">‹</button><button id="patchNext" title="Next patch">›</button><button id="patchAudition">▶ Preview</button><button id="patchStop">■</button><button class="primary" id="patchLoad">Load patch</button></div><p class="tiny muted" id="patchDetail"></p></div><div class="row"><label>Pad <select id="instrumentSlot">'+Array.from(audioLetters,(l,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+l+(instrumentOn(i)?' · SYN':'')+'</option>').join('')+'</select></label><label>Engine <select id="instrumentPreset">'+Object.entries(instrumentPresets).map(([id,v])=>'<option value="'+id+'" '+(p.preset===id?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="instrumentUse" class="primary">'+(active?'Return to previous source':'Use instrument')+'</button><button id="instrumentPlay" '+(!active?'disabled':'')+'>▶ Audition</button></div><div class="cue-points">'+Array.from({length:8},(_,n)=>'<button data-icue="'+(n+1)+'" class="'+(cue===n+1?'active':'')+'">'+(n+1)+'</button>').join('')+'</div><div class="hard-drum-fields">'+[['note',12,108,1,'MIDI note'],['cutoff',50,16000,50,'Filter Hz'],['gate',.125,8,.125,'Gate (beats)']].map(([key,min,max,step,label])=>'<label class="hard-drum-field"><span>'+label+' <output>'+c[key]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+c[key]+'" data-ipcue="'+key+'" '+(!active?'disabled':'')+'></label>').join('')+'</div><div class="row"><button id="instrumentAdvanced">'+(advanced?'Hide':'Show')+' advanced controls</button><button id="instrumentPaint" '+(!active?'disabled':'')+'>Select '+audioLetters[slot]+cue+' for drawing</button>'+(slot<6?'<button id="instrumentDrum">Hard Drum Synth…</button>':'')+'<button id="instrumentPiano">Piano roll ↗</button><button id="instrumentDone">Done</button></div>'+
-  (advanced?'<div class="row"><label>Oscillator <select id="instrumentWave">'+['sine','triangle','sawtooth','square'].map(w=>'<option '+(p.wave===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label><span class="tiny muted">FM controls apply to FM; pluck uses its own resonator.</span></div><div class="hard-drum-fields">'+Object.entries(instrumentFields).map(([key,[min,max,step,label]])=>'<label class="hard-drum-field"><span>'+label+' <output>'+p[key]+'</output></span><input aria-label="'+label+'" data-ip="'+key+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[key]+'" '+(!active?'disabled':'')+'></label>').join('')+'</div>':'');
-  const cats=$('patchCategory'),search=$('patchSearch'),list=$('patchSelect');for(const cat of synthPatchCategories)cats.add(new Option(cat+' · 50',cat));cats.value=category;search.value=query;
-  const filtered=()=>synthPatchBank.filter(x=>x.category===category&&(x.name.toLowerCase().includes(query.toLowerCase())||x.patch.preset.includes(query.toLowerCase())));
+  panel.innerHTML='<div class="ripper-preset-browser"><div class="preset-head"><strong>4,400 SOUNDS</strong><label class="preset-pad-label">Pad <select id="instrumentSlot" aria-label="Destination pad">'+Array.from(audioLetters,(l,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+l+(instrumentOn(i)?' · SYN':'')+'</option>').join('')+'</select></label><div class="preset-loaded" id="presetLoaded"></div></div><label>Genre<select id="patchGenre" aria-label="Sound genre"></select></label><label>Category<select id="patchCategory" aria-label="Sound category"></select></label><div class="preset-search"><label><input id="patchSearch" type="search" placeholder="Search this category…" aria-label="Search sound presets"></label><button id="patchClearSearch" type="button" aria-label="Clear search">×</button></div><div class="preset-list-meta"><strong id="patchCount"></strong><label><input id="patchAuto" type="checkbox" '+(patchAutoPreview?'checked':'')+'> Tap to preview</label></div><div id="patchSelect" role="listbox" aria-label="Sound patches" tabindex="0"></div><p class="preset-detail" id="patchDetail" aria-live="polite"></p><div class="preset-actions"><button id="patchPrev" aria-label="Previous patch">‹</button><button id="patchNext" aria-label="Next patch">›</button><button id="patchAudition">▶ Preview</button><button id="patchStop" aria-label="Stop preview">■</button><button class="primary" id="patchLoad">Load to '+audioLetters[slot]+'</button></div></div><div class="preset-footer"><button id="instrumentPiano">Piano roll ↗</button><button id="instrumentPaint" '+(!active?'disabled':'')+'>Draw '+audioLetters[slot]+cue+'</button><button id="instrumentDone">Done</button></div><details id="instrumentSettings" '+(settingsOpen?'open':'')+'><summary>Instrument settings · cues, engine, advanced</summary><div class="row"><label>Engine <select id="instrumentPreset">'+Object.entries(instrumentPresets).map(([id,v])=>'<option value="'+id+'" '+(p.preset===id?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="instrumentUse" class="primary">'+(active?'Return to previous source':'Use instrument')+'</button><button id="instrumentPlay" '+(!active?'disabled':'')+'>▶ Audition</button></div><div class="cue-points">'+Array.from({length:8},(_,n)=>'<button data-icue="'+(n+1)+'" class="'+(cue===n+1?'active':'')+'">'+(n+1)+'</button>').join('')+'</div><div class="hard-drum-fields">'+[['note',12,108,1,'MIDI note'],['cutoff',50,16000,50,'Filter Hz'],['gate',.125,8,.125,'Gate (beats)']].map(([key,min,max,step,label])=>'<label class="hard-drum-field"><span>'+label+' <output>'+c[key]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+c[key]+'" data-ipcue="'+key+'" '+(!active?'disabled':'')+'></label>').join('')+'</div><div class="row"><button id="instrumentAdvanced">'+(advanced?'Hide':'Show')+' advanced controls</button>'+(slot<6?'<button id="instrumentDrum">Hard Drum Synth…</button>':'')+'</div>'+
+  (advanced?'<div class="row"><label>Oscillator <select id="instrumentWave">'+['sine','triangle','sawtooth','square'].map(w=>'<option '+(p.wave===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label><span class="tiny muted">FM controls apply to FM; pluck uses its own resonator.</span></div><div class="hard-drum-fields">'+Object.entries(instrumentFields).map(([key,[min,max,step,label]])=>'<label class="hard-drum-field"><span>'+label+' <output>'+p[key]+'</output></span><input aria-label="'+label+'" data-ip="'+key+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[key]+'" '+(!active?'disabled':'')+'></label>').join('')+'</div>':'')+'</details>';
+  const gens=$('patchGenre'),cats=$('patchCategory'),search=$('patchSearch'),list=$('patchSelect');gens.add(new Option('General · 400','general'));for(const g of genrePatchProfiles)gens.add(new Option(g.name,g.id));gens.value=genre;
+  for(const cat of synthPatchCategories)cats.add(new Option(cat+' · 50',cat));cats.value=category;search.value=query;
+  const filtered=()=>genrePatchRows(genre,category).filter(x=>x.name.toLowerCase().includes(query.toLowerCase())||x.patch.preset.includes(query.toLowerCase()));
   const selection=()=>filtered().find(x=>x.id===patchId)||null;
   const loaded=()=>{const v=state.instruments[slot];$('presetLoaded').textContent='PAD '+audioLetters[slot]+' · '+(v?'Loaded: '+synthPatchLabel(v):'No synth loaded');};
-  function showPatch(){const match=selection();$('patchDetail').textContent=match?match.name+' · '+instrumentPresets[match.patch.preset].engine+' · MIDI '+match.patch.cues[0].note+' · '+match.patch.cues[0].cutoff+' Hz · '+match.patch.out+' dB trim':'No matching patches';for(const id of ['patchLoad','patchAudition','patchPrev','patchNext'])$(id).disabled=!match;}
-  function fillPatches(){const found=filtered();if(!found.some(x=>x.id===patchId))patchId=found[0]?.id||'';list.replaceChildren();for(const x of found)list.add(new Option(x.name,x.id));list.value=patchId;showPatch();}
-  function stepPatch(delta){const rows=filtered(),next=rows[(rows.findIndex(x=>x.id===patchId)+delta+rows.length)%rows.length];if(!next)return;stopPresetAudition();patchId=next.id;list.value=patchId;showPatch();}
-  cats.onchange=()=>{stopPresetAudition();category=cats.value;query='';search.value='';patchId='';fillPatches();};search.oninput=()=>{stopPresetAudition();query=search.value;fillPatches();};list.onchange=()=>{stopPresetAudition();patchId=list.value;showPatch();};
-  $('patchPrev').onclick=()=>stepPatch(-1);$('patchNext').onclick=()=>stepPatch(1);$('patchStop').onclick=stopPresetAudition;$('patchAudition').onclick=()=>{const match=selection();if(match)playInstrument(slot,1,null,1,null,match.patch);};
+  function showPatch(reveal=false){
+   const match=selection();$('patchDetail').textContent=match?match.name+(match.existing?' · existing general patch':genre==='general'?' · general library':' · new genre patch')+' · '+instrumentPresets[match.patch.preset].name+' · MIDI '+match.patch.cues[0].note:'No matching patches';
+   for(const id of ['patchLoad','patchAudition','patchPrev','patchNext'])$(id).disabled=!match;
+   let selectedRow=null;for(const row of list.querySelectorAll('[data-patch-id]')){const on=row.dataset.patchId===patchId;row.setAttribute('aria-selected',String(on));if(on)selectedRow=row;}
+   if(selectedRow){list.setAttribute('aria-activedescendant',selectedRow.id);if(reveal){const pr=selectedRow.getBoundingClientRect(),lr=list.getBoundingClientRect();if(pr.top<lr.top)list.scrollTop-=lr.top-pr.top;else if(pr.bottom>lr.bottom)list.scrollTop+=pr.bottom-lr.bottom;}}
+   else list.removeAttribute('aria-activedescendant');
+   patchScroll=list.scrollTop;remember();
+  }
+  function audition(){const m=selection();if(m)playInstrument(slot,1,null,1,null,m.patch);}
+  function selectPatch(id,preview=false,reveal=false){if(!filtered().some(x=>x.id===id))return;stopPresetAudition();patchId=id;showPatch(reveal);if(preview&&patchAutoPreview)audition();}
+  function fillPatches(restore=false){
+   const found=filtered(),priorScroll=patchScroll;if(!found.some(x=>x.id===patchId))patchId=found[0]?.id||'';list.replaceChildren();
+   const groups=genre==='general'?[[found,'GENERAL']]:[[found.filter(x=>!x.existing),'NEW GENRE PATCHES'],[found.filter(x=>x.existing),'MATCHED GENERAL PATCHES']];
+   for(const [rows,title] of groups){if(!rows.length)continue;const heading=document.createElement('div');heading.className='preset-group';heading.setAttribute('role','presentation');heading.textContent=title+' · '+rows.length;list.append(heading);
+    for(const x of rows){const row=document.createElement('button');row.type='button';row.className='preset-row';row.dataset.patchId=x.id;row.id='browse-'+x.id;row.setAttribute('role','option');row.tabIndex=-1;
+     const name=document.createElement('span');name.textContent=x.genre?x.name.replace(/^.*? · /,''):x.name;const engine=document.createElement('small');engine.textContent=instrumentPresets[x.patch.preset].engine;row.append(name,engine);row.onclick=()=>{list.focus({preventScroll:true});selectPatch(x.id,true);};list.append(row);}
+   }
+   $('patchCount').textContent=found.length+' sounds'+(genre==='general'?'':' · '+found.filter(x=>!x.existing).length+' new');$('patchClearSearch').disabled=!query;
+   if(!found.length){const empty=document.createElement('p');empty.className='preset-empty';empty.textContent='No matches. Try another word or category.';list.append(empty);}
+   list.scrollTop=restore?priorScroll:0;showPatch(true);
+  }
+  function stepPatch(delta,preview=true){const rows=filtered(),next=rows[(rows.findIndex(x=>x.id===patchId)+delta+rows.length)%rows.length];if(next)selectPatch(next.id,preview,true);}
+  gens.onchange=()=>{stopPresetAudition();genre=gens.value;query='';search.value='';patchId='';patchScroll=0;fillPatches();};
+  cats.onchange=()=>{stopPresetAudition();category=cats.value;query='';search.value='';patchId='';patchScroll=0;fillPatches();};
+  search.oninput=()=>{stopPresetAudition();query=search.value;patchScroll=0;fillPatches();};
+  $('patchClearSearch').onclick=()=>{search.value='';query='';patchScroll=0;fillPatches();search.focus();};
+  $('patchAuto').onchange=e=>{patchAutoPreview=e.target.checked;if(!patchAutoPreview)stopPresetAudition();};
+  list.onscroll=()=>{patchScroll=list.scrollTop;remember();};
+  list.onkeydown=e=>{if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();if(e.key==='ArrowDown'||e.key==='ArrowUp')stepPatch(e.key==='ArrowDown'?1:-1,synthContext?.state==='running');else if(e.key==='Home'||e.key==='End'){const rows=filtered(),x=e.key==='Home'?rows[0]:rows.at(-1);if(x)selectPatch(x.id,synthContext?.state==='running',true);}else audition();}};
+  $('patchPrev').onclick=()=>stepPatch(-1);$('patchNext').onclick=()=>stepPatch(1);$('patchStop').onclick=stopPresetAudition;$('patchAudition').onclick=audition;
   $('patchLoad').onclick=()=>{const match=selection();if(!match)return;stopPresetAudition();change(()=>{stopSound(slot);state.instruments[slot]=JSON.parse(JSON.stringify(match.patch));});toast('Loaded '+match.name+' on '+audioLetters[slot]);};
-  loaded();fillPatches();
-  $('instrumentSlot').onchange=e=>{stopPresetAudition();slot=+e.target.value;const current=loadedSynthPatch(state.instruments[slot]);if(current){category=current.category;patchId=current.id;query='';}render()};
+  loaded();fillPatches(true);$('instrumentSettings').ontoggle=e=>{settingsOpen=e.target.open;};
+  $('instrumentSlot').onchange=e=>{stopPresetAudition();remember();slot=+e.target.value;recall();render()};
   $('instrumentPreset').onchange=e=>change(()=>{stopSound(slot);state.instruments[slot]=instrumentDefault(e.target.value)});
   $('instrumentUse').onclick=()=>change(()=>{stopSound(slot);state.instruments[slot]=active?null:instrumentDefault(p.preset)});
   $('instrumentPlay').onclick=()=>playInstrument(slot,cue);
   panel.querySelectorAll('[data-icue]').forEach(b=>b.onclick=()=>{cue=+b.dataset.icue;render()});
   panel.querySelectorAll('[data-ip],[data-ipcue]').forEach(input=>{input.oninput=()=>input.parentElement.querySelector('output').value=input.value;input.onchange=()=>change(()=>{const row=input.dataset.ipcue?p.cues[cue-1]:p;row[input.dataset.ipcue||input.dataset.ip]=+input.value},false)});
-  $('instrumentAdvanced').onclick=()=>{advanced=!advanced;render()};
+  $('instrumentAdvanced').onclick=()=>{advanced=!advanced;settingsOpen=true;render()};
   if($('instrumentWave')){$('instrumentWave').disabled=!active;$('instrumentWave').onchange=e=>change(()=>p.wave=e.target.value);}
   $('instrumentPaint').onclick=()=>{close();setPaint(audioLetters[slot]+cue)};
   if($('instrumentDrum'))$('instrumentDrum').onclick=()=>openHardDrums(slot);
