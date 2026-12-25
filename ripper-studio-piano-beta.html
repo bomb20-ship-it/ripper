@@ -5356,6 +5356,136 @@ $('loadSignalRelay').onclick=()=>{
   $('inlinePlaySong').focus();
  }catch(e){report(e)}
 };
+// Original genre-inspired compositions; existing procedural instruments and drum role grids.
+// One song is materialized only on explicit load, not 660 audio graphs.
+const songForms=[
+ ['Night Transit','minor',[0,5,3,6],[1,2,2,3,4,4,5,6]],
+ ['Glass Arcade','dorian',[0,3,4,0],[1,2,3,3,4,5,5,6]],
+ ['Soft Horizon','major',[0,3,1,4],[1,1,2,3,4,3,5,6]],
+ ['Signal Bloom','minor',[0,6,5,3],[1,2,3,4,2,5,5,6]],
+ ['Paper Satellites','major',[0,5,3,4],[1,2,2,3,4,3,5,6]],
+ ['Copper Weather','phrygian',[0,1,3,1],[1,2,3,3,4,5,3,6]],
+ ['Second Sun','dorian',[0,4,3,5],[1,2,4,3,2,5,5,6]],
+ ['Blue Machinery','minor',[0,2,3,5],[1,3,2,3,4,5,5,6]],
+ ['Afterimage','mixolydian',[0,6,3,0],[1,2,3,4,3,5,4,6]],
+ ['Drift Circuit','minor',[0,3,6,4],[1,2,3,2,4,5,5,6]]
+];
+const songScales={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10],mixolydian:[0,2,4,5,7,9,10]};
+const originalSongGenre=id=>genrePatchById.get(id==='industrial'?'industrial-hard-electronic':id);
+let originalSongRows=null,originalSongById=null;
+function initOriginalSongs(){
+ if(originalSongRows)return;
+ originalSongRows=genreDrumBlueprints.flatMap((g,gi)=>songForms.map((f,i)=>{
+ const genre=originalSongGenre(g[0]);if(!genre)throw Error('Missing genre patches '+g[0]);
+ return {id:'original-'+g[0]+'-'+String(i+1).padStart(2,'0'),genre:g[0],genreName:genre.name,index:i,gi,name:genre.label+' / '+f[0],bpm:Math.round(g[2]+(g[3]-g[2])*(i+1)/11),family:rhythmFamilyByGenre.get(g[0])||'Other & experimental',bars:f[3].length*4};
+}));
+ originalSongById=new Map(originalSongRows.map(r=>[r.id,r]));
+}
+function originalSongSession(row){
+ const i=row.index,gi=row.gi,form=songForms[i],g=genreDrumBlueprints[gi],genre=originalSongGenre(row.genre),family=row.family,bpm=row.bpm;
+ const isHard=/hard & experimental/.test(family)||['gabber-frenchcore','industrial','metal','punk','dek-bass'].includes(row.genre);
+ const isBreak=/bass & breaks/.test(family)||['jungle-breakcore','dnb-neurofunk','footwork-juke','big-beat','trap-drill','dubstep','grime'].includes(row.genre);
+ const isLatin=/Latin|global club/.test(family),isRoot=/roots/.test(family),isRock=/Pop & rock/.test(family);
+ const isAmbient=row.genre==='ambient-experimental',isJazz=['jazz','blues','bossa-nova','soul-rnb','gospel'].includes(row.genre);
+ const harmonicMode=isHard&&i%3===0?'phrygian':isJazz&&i%2===0?'dorian':form[1];
+ const scale=songScales[harmonicMode],tonic=[0,2,5,7,9,3,10,4,1,8,6,11][(gi*5+i*7)%12],root=36+tonic;
+ const pitch=(degree,base)=>base+scale[((degree%7)+7)%7]+12*Math.floor(degree/7);
+ const patch=(cat,fam,variation,trim)=>{const x=makeGenrePatch(genre,cat,fam,variation).patch;return {...x,out:Math.max(-30,Math.min(-12,x.out+trim))} };
+ const instruments=Array(24).fill(null),v=i%5;
+ instruments[0]=patch(0,isHard?3:isBreak?1:[0,2,8][i%3],v,0);
+ instruments[1]=patch(1,isHard?2:isJazz?3:i%2,v,-1);
+ instruments[2]=patch(1,i%4===0?5:4,v,-4);
+ instruments[3]=patch(1,[6,7,8][(gi+i)%3],v,-4);
+ instruments[4]=patch(1,[9,8,6][(gi+i)%3],v,-6);
+ instruments[5]=patch(1,[5,6,9][i%3],(v+2)%5,-6);
+ instruments[6]=patch(2,isHard?6:isBreak?[1,4,7][i%3]:isRock?8:isLatin?3:[0,1,9][i%3],v,-1);
+ instruments[7]=patch(3,isHard?5:isBreak?4:isJazz?6:[0,2,3,6,7][i%5],v,-3);
+ for(let j=8;j<=10;j++)instruments[j]=patch(4,isAmbient?i%10:isHard?1:isJazz?2:i%5,(v+j)%5,-7);
+ instruments[11]=patch(5,isRock?i%4:isLatin?4:isHard?2:(i+gi)%7,v,-7);
+ instruments[12]=patch(6,(i+gi)%5,v,-10);
+ const bank=genreDrumBank.filter(p=>p.aliases?.[0]===row.genre);
+ if(bank.length!==50)throw Error('Missing rhythm source '+row.genre);
+ const rolesA=bank[i*5+(gi+i)%5].roles,rolesB=bank[((i+3)%10)*5+(gi+i+2)%5].roles;
+ // These existing authored drum variants are original four-bar role masks. Melody
+ // and arrangement are independently composed here, not taken from any recording.
+ const groove=isRoot?'mpc58':isJazz?'eighth':row.genre==='uk-garage'?'garage':isLatin?'push':null;
+ const grooves=Array.from({length:16},(_,l)=>groove&&l!==0&&l<12?[groove,45+(i%3)*15]:null);
+ const sets=[];
+ const names=['Intro','Verse / groove','Hook','Breakdown','Final hook','Outro'];
+ const letters='ABCDEFGHIJKLMNOP';
+ const chordProg=form[2];
+ for(let sec=0;sec<6;sec++){
+  const grid=Array.from({length:16},()=>Array(64).fill(''));
+  const r=sec===2||sec===4?rolesB:rolesA;
+  const drumActive=sec===0?[0,2,3]:sec===1?[0,1,2,3,4]:sec===3?[2,3,5]:sec===5?[0,2,3]:[0,1,2,3,4,5];
+  for(const lane of drumActive)for(const step of r[lane]){
+   if(isAmbient&&(lane===0||lane===1)&&step%8!==0)continue;
+   if(sec===0&&step<16&&lane!==2)continue;
+   if(sec===5&&step>=48&&lane!==2)continue;
+   if(sec===3&&step%2&&lane===2)continue;
+   grid[lane][step]=letters[lane]+'1';
+  }
+  const note=(lane,step,midi,len)=>{if(step>=0&&step<64)grid[lane][step]=encodePianoNote(lane,1,midi,Math.min(len,64-step))};
+  for(let b=0;b<4;b++){
+   const off=b*16,deg=chordProg[(b+(sec===3?2:0))%4];
+   const chord=[pitch(deg,root+24),pitch(deg+2,root+24),pitch(deg+4,root+24)];
+   // A recurring verse/hook motif with different phrase ending, based on the chord
+   // and scale. Different song forms have their own syncopation and contour.
+   const bassTimes=isAmbient?[0]:isLatin?[0,6,10,14]:isBreak?[0,3,8,11]:isHard?[0,4,8,12]:isJazz?[0,4,10,14]:[0,6,8,12];
+   const motifTimes=[[0,3,7,11],[2,6,10,13],[0,5,9,14],[1,4,8,13],[0,6,12],[3,7,10,15],[0,2,8,14],[2,5,11,14],[0,4,9,13],[1,6,9,12]][i];
+   const contour=[[0,2,4,2],[4,2,1,0],[0,4,2,1],[2,4,5,3],[0,2,1,4],[1,0,3,2],[0,1,3,5],[4,3,1,2],[2,0,4,1],[0,3,2,4]][i];
+   if(sec!==3&&!(sec===0&&b===0)&&!(sec===5&&b===3)){
+    bassTimes.forEach((t,k)=>{if(sec===0&&k>0)return;const d=deg+(k===1&&i%3===0?4:k===bassTimes.length-1&&b===3?2:0);note(6,off+t,pitch(d,root),isAmbient?12:isHard?2:isBreak?3:Math.min(5,(bassTimes[k+1]??16)-t));});
+   }
+   if(!isHard||sec===3||i%4===0){
+    // Three monophonic voices implement chord voicings without altering piano engine.
+    for(let n=0;n<3;n++)if(!(sec===5&&b>=2&&n>0))note(8+n,off,chord[n]+(isJazz&&n===2?12:0),sec===3?14:isLatin?5:12);
+   }
+   if(sec===2||sec===4||sec===1&&b%2===1){
+    const shift=sec===4&&b>=2?7:0;
+    motifTimes.forEach((t,k)=>note(7,off+t,pitch(deg+contour[k%4]+shift+(b===3&&k===motifTimes.length-1?-1:0),root+36),Math.min(4,(motifTimes[k+1]??16)-t)));
+   }
+   if(sec===1||sec===2||sec===4||sec===3&&b%2===0){
+    const ts=isLatin?[3,7,11,15]:isRock?[0,4,8,12]:[2,6,10,14];
+    ts.forEach((t,k)=>{if(sec===1&&k%2) return;note(11,off+t,chord[(k+i)%3]+12,2)});
+   }
+   if((sec===0&&b===0)||(sec===3&&b===0)||(sec===4&&b===3))note(12,off+12,60,3);
+  }
+  // Ensure sparse breakdown and final section differ in actual musical events.
+  sets.push({id:sec+1,name:names[sec],color:sec,length:64,grid,cues:Array(16).fill(null),grooves});
+ }
+ const session=JSON.parse(JSON.stringify(signalRelayDemo)); // reuse validated session shape, not its music.
+ Object.assign(session,{pattern:row.name,bpm,grid:sets[2].grid.map(x=>x.slice()),range:64,rangeStart:0,
+  audio:Array(6).fill(false),video:Array(4).fill(null),instruments,
+  cueFractions:emptyCueFractions(),chains:Array.from({length:2},()=>Array(16).fill(0)),
+  sampleVolume:[80,66,40,44,40,40],sampleSolo:Array(6).fill(false),sampleMute:Array(6).fill(false),
+  loopMix:defaultLoopMix().map((m,n)=>({...m,bpm,volume:[72,56,35,32,32,42,38][n]??45})),
+  imageCues:Array(8).fill(null),textCues:defaultTextCues(),groupVolumes:{video:100,backing:100},
+  mix:Array.from({length:4},()=>({vol:100,bpm,mute:false,solo:false})),grooves,
+  lanePaints:Array.from({length:16},(_,l)=>l<13?letters[l]+'1':null),
+  arrangement:{version:1,sets,slots:[...form[3],...Array(16-form[3].length).fill(null)],repeats:1,loop:false},selectedBarSet:'slot:'+form[3].indexOf(3)});
+ return check(session,'session');
+}
+function loadOriginalSong(id,ask=true){
+ initOriginalSongs();const row=originalSongById.get(id);if(!row)return false;
+ if(ask&&!confirm('Load '+row.name+'? Replaces the open project. Save your work first.'))return false;
+ const d=originalSongSession(row);
+ // A normal session load is already Ripper's supported replace-project path.
+ apply(d,row.name+' · '+row.bpm+' BPM · '+row.bars+' bars · Play song');
+ switchView('sequence',true);$('inlinePlaySong')?.focus();return true;
+}
+window.ripperOriginalSongBank={list:()=>{initOriginalSongs();return originalSongRows.map(r=>({...r}))},session:id=>{initOriginalSongs();return originalSongSession(originalSongById.get(id))},load:loadOriginalSong};
+window.ripperShowOriginalSongs=function(){
+ initOriginalSongs();
+ dialog('Original songs · '+originalSongRows.length,'<p class="tiny muted">Ten editable, genre-inspired 32-bar arrangements per genre. Select a song, then load it. No samples or media requests required. </p><div style="display:grid;gap:8px"><label>Genre <select id="osGenre" style="width:100%;min-height:44px"></select></label><label>Song <select id="osSong" style="width:100%;min-height:44px"></select></label><p id="osInfo" role="status"></p><button id="osLoad" style="min-height:44px">Load selected song</button></div>');
+ const genres=$('osGenre'),songs=$('osSong'),info=$('osInfo');
+ for(const g of genreDrumBlueprints){const o=document.createElement('option');o.value=g[0];o.textContent=originalSongGenre(g[0]).name;genres.append(o);}
+ const query=new URLSearchParams(location.search).get('genre');if(originalSongGenre(query))genres.value=query;
+ function show(){const row=originalSongById.get(songs.value);info.textContent=row?row.bpm+' BPM · '+row.bars+' bars · intro, groove, hook, breakdown, final hook, outro · '+Math.round(row.bars*240/row.bpm)+' sec':'';}
+ function refill(){songs.replaceChildren(...originalSongRows.filter(r=>r.genre===genres.value).map(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=String(r.index+1).padStart(2,'0')+' · '+r.name+' · '+r.bpm+' BPM';return o}));show();}
+ genres.onchange=refill;songs.onchange=show;$('osLoad').onclick=()=>{try{loadOriginalSong(songs.value)}catch(e){report(e)}};refill();
+};
+
 // Local recovery is scoped to the opened URL; a shared remix remains untouched.
 const draftPrefix='ripper.av-beta.autosave.v1.';
 let draftScope='',draftKey='',draftBaseline='',draftPending=null,draftTimer=0,draftSaved=false;
@@ -5399,6 +5529,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    const opened=await openSharedRemix(initialURL,()=>location.href===initialURL);if(window.ripperPractice)window.ripperPracticeOpened=Boolean(opened);return;
   }
   const requestedPreset=new URLSearchParams(location.search).get('song');
+  if(requestedPreset?.startsWith('original-')){initOriginalSongs();if(originalSongById.has(requestedPreset)){loadOriginalSong(requestedPreset,false);return;}if(requestedPreset==='original-library'){window.ripperShowOriginalSongs();return;}}
   if(Object.hasOwn(shippedArchivePresets,requestedPreset)){
    const preset=shippedArchivePresets[requestedPreset];
    // An explicit preset URL is a new session, never a request to overwrite
@@ -10079,6 +10210,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  const quick=()=>app.classList.contains('ripper-quick');
  const presets=btn('Presets',()=>list('Presets',[
+  ['Original songs · 660',()=>window.ripperShowOriginalSongs?.()],
   ['Jungle-160 · Kit + Song',()=>window.ripperJunglePreset?.(true)],
   ['Jungle-160 · Kit only',()=>window.ripperJunglePreset?.(false)],
   ['Breakcore-200 · Kit + Song',()=>window.ripperShippedPreset?.('breakcore-200',true)],
