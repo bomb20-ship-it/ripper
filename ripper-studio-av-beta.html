@@ -2937,7 +2937,7 @@ function renderMatrix(){
  $('matrix').querySelectorAll('[data-lane-source]').forEach(el=>el.onclick=e=>{e.stopPropagation();openLaneSource(+el.dataset.laneSource)});$('matrix').querySelectorAll('[data-lmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();state.mutes[+el.dataset.lmute]=!state.mutes[+el.dataset.lmute];syncLaneMonitoring();renderMatrix();$('matrix').querySelector('[data-lmute="'+el.dataset.lmute+'"]')?.focus({preventScroll:true})});$('matrix').querySelectorAll('[data-lsolo]').forEach(button=>button.onclick=e=>{
   e.stopPropagation();const lane=+button.dataset.lsolo;state.laneSolos[lane]=!state.laneSolos[lane];
   syncLaneMonitoring();renderMatrix();$('matrix').querySelector('[data-lsolo="'+lane+'"]')?.focus({preventScroll:true});
- });$('matrix').querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();if(e.altKey||$('stepDragCopy')?.getAttribute('aria-pressed')==='true')return;checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}});window.ripperStepSelection?.render();bindRhythmLaneButtons();bindLaneLayerHandles()}
+ });$('matrix').querySelectorAll('.step').forEach(b=>{b.oncontextmenu=e=>{e.preventDefault();if(e.altKey||$('stepDragCopy')?.getAttribute('aria-pressed')==='true')return;if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)return;checkpoint();editStep(b,'erase')};b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const r=+b.dataset.r,c=+b.dataset.c;checkpoint();editStep(b,paintForLane(r),true);renderMatrix();$('matrix').querySelector('[data-r="'+r+'"][data-c="'+c+'"]')?.focus()}});window.ripperStepSelection?.render();bindRhythmLaneButtons();bindLaneLayerHandles()}
 function focusStepCue(event){if(/^([1-9]|10)$/.test(event)||soundBrush(event)||visualCue(event))state.segment=Math.min(visibleCueCount,eventCue(event))}
 function editStep(b,v,toggle=false){let r=+b.dataset.r,c=+b.dataset.c;let val=v==='erase'?'':v;keepLaneBrush(r);state.grid[r][c]=toggle&&state.grid[r][c]===val?'':val;focusPaintLane(r);state.source=state.assign[r];state.step=c;state.ins='step';focusStepCue(state.grid[r][c]);renderPalette();b.textContent=laneStepText(state.grid[r][c],r);b.style.setProperty('--event-color',eventColor(state.grid[r][c],state.assign[r]));b.classList.toggle('stutter-on',Boolean(readStutter(state.grid[r][c])||masterFxCue(state.grid[r][c])));b.classList.toggle('filled',!!state.grid[r][c]);b.classList.toggle('audio-event',audioStep(state.grid[r][c]));$('matrix').querySelector('.step.selected')?.classList.remove('selected');b.classList.add('selected');renderInspector();renderDecks();renderCue()}
 
@@ -9659,6 +9659,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  matrix.addEventListener('pointerdown',e=>{
   const band=e.target.closest('.rl-loop-span');
   if(!band||!e.isPrimary||e.button!==0||loopDrag||!mayEdit())return;
+  if(e.pointerType==='touch'&&matchMedia('(max-width:760px), (max-width:1000px) and (pointer:coarse), (max-width:1000px) and (max-height:520px)').matches&&!e.target.closest('[data-loop-edge]')&&!copying()&&!selectMode()&&!wrap.classList.contains('rd-paint-mode'))return;
   const labels=matrix.querySelectorAll('[data-label]'), step=labels[1].getBoundingClientRect().left-labels[0].getBoundingClientRect().left;
   if(!step)return;
   const which=e.ctrlKey?'move':e.target.closest('[data-loop-edge]')?.dataset.loopEdge||'move';
@@ -10002,7 +10003,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   clearBox();
   if(moving()||copying()||e.altKey||e.ctrlKey){
    if(!mayEdit())return;
-   if(e.pointerType==='touch'&&!copying()&&!wrap.classList.contains('rd-paint-mode')){tap={r:p.r,c:p.c,id:e.pointerId,x:e.clientX,y:e.clientY};return;}
+   if(e.pointerType==='touch'&&!copying()&&!moving()&&!wrap.classList.contains('rd-paint-mode')){tap={r:p.r,c:p.c,id:e.pointerId,x:e.clientX,y:e.clientY};return;}
    tap=null;e.preventDefault();transfer={id:e.pointerId,r:p.r,c:p.c,grid:state.grid,value:state.grid[p.r][p.c],copy:isCopyDrag(e),mark:null};try{matrix.setPointerCapture(e.pointerId)}catch{} return;
   }
   if(e.pointerType==='touch'&&!wrap.classList.contains('rd-paint-mode')){
@@ -11411,4 +11412,278 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
   const native=by('rdPlay');if(native)new MutationObserver(syncPlay).observe(native,{attributes:true,childList:true,subtree:true});
  });
 })();
-</script></body></html>
+</script>
+<style id="ripper-mobile-layout">
+/* Ripper mobile Studio (AV beta only). Existing deck, grid, transport and save controls remain mounted. */
+#rmGridNav,#rmHeaderMenu,#rmBackToGrid,#rmPalette,#rmSynthMenu{display:none}
+@media (max-width:760px), (max-width:1000px) and (pointer:coarse), (max-width:1000px) and (max-height:520px) {
+ html,body{width:100%;max-width:100%;overflow:hidden}
+ #app.studio-redesign{width:100%;max-width:100%;height:100dvh;min-height:0;overflow:hidden}
+ #app.studio-redesign>.header{flex:0 0 auto;min-height:44px;max-width:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;justify-content:flex-start;padding:4px 6px;gap:4px;scrollbar-width:thin}
+ #app.studio-redesign>.header>*:not([hidden]){flex:0 0 auto;max-width:100%}
+ #app.studio-redesign>.header>.brand{margin-right:0;min-width:28px;gap:4px}
+ #app.studio-redesign>.header>.brand>div:last-child{display:none}
+ #app.studio-redesign>.header button,#app.studio-redesign>.header>a{min-height:40px!important;padding-inline:8px;white-space:nowrap;touch-action:manipulation}
+ #app.studio-redesign>.nav{flex:0 0 auto;max-width:100%;flex-wrap:nowrap;min-height:42px;padding:3px 4px;overflow-x:auto;overflow-y:hidden;gap:4px;scrollbar-width:thin;align-items:center}
+ #app.studio-redesign>.nav .workspace{flex:0 0 auto;padding-inline:8px;min-height:38px}
+ #app.studio-redesign>.nav .nav-end{flex:0 0 auto;flex-wrap:nowrap;width:auto;margin-left:0;gap:4px;justify-content:flex-start}
+ #app.studio-redesign>.nav .nav-end button{min-height:38px;touch-action:manipulation}
+ #app.studio-redesign>.shell,#app.studio-redesign>.center{min-height:0!important;min-width:0;max-width:100%;overflow:hidden}
+ #app.studio-redesign>.shell>.center,#app.studio-redesign>.shell>.center.studio-scroll-reserved{width:100%;padding:5px!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:auto;overscroll-behavior-y:contain;touch-action:auto}
+ #app.studio-redesign #sequenceView{flex:0 0 auto!important;min-width:0;min-height:0!important;max-width:100%}
+ #app.studio-redesign #sequenceView>.seq:not(:fullscreen){min-width:0;max-width:100%;flex:0 0 auto!important;height:auto!important;overflow:hidden}
+ #app.studio-redesign #sequenceView>.seq>.seq-top{padding:5px;gap:4px;min-width:0}
+ #app.studio-redesign #sequenceView>.seq>.seq-top .pattern-name{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;margin-left:0}
+ #app.studio-redesign #sequenceView>.seq>.seq-top button{min-height:36px}
+ #app.studio-redesign #sequenceView>.seq>.inline-song{display:none}
+ #app.studio-redesign[data-rm-song=open] #sequenceView>.seq>.inline-song{display:grid}
+ #app.studio-redesign #sequenceView>.seq>.tools{padding:5px;gap:4px;min-width:0;max-width:100%}
+ #app.studio-redesign #sequenceView>.seq>.tools>.palette{flex:1 1 74%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin}
+ #app.studio-redesign #sequenceView>.seq>.tools>.palette button{flex:0 0 auto;min-width:34px;min-height:36px}
+ #app.studio-redesign #sequenceView>.seq>.tools>.label{flex:0 0 46px;max-width:46px;font-size:9px;letter-spacing:0}
+ #app.studio-redesign #sequenceView>.seq>.tools>.divider{display:none}
+ #app.studio-redesign #sequenceView>.seq>.tools>.range-edit-controls{width:100%;padding:0;border-left:none;max-width:100%}
+ #app.studio-redesign #sequenceView>.seq>.tools>.range-edit-controls button{min-height:38px}
+ #app.studio-redesign #sequenceView>.seq>.tools>button{min-height:38px}
+ #app.studio-redesign:not([data-rm-tools=open]) #sequenceView>.seq>.tools>:not(.palette):not(.label):not(#erase){display:none!important}
+ #app.studio-redesign #sequenceView>.seq>.tools>#rdGridPaint,#app.studio-redesign #sequenceView>.seq>.tools>#rdGridTip{display:none!important}
+ #rmGridNav{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:6px;border-bottom:1px solid var(--line);background:#202428;min-width:0;flex:0 0 auto}
+ #rmGridNav>.rm-mode-row,#rmGridNav>.rm-bar-row{display:flex;align-items:center;gap:4px;min-width:0}
+ #rmGridNav button{flex:0 0 auto;min-height:39px;padding:4px 8px;white-space:nowrap;touch-action:manipulation;font-size:12px}
+ #rmGridNav>.rm-zoom-row{display:flex;align-items:center;gap:3px;min-width:0} #rmGridNav>.rm-zoom-row button{flex:1 1 0;min-width:0;padding:3px 4px;min-height:36px;font-size:11px} #rmGridNav>.rm-bar-row button{flex:1 1 0;min-width:0;padding:3px 5px}
+ #rmGridNav button[aria-pressed=true]{background:var(--focus);color:var(--focus-on,#fff);border-color:var(--focus)}
+ #rmGridNav button[aria-expanded=true]{border-color:var(--focus);color:var(--focus-ink,#fff)}
+ #rmGridNav .rm-hint{margin:0;color:var(--muted);font-size:11px;line-height:1.2}
+ #rmGridNav .rm-position{min-width:0;flex:1;overflow:hidden;font:10px var(--mono);white-space:nowrap;text-overflow:ellipsis;text-align:right}
+ #app.studio-redesign #sequenceView>.seq>.grid-wrap,#app.studio-redesign #sequenceView>#rlSequencer.seq:not(:fullscreen)>.grid-wrap{height:clamp(228px,46vh,430px)!important;min-height:228px!important;max-height:none!important;flex:0 0 auto!important;overflow:auto!important;max-width:100%;width:100%;scrollbar-gutter:auto;overscroll-behavior:contain;isolation:isolate;padding:0 4px 5px;touch-action:pan-x pan-y}
+ #app.studio-redesign #sequenceView>.seq:fullscreen>.grid-wrap{height:auto!important;min-height:0!important;flex:1 1 auto!important;max-height:none!important}
+ #app.studio-redesign #sequenceView #matrix{grid-template-columns:var(--rm-lane-width,130px) minmax(0,1fr)!important;min-width:var(--rm-matrix-width,2310px)!important;width:var(--rm-matrix-width,2310px)!important;gap:3px 4px;touch-action:pan-x pan-y}
+ #app.studio-redesign #matrix .steps,#app.studio-redesign #matrix .steps-head{gap:2px;touch-action:inherit}
+ #app.studio-redesign[data-rm-zoom="2"] #matrix .steps,#app.studio-redesign[data-rm-zoom="2"] #matrix .steps-head,#app.studio-redesign[data-rm-zoom="4"] #matrix .steps,#app.studio-redesign[data-rm-zoom="4"] #matrix .steps-head{gap:1px}
+ #app.studio-redesign:is([data-rm-zoom="2"],[data-rm-zoom="4"]) #matrix .lane{gap:2px;justify-content:center}
+ #app.studio-redesign:is([data-rm-zoom="2"],[data-rm-zoom="4"]) #matrix .lane  :is(.lane-rhythm-select,.lane-audition,.lane-mute){display:none}
+ #app.studio-redesign:is([data-rm-zoom="2"],[data-rm-zoom="4"]) #matrix .step{font-size:0;border-radius:1px}
+ #app.studio-redesign:is([data-rm-zoom="2"],[data-rm-zoom="4"]) #matrix .step-label:not(.beat){font-size:0}
+ #app.studio-redesign[data-rm-zoom="4"] #matrix .step-label{font-size:0}
+ #app.studio-redesign:is([data-rm-zoom="2"],[data-rm-zoom="4"]) #matrix .rseq-bars>div{padding-inline:1px;font-size:8px;white-space:nowrap;overflow:hidden}
+
+ #app.studio-redesign #matrix .step,#app.studio-redesign #matrix .lane{height:38px!important;min-height:38px}
+ #app.studio-redesign #matrix .step{touch-action:pan-x pan-y;font-size:12px} #app.studio-redesign[data-rm-zoom="1"] #matrix .step{font-size:10px}
+ #app.studio-redesign #matrix .lane{position:sticky;left:0;z-index:10;background:#181c1f;border-right-color:#495257;gap:1px;padding:0 2px;touch-action:pan-x pan-y}
+ #app.studio-redesign #matrix .lane.selected{background:#323a3f}
+ #app.studio-redesign #matrix .lane button{min-width:18px;min-height:34px;padding:0 2px;flex-shrink:0;touch-action:pan-x pan-y}
+ #app.studio-redesign #matrix .lane button.lane-source{min-width:30px;font-size:11px;padding:0 3px}
+ #app.studio-redesign #matrix .ripper-sticky-ruler{touch-action:pan-x pan-y;padding-top:3px;box-shadow:0 2px 0 var(--line)}
+ #app.studio-redesign #matrix .ripper-sticky-ruler>.matrix-heading,#app.studio-redesign #matrix .ripper-sticky-ruler>.rl-loop-caption{position:sticky;left:0;z-index:24;background:#181c1f;padding-inline:3px;align-self:stretch}
+ #app.studio-redesign #matrix button.step-label{min-height:24px;height:24px;line-height:22px;touch-action:pan-x pan-y}
+ #app.studio-redesign #matrix .rl-loop-rail.steps-head,#app.studio-redesign #matrix .rl-loop-span{touch-action:pan-x pan-y}
+ #app.studio-redesign #matrix .rl-loop-grip{touch-action:none;width:24px}
+ #app.studio-redesign .grid-wrap:is(.rd-paint-mode,.rstep-box-mode,.rstep-copy-mode) #matrix,#app.studio-redesign .grid-wrap:is(.rd-paint-mode,.rstep-box-mode,.rstep-copy-mode) #matrix .step,#app.studio-redesign .grid-wrap:is(.rd-paint-mode,.rstep-box-mode,.rstep-copy-mode) #matrix .steps-head{touch-action:none!important}
+ #app.studio-redesign .grid-wrap #matrix.rstep-move,#app.studio-redesign .grid-wrap #matrix.rstep-move .step{touch-action:none!important}
+ #app.studio-redesign #sequenceView>.seq>.grid-bottom{padding:5px;gap:4px;max-width:100%}
+ #app.studio-redesign #sequenceView>.seq>.grid-bottom button{min-height:36px}
+ #app.studio-redesign #sequenceView>.stage{display:grid;grid-template-columns:minmax(0,1fr)!important;height:auto!important;min-height:0!important;flex:0 0 auto!important;max-width:100%;min-width:0}
+ #app.studio-redesign #sequenceView>.stage>.monitor{height:clamp(192px,37vh,320px);min-height:0;max-width:100%;overflow:hidden}
+ #app.studio-redesign #sequenceView>.stage>.monitor>.card-head{height:auto;min-height:34px;flex-wrap:wrap}
+ #app.studio-redesign #sequenceView>.stage>.monitor .monitor-view{min-height:100px}
+ #app.studio-redesign #sequenceView #cueCard{max-width:100%;min-width:0;overflow:visible}
+ #app.studio-redesign #cueCard .cue-detail-row{flex-wrap:wrap}
+ #app.studio-redesign #cueCard button{min-height:36px}
+ #app.studio-redesign #sequenceView>.rl-resize{display:none!important}
+ #app.studio-redesign #rdDockStack{max-height:30dvh;overflow-y:auto;overflow-x:hidden;flex-shrink:0;min-width:0}
+ #app.studio-redesign #rdDock{display:flex;justify-content:flex-start;align-items:center;flex-wrap:nowrap;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;gap:4px;padding:3px 5px calc(4px + env(safe-area-inset-bottom))}
+ #app.studio-redesign #rdDock>*{flex:0 0 auto}
+ #app.studio-redesign #rdDock button{min-height:42px;padding-inline:8px}
+ #app.studio-redesign #rdDock #rdStop,#app.studio-redesign #rdDock #rdMobile{display:inline-flex!important;align-items:center}
+ #app.studio-redesign #rdDock #rdDraft{display:none}
+ #app.studio-redesign>.status{height:24px;min-height:24px;padding:0 6px;gap:5px;overflow:hidden;white-space:nowrap}
+ #app.studio-redesign>.status>#statusText{overflow:hidden;text-overflow:ellipsis}
+ #app.studio-redesign[data-studio-drawer=sources] .shell>.left,#app.studio-redesign[data-studio-drawer=inspector] .shell>.right{top:var(--rm-drawer-top,90px)!important;bottom:var(--rm-drawer-bottom,56px)!important;width:min(100vw,390px)!important;max-width:100%;overflow-y:auto;overflow-x:hidden;padding:7px;overscroll-behavior:contain;scrollbar-gutter:auto}
+ #app.studio-redesign .studio-panel-close{min-height:42px}
+ #app.studio-redesign #studioSourcePanel .section-head{flex-wrap:wrap;gap:4px}
+ #app.studio-redesign #studioSourcePanel button,#app.studio-redesign #studioInspectorPanel button{min-height:36px}
+ #app.studio-redesign #studioInspectorPanel .field-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app.studio-redesign #studioSourcePanel .sample{max-width:100%;min-width:0}
+ #app.studio-redesign .other-view{max-width:100%;min-width:0;overflow:visible}
+ #app.studio-redesign .other-view .card{min-width:0;max-width:100%;padding:9px;overflow:hidden}
+ #app.studio-redesign .other-view .card>.spread{flex-wrap:wrap}
+ #app.studio-redesign .other-view .channel input,#app.studio-redesign .other-view .channel select{max-width:100%;min-width:0}
+ #app.studio-redesign .mixer-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #app.studio-redesign .pad-bank{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #app.studio-redesign .performance-pad{min-height:44px}
+ #studioScrollRail{display:none!important}
+ #app.studio-redesign #rpoControls{max-width:100%;min-width:0}
+ dialog{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;margin:auto;overflow:auto;overscroll-behavior:contain}
+ dialog .dialog-head{position:sticky;top:0;z-index:2;background:#1c2124;padding:8px 10px}
+ dialog .dialog-head button{min-height:40px;min-width:40px}
+ dialog .dialog-body{padding:10px;min-width:0;overflow-wrap:anywhere}
+ dialog :is(button,input,select,textarea){max-width:100%}
+ dialog :is(input[type=text],input[type=number],input[type=url],select,textarea){font-size:16px}
+ dialog .preset-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ dialog button{min-height:36px}
+ dialog #instrumentControls>.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:end;margin-block:6px}
+ dialog #instrumentControls>.row>label{min-width:0;width:100%}
+ dialog #instrumentControls>.row>button{min-width:0;min-height:40px;white-space:normal;overflow-wrap:normal;padding:5px 8px}
+ dialog #instrumentControls .cue-points{gap:3px}
+ dialog #instrumentControls .hard-drum-fields{grid-template-columns:minmax(0,1fr);padding:6px 0}
+
+ #ripperPracticeBanner{max-width:100%}
+
+ /* Mobile-first progressive disclosure. Secondary controls remain the original live buttons. */
+ #app.studio-redesign #rmHeaderMenu{display:inline-flex!important;align-items:center;justify-content:center;margin-left:auto}
+ #app.studio-redesign:not([data-rm-header=open])>.header>:not(.brand):not(#rdPresets):not(#shareRemix):not(#rmHeaderMenu){display:none!important}
+ #app.studio-redesign[data-rm-header=open]>.header{flex-wrap:wrap;overflow:hidden}
+ #app.studio-redesign[data-rm-header=open]>.header>#rmSynthMenu{display:inline-flex!important;align-items:center}
+ #app.studio-redesign[data-rm-header=open]>.header>#rmHeaderMenu{order:10}
+ #app.studio-redesign #sequenceView>.seq>.seq-top{justify-content:space-between}
+ #app.studio-redesign:not([data-rm-tools=open]) #sequenceView>.seq>.seq-top>:not(h2):not(.pattern-name){display:none!important}
+ #app.studio-redesign:not([data-rm-tools=open]) #sequenceView>.seq>.seq-top{min-height:32px}
+ #app.studio-redesign:not([data-rm-tools=open]) #sequenceView>.seq>.seq-top h2{font-size:13px}
+ #app.studio-redesign #sequenceView>.seq>.tools>#erase{display:none!important}
+ #app.studio-redesign #sequenceView>.seq>.tools>.palette button{min-height:33px;min-width:33px}
+ #rmGridNav{gap:4px;padding:4px}
+ #rmGridNav>.rm-mode-row{justify-content:flex-start;overflow-x:auto;scrollbar-width:thin}
+ #rmGridNav>.rm-mode-row button{min-height:36px;font-size:11px;padding-inline:5px}
+ #rmGridNav>.rm-zoom-row{display:none!important}
+ #rmGridNav>.rm-bar-row>#rmZoomSelect{flex:1 1 98px;width:auto;min-width:76px;max-width:118px;min-height:36px;padding:3px 4px;font-size:13px}
+ #rmGridNav>.rm-bar-row button{min-height:36px}
+ #rmGridNav>.rm-bar-row .rm-position{display:none}
+ #rmGridNav .rm-hint{margin:0;font-size:10px}
+ #app.studio-redesign #sequenceView>.seq>.grid-wrap,#app.studio-redesign #sequenceView>#rlSequencer.seq:not(:fullscreen)>.grid-wrap{padding-right:0;scrollbar-gutter:auto}
+ #app.studio-redesign #rmBackToGrid{display:inline-flex!important;align-items:center}
+ #app.studio-redesign #rdDockStack{overflow-y:hidden}
+ #app.studio-redesign #rdDockStack:has(#rdPads:not([hidden])){overflow-y:auto}
+ #app.studio-redesign[data-rm-header=open] #rdDockStack{max-height:30dvh}
+}
+@media (max-height:520px) and (max-width:1000px){
+ #app.studio-redesign>.header button,#app.studio-redesign>.header>a,#app.studio-redesign>.nav .workspace,#app.studio-redesign>.nav .nav-end button{min-height:32px!important}
+ #app.studio-redesign>.header,#app.studio-redesign>.nav{min-height:37px}
+ #app.studio-redesign #sequenceView>.seq>.grid-wrap{height:240px!important}
+ #rmGridNav{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:3px} #rmGridNav>.rm-zoom-row{grid-column:1/-1}
+ #rmGridNav>.rm-hint{display:none}
+ #rmGridNav>#rmPalette,#rmGridNav .rm-mode-row>#rmPalette{display:inline-flex!important}
+ #rmGridNav button,#rmGridNav>.rm-bar-row>#rmZoomSelect{min-height:32px!important}
+ #app.studio-redesign:not([data-rm-tools=open]):not([data-rm-palette=open]) #sequenceView>.seq>.tools{display:none!important}
+ #app.studio-redesign:not([data-rm-tools=open]) #sequenceView>.seq>.seq-top{display:none}
+ #app.studio-redesign #rdDock button{min-height:36px}
+ #app.studio-redesign>.status{height:20px;min-height:20px}
+ #app.studio-redesign #sequenceView>.seq>.grid-wrap{min-height:190px!important;height:240px!important}
+
+}
+</style>
+<script id="ripper-mobile-navigation">
+/* Mobile navigation is UI-only; no user project data or session format changes. */
+(() => {
+ 'use strict';
+ document.addEventListener('DOMContentLoaded',()=>{
+  const app=document.getElementById('app'),matrix=document.getElementById('matrix'),wrap=matrix?.closest('.grid-wrap'),seq=wrap?.closest('.seq');
+  if(!app||!wrap||!seq)return;
+  const by=id=>document.getElementById(id);
+  const mobileMenu=document.createElement('button');mobileMenu.id='rmHeaderMenu';mobileMenu.type='button';mobileMenu.textContent='Menu ▾';mobileMenu.setAttribute('aria-expanded','false');
+  app.querySelector('.header').append(mobileMenu);
+  const synthMenu=document.createElement('button');synthMenu.id='rmSynthMenu';synthMenu.type='button';synthMenu.textContent='Synths';synthMenu.setAttribute('aria-haspopup','dialog');synthMenu.onclick=()=>openInstruments(0);app.querySelector('.header').append(synthMenu);
+  mobileMenu.onclick=()=>{const open=app.dataset.rmHeader!=='open';app.dataset.rmHeader=open?'open':'closed';mobileMenu.setAttribute('aria-expanded',String(open));mobileMenu.textContent=open?'Menu ▴':'Menu ▾';};
+  const goGrid=document.createElement('button');goGrid.id='rmBackToGrid';goGrid.type='button';goGrid.className='small';goGrid.textContent='↑ Grid';goGrid.onclick=()=>seq.scrollIntoView({block:'start',behavior:'smooth'});
+  app.querySelector('#sequenceView .monitor .card-head')?.append(goGrid);
+  const mobile=matchMedia('(max-width:760px), (max-width:1000px) and (pointer:coarse), (max-width:1000px) and (max-height:520px)');
+  const controls=document.createElement('div');controls.id='rmGridNav';controls.setAttribute('aria-label','Touch sequencer navigation');
+  controls.innerHTML='<div class="rm-mode-row"><button type="button" id="rmNavigate" aria-pressed="true" title="Swipe anywhere on the steps to scroll; tap one step to edit">↔ Scroll</button><button type="button" id="rmDraw" aria-pressed="false" title="Drag across steps to paint or erase">✎ Draw</button><button type="button" id="rmMore" aria-expanded="false" aria-controls="rmGridNav">Edit ▾</button><button type="button" id="rmErase" aria-pressed="false">Erase</button><button type="button" id="rmSong" aria-expanded="false" aria-controls="inlineSong">Song ▾</button><button type="button" id="rmPreview">Preview ↓</button><button type="button" id="rmPalette" aria-expanded="false">Cues ▾</button></div><div class="rm-zoom-row" role="group" aria-label="Grid zoom"><button type="button" data-rm-zoom="touch" aria-pressed="true">Touch</button><button type="button" data-rm-zoom="1" aria-pressed="false">1 bar</button><button type="button" data-rm-zoom="2" aria-pressed="false">2 bars</button><button type="button" data-rm-zoom="4" aria-pressed="false">4 bars</button></div><div class="rm-bar-row"><select id="rmZoomSelect" aria-label="Grid resolution"><option value="touch">Touch</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select><button type="button" data-rm-bar="0" aria-label="Scroll to bar 1" aria-pressed="true">1</button><button type="button" data-rm-bar="1" aria-label="Scroll to bar 2" aria-pressed="false">2</button><button type="button" data-rm-bar="2" aria-label="Scroll to bar 3" aria-pressed="false">3</button><button type="button" data-rm-bar="3" aria-label="Scroll to bar 4" aria-pressed="false">4</button><span class="rm-position" aria-live="off">BAR 1</span></div><p class="rm-hint" id="rmGridHint">Swipe in either direction · tap to edit</p>';
+  wrap.before(controls);
+  const erase=by('erase'),paint=by('rdGridPaint'),copy=by('stepDragCopy'),range=by('stepBoxMode'),move=by('stepMoveMode');
+  const inspect=[...seq.querySelectorAll('button')].find(x=>x.textContent.trim()==='Inspect step');
+  const allowedZoom=['touch','1','2','4'];
+  let zoom='1';try{const saved=localStorage.getItem('ripper.mobile.gridZoom.v1');if(allowedZoom.includes(saved))zoom=saved;}catch{}
+  const overview=()=>mobile.matches&&(zoom==='2'||zoom==='4');
+  const isOn=el=>el?.getAttribute('aria-pressed')==='true';
+  const resetModes=()=>{for(const t of [paint,range,copy,move,inspect])if(isOn(t))t.click();};
+  function sync(){
+    const draw=isOn(paint),rangeOn=isOn(range),copyOn=isOn(copy),moveOn=isOn(move),inspectOn=isOn(inspect);
+    by('rmNavigate').setAttribute('aria-pressed',String(!draw&&!rangeOn&&!copyOn&&!moveOn&&!inspectOn));
+    by('rmDraw').setAttribute('aria-pressed',String(draw&&!rangeOn&&!copyOn&&!moveOn&&!inspectOn));by('rmErase').setAttribute('aria-pressed',String(isOn(erase)));
+    by('rmGridHint').textContent=overview()?'Overview · tap a step or bar to zoom in':rangeOn?'Select range · use Scroll to navigate':copyOn?'Drag copy · use Scroll to navigate':moveOn?'Move step · use Scroll to navigate':inspectOn?'Tap step to inspect · swipe to scroll':draw?'Draw/erase steps · use Scroll to navigate':'Swipe in either direction · tap to edit';
+  }
+  by('rmErase').onclick=()=>{if(overview())setZoom('1',currentBar());erase?.click();sync()};
+  by('rmPalette').onclick=()=>{const open=app.dataset.rmPalette!=='open';app.dataset.rmPalette=open?'open':'closed';by('rmPalette').setAttribute('aria-expanded',String(open));};
+  by('rmPreview').onclick=()=>app.querySelector('#sequenceView .stage')?.scrollIntoView({block:'start',behavior:'smooth'});
+  by('rmNavigate').onclick=()=>{resetModes();sync();};
+  by('rmDraw').onclick=()=>{const was=isOn(paint);if(overview())setZoom('touch',currentBar());resetModes();if(!was)paint?.click();sync();};
+  by('rmMore').onclick=()=>{const open=app.dataset.rmTools!=='open';app.dataset.rmTools=open?'open':'closed';by('rmMore').setAttribute('aria-expanded',String(open));if(!open&&mobile.matches){resetModes();sync();}};
+  by('rmSong').onclick=()=>{const open=app.dataset.rmSong!=='open';app.dataset.rmSong=open?'open':'closed';by('rmSong').setAttribute('aria-expanded',String(open));};
+  if(seq.querySelector('.tools')){seq.querySelector('.tools').id='rmEditTools';by('rmMore').setAttribute('aria-controls','rmEditTools');}
+  const modeObserver=new MutationObserver(()=>{if(overview()&&[paint,range,copy,move,inspect].some(isOn))setZoom('touch',currentBar());else sync();});for(const t of [paint,range,copy,move,inspect,erase])if(t)modeObserver.observe(t,{attributes:true,attributeFilter:['aria-pressed']});
+  let raf=0;
+  function readGrid(){
+   const first=matrix.querySelector('[data-label="0"]'),second=matrix.querySelector('[data-label="1"]'),lane=matrix.querySelector('.lane');if(!first||!second||!lane)return null;
+   const unit=second.getBoundingClientRect().left-first.getBoundingClientRect().left;if(unit<=0)return null;
+   return {unit,laneWidth:lane.offsetWidth};
+  }
+  function currentBar(){
+    const g=readGrid();return g?Math.min(3,Math.max(0,Math.floor((wrap.scrollLeft+g.unit*.4)/(g.unit*16)))):0;
+  }
+  function applyZoom(){
+    if(!mobile.matches){delete app.dataset.rmZoom;return;}
+    app.dataset.rmZoom=zoom;
+    const compact=zoom==='2'||zoom==='4', lane=compact?62:130;
+    const available=Math.max(1,wrap.clientWidth-18), count=zoom==='touch'?0:Number(zoom)*16;
+    const unit=count?Math.max(1,(available-lane-4)/count):34;
+    // In fit modes, size the entire matrix by the exact visible grid width rather than fixed cell min-width.
+    app.style.setProperty('--rm-lane-width',lane+'px');
+    app.style.setProperty('--rm-matrix-width',Math.max(1,lane+4+64*unit)+'px');
+    for(const b of controls.querySelectorAll('[data-rm-zoom]')) b.setAttribute('aria-pressed',String(b.dataset.rmZoom===zoom));by('rmZoomSelect').value=zoom;
+  }
+  function setZoom(next,bar=currentBar()){
+    if(!allowedZoom.includes(next))return;
+    if(next==='2'||next==='4')resetModes();
+    zoom=next;try{localStorage.setItem('ripper.mobile.gridZoom.v1',zoom)}catch{}
+    applyZoom();const g=readGrid();if(g)wrap.scrollTo({left:bar*16*g.unit,behavior:'auto'});
+    sync();updateBar();
+  }
+  controls.querySelectorAll('[data-rm-zoom]').forEach(b=>b.onclick=()=>setZoom(b.dataset.rmZoom));by('rmZoomSelect').onchange=e=>setZoom(e.target.value);
+  // Dense views are navigation-only: native touch swipes still scroll; a genuine click opens the
+  // tapped bar. This interception prevents the existing stroke and edit handlers touching data.
+  matrix.addEventListener('pointerdown',e=>{if(overview()&&e.target.closest('.step, .step-label, .rl-loop-rail'))e.stopImmediatePropagation()},true);
+  matrix.addEventListener('click',e=>{const cell=e.target.closest('.step, .step-label');if(!overview()||!cell)return;e.preventDefault();e.stopImmediatePropagation();const col=Number(cell.dataset.c??cell.dataset.label);if(Number.isFinite(col))setZoom('1',Math.floor(col/16));},true);
+  function updateBar(){
+    raf=0;const g=readGrid();if(!g)return;
+    const bar=Math.min(3,Math.max(0,Math.floor((wrap.scrollLeft+g.unit*.4)/(g.unit*16))));
+    controls.querySelectorAll('[data-rm-bar]').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===bar)));
+    controls.querySelector('.rm-position').textContent='BAR '+(bar+1);
+  }
+  controls.querySelectorAll('[data-rm-bar]').forEach(b=>b.onclick=()=>{
+    const g=readGrid();if(!g)return;
+    if(zoom==='4'){setZoom('1',+b.dataset.rmBar);return;}const target=+b.dataset.rmBar*16*g.unit;wrap.scrollTo({left:target,behavior:'auto'});updateBar();
+  });
+  const schedule=()=>{if(!raf)raf=requestAnimationFrame(updateBar)};
+  wrap.addEventListener('scroll',schedule,{passive:true});
+  new ResizeObserver(()=>{applyZoom();schedule();}).observe(wrap);
+  new MutationObserver(schedule).observe(matrix,{childList:true});
+  // Drawer bounds use actual header/dock heights rather than hardcoded dimensions.
+  const layout=()=>{
+    if(!mobile.matches)return;
+    applyZoom();
+    const top=app.querySelector('.nav')?.getBoundingClientRect().bottom||80;
+    const shell=app.querySelector('.shell')?.getBoundingClientRect();
+    app.style.setProperty('--rm-drawer-top',Math.round(top)+'px');
+    app.style.setProperty('--rm-drawer-bottom',Math.max(0,Math.round(innerHeight-(shell?.bottom||innerHeight)))+'px');
+    schedule();
+  };
+  const observer=new ResizeObserver(layout);
+  for(const el of [app.querySelector('.header'),app.querySelector('.nav'),app.querySelector('.shell'),by('rdDockStack')])if(el)observer.observe(el);
+  mobile.addEventListener?.('change',()=>{if(mobile.matches){resetModes();sync();layout();}else applyZoom();});
+  window.addEventListener('resize',layout);
+  // A direct link is navigation only: no preset, media, notes or autosave mutations.
+  const linkSlot=new URLSearchParams(location.search).get('synth')?.trim().toUpperCase();
+  if(linkSlot&&/^[A-X]$/.test(linkSlot)){
+    const index=linkSlot.charCodeAt(0)-65,started=Date.now();
+    const openFromLink=()=>{
+      if(Date.now()-started>30000){clearInterval(timer);return;}
+      if(typeof openInstruments!=='function'||typeof journalReady==='undefined'||!journalReady||by('dialog')?.open)return;
+      clearInterval(timer);openInstruments(index);
+    };
+    const timer=setInterval(openFromLink,100);openFromLink();
+  }
+  sync();layout();
+ },{once:true});
+})();
+</script>
+</body></html>
