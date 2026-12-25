@@ -409,7 +409,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 </style><style id="ripper-preset-browser-style">
 #dialog:has(#instrumentControls){width:min(720px,calc(100vw - 12px));max-width:calc(100vw - 12px)}
 .ripper-preset-browser{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;border:1px solid #6c555a;background:#202529;margin-bottom:8px;min-width:0}
-.preset-head,.preset-search,.preset-list-meta,#patchSelect,.preset-actions,#patchDetail{grid-column:1/-1}
+.ripper-preset-browser{grid-template-columns:repeat(3,minmax(0,1fr))}.preset-head,.preset-search,.preset-list-meta,#patchSelect,.preset-actions,#patchDetail{grid-column:1/-1}
 .preset-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;color:#fff}.preset-head strong{font:800 16px var(--mono)}.preset-head .preset-pad-label{display:flex;align-items:center;gap:6px}.preset-head .preset-pad-label select{width:auto;min-width:70px;height:36px}
 .preset-loaded{grid-column:1/-1;background:#12191d;border-left:3px solid #e86c6c;padding:8px;color:#f5e5e5;font:700 12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ripper-preset-browser label{display:grid;gap:3px;min-width:0;color:#d9e3e7;font-size:12px}.ripper-preset-browser input:not([type=checkbox]),.ripper-preset-browser select{min-width:0;width:100%;height:39px;font-size:14px}
@@ -1024,6 +1024,93 @@ const genrePatchProfiles=[
  [-5,1.7,1.6,1.3,1.7,.58,1.5,-4,1,1.5,.65,-3],[-2,1.5,1.6,1.4,1.6,.68,2.4,-5,2,1.45,.7,-3],[-5,1.65,1.8,1.3,1.65,.55,2.7,-3,2.2,1.6,.55,-3],[5,1.6,1.45,1.16,1.55,.88,2.3,-4,2.8,1.4,.6,-3],[-1,1.5,1.35,1.2,1.4,.75,1.8,-2,2.4,1.5,.55,-2],[2,1.6,1.6,1.55,1.5,.85,2,-3,2.4,1.45,.52,-2],[0,1.7,1.65,1.25,1.6,.8,2.6,-2,3,1.45,.65,-3],[2,1.6,1.6,1.4,1.55,.92,3.1,-2,3.4,1.5,.7,-3]],
  tags:[[2,5,6,8,9],[3,5,7,8],[1,3,5,8,9],[2,3,6,7],[0,1,2,3,4,5,6,7,8,9],[0,1,2,3,4,5,7,8,9],[1,2,6,7,9],[1,2,3,5,7,8,9]]}
 ];
+// New genre patch profiles: pitch, transient, decay, sustain, tail, brightness,
+// resonance, distortion, FM edge, gate, motion, output trim, FM ratio multiplier.
+const extraGenrePatchDesigns=[
+ ['soca','Soca · Groove & Power','Carnival',2,.65,.82,.8,.76,1.3,1.5,15,1.4,.8,1.25,-3,1.5],
+ ['dek-bass','Dek Bass','Sound System',-3,.6,1.35,1.45,1.2,.92,3.8,29,4.4,1.25,1.65,-7,1.3],
+ ['afro-house-amapiano','Afro House / Amapiano','Log Pulse',-5,.72,1.24,1.1,.94,.58,2.4,8,2.2,1.03,.82,-3,.75],
+ ['afrobeats','Afrobeats','Bright Pocket',2,.85,.85,.85,.82,1.17,1.6,6,1.2,.8,1.12,-2,1.25],
+ ['dancehall','Dancehall','Yard',-4,.78,1.15,1.2,.94,.72,1.6,13,1.3,1.05,.95,-3,.9],
+ ['footwork-juke','Footwork / Juke','Stutter',3,.55,.65,.55,.52,1.18,2.5,16,2.8,.58,1.7,-4,1.75],
+ ['uk-garage','UK Garage / 2-Step','Shuffle',-2,.72,.74,.72,.78,.88,2.8,9,2.4,.8,1.25,-3,1.1],
+ ['grime','Grime','Square Pressure',-2,.55,.8,.92,.72,1.05,3.1,19,3.8,.83,1.4,-5,1.6],
+ ['dubstep','Dubstep','Half Pressure',-7,.74,1.35,1.5,1.15,.54,4.6,25,5.1,1.3,1.8,-7,1.4],
+ ['house','House','Floor',0,.82,1.02,.92,1.04,.92,1.4,8,.7,1.02,1.1,-2,1.1],
+ ['electro','Electro','Circuit',1,.67,.78,.72,.83,1.13,3.1,13,3.5,.75,1.4,-4,1.7],
+ ['baile-funk','Baile Funk','Bounce',-1,.57,.83,.95,.64,.85,2.1,23,2.4,.72,1.5,-5,1.3],
+ ['club','Baltimore / Jersey Club','Cutstep',2,.52,.67,.56,.58,1.24,1.7,15,2.2,.57,1.6,-4,1.5],
+ ['big-beat','Breakbeat / Big Beat','Break Drive',-2,.78,1.1,.9,.95,.86,2.4,22,1.7,.98,1.25,-5,1.18],
+ ['pop','Pop','Studio Bright',2,.95,.82,.85,.9,1.15,.8,3,.8,.85,1.0,-1,1.05],
+ ['rock','Rock','Stage Punch',-1,.72,.94,.85,.8,.83,1.4,16,.6,.92,.85,-3,1.08],
+ ['punk','Punk','Fast Stage',1,.52,.57,.62,.56,1.25,1.9,22,.5,.56,1.25,-4,1.15],
+ ['metal','Metal','Steel Attack',-4,.49,.65,.8,.64,1.08,2.7,34,2.2,.69,1.35,-7,1.25],
+ ['funk','Funk','Elastic Pocket',0,.64,.73,.6,.64,1.03,3.6,10,1.1,.72,1.05,-2,.85],
+ ['soul-rnb','Soul / R&B','Velvet',-3,1.4,1.25,.95,1.25,.58,1.1,2,.3,1.2,.68,-2,.85],
+ ['disco','Disco','Mirror Floor',2,.87,.95,.9,1.05,1.35,2.1,7,1.2,.93,1.22,-2,1.25],
+ ['jazz','Jazz · synth interpretation','Brush & Reed',0,1.38,1.12,.7,1.08,.72,1.3,0,.4,.91,.72,-3,.8],
+ ['blues','Blues · synth interpretation','Low Valve',-2,1.15,1.28,.88,1.12,.63,2.1,11,.4,1.05,.71,-3,.9],
+ ['country','Country · synth interpretation','Twang',4,.65,.63,.54,.8,1.35,1.4,2,.7,.62,.68,-2,1.5],
+ ['gospel','Gospel · synth interpretation','Harmonic Choir',3,1.25,1.34,1.25,1.4,.93,1.1,3,.9,1.4,.72,-3,1.25],
+ ['salsa','Salsa · synth interpretation','Bell & Brass',5,.57,.69,.66,.72,1.4,1.9,5,1.7,.64,1.1,-2,1.75],
+ ['samba','Samba · synth interpretation','Skin & Shaker',1,.59,.78,.54,.65,1.2,1.2,4,1.1,.58,1.3,-2,1.4],
+ ['bossa-nova','Bossa Nova · synth interpretation','Soft Nylon',0,1.2,.73,.55,.79,.64,.9,0,.5,.73,.65,-2,.75],
+ ['cumbia','Cumbia · synth interpretation','Reed Pulse',1,.78,.84,.83,.8,.94,2.1,4,.9,.81,.9,-2,1.1],
+ ['merengue','Merengue · synth interpretation','Fast Metal',5,.56,.62,.68,.58,1.32,1.8,6,1.8,.58,1.28,-2,1.65],
+ ['bachata','Bachata · synth interpretation','Bright String',4,.66,.76,.58,.67,1.18,1.1,3,.8,.72,.8,-2,1.35],
+ ['latin-pop','Latin Pop','Polished Pulse',1,.79,.91,.87,.87,1.12,1.6,8,1.2,.86,1.08,-2,1.12],
+ ['gqom','Gqom','Dark Floor',-6,.64,1.12,1.24,.91,.51,3.3,19,2.2,1.03,1.05,-5,.9],
+ ['kuduro','Kuduro','Angular Drum',2,.53,.72,.72,.68,1.19,2.7,17,2.9,.7,1.5,-4,1.6],
+ ['batida','Batida','Contrapulse',1,.64,.87,.82,.77,.94,3.1,14,2.4,.86,1.35,-4,1.45],
+ ['singeli','Singeli · synth interpretation','Hyper Pulse',4,.48,.48,.42,.49,1.44,2.2,14,2.1,.46,1.7,-4,1.8],
+ ['kwaito','Kwaito','Slow Floor',-4,.94,1.16,1.02,1.12,.69,1.8,6,.6,1.12,.86,-2,.9],
+ ['mahraganat','Mahraganat · synth interpretation','Reed Voltage',5,.59,.84,.85,.73,1.16,3.5,17,3.5,.84,1.32,-5,1.4],
+ ['dabke-electronic','Electronic Dabke · synth interpretation','Reed Stomp',4,.63,.78,.76,.6,1.26,3.1,19,2.9,.7,1.18,-5,1.55],
+ ['bhangra-club','Bhangra Club · synth interpretation','Skin Pulse',1,.52,1.06,.65,.74,1.09,2.3,12,1.3,.73,.92,-3,1.25],
+ ['tribal-guarachero','Tribal Guarachero','Wood Voltage',3,.55,.71,.64,.64,1.3,3.1,15,2.4,.65,1.45,-4,1.75],
+ ['raptor-house','Raptor House','Sharp Stomp',-2,.54,.86,.92,.74,1.12,3,24,3.3,.78,1.5,-6,1.45],
+ ['uk-funky','UK Funky','Bent Percussion',1,.68,.82,.62,.63,1.16,2.4,10,2.2,.7,1.2,-3,1.5],
+ ['bassline','Bassline','Elastic Sub',-5,.61,1.16,1.38,.94,.75,4.1,21,4.1,1.08,1.45,-5,1.1],
+ ['halftime','Halftime','Heavy Space',-7,.95,1.45,1.28,1.42,.51,2.8,16,2.8,1.45,.78,-5,.75],
+ ['crossbreed','Crossbreed','Hard Break',-4,.54,.88,1.05,.73,.93,3.6,34,4.8,.92,1.55,-8,1.65],
+ ['hardtek','Hardtek','Hard Bounce',-1,.49,1.06,1.26,.91,1.04,3.3,34,3.8,1.02,1.4,-8,1.4],
+ ['speedcore','Speedcore','Micro Impact',4,.42,.4,.35,.42,1.42,3.4,40,4.4,.43,1.85,-9,1.9],
+ ['terrorcore','Terrorcore','Terror Impact',-2,.46,.74,.72,.63,1.25,4.1,40,5.1,.72,1.65,-9,1.7],
+ ['ghettotech','Ghettotech','Fast Circuit',2,.53,.66,.7,.62,1.23,2.6,16,3.6,.64,1.58,-4,1.7],
+ ['deconstructed-club','Deconstructed Club','Negative Space',4,1.25,1.36,.63,1.48,.78,4.8,13,4.5,1.28,.78,-5,1.85],
+ ['glitch-idm','Glitch / IDM','Fracture',5,.58,.63,.54,.72,1.26,4.4,18,5.2,.64,1.9,-6,2.15],
+ ['rhythmic-noise','Industrial Rhythmic Noise','Abrasion',-4,.72,1.4,1.35,1.18,.72,5.1,39,5.8,1.3,1.5,-9,1.9],
+ ['digital-hardcore','Digital Hardcore','Crash Circuit',3,.48,.65,.7,.66,1.32,3.8,36,4.2,.65,1.6,-8,1.8],
+ ['broken-techno','Broken Techno','Fault Line',-2,.63,.82,.73,.85,.87,4.4,22,3.4,.83,1.42,-6,1.35],
+ ['mutant-bass','Mutant Bass','Morph Pressure',-6,.79,1.28,1.35,1.12,.68,4.8,27,5.4,1.25,1.6,-7,1.95]
+];
+// Category-specific weighting: drums remain brief, basses deepen, leads articulate,
+// pads stretch, plucks decay, noise and texture modulate. Sound families remain distinct.
+const extraCategoryShapes=[
+ [-1,.6,.93,.8,.8,.78,.8,1.05,.6,.8,.75,0,.8],
+ [2,.66,.75,.72,.8,1.18,.75,.88,1.1,.72,1.15,0,1.2],
+ [-4,.72,1.18,1.25,1.04,.72,1.2,1.03,1.1,1.06,1,-1,.8],
+ [3,.88,.92,.9,.9,1.12,1.12,.73,1.08,.9,1.08,0,1.1],
+ [-1,1.4,1.25,1.22,1.42,.72,1.05,.45,.72,1.45,.7,-1,.9],
+ [4,.72,.73,.66,.8,1.15,.85,.63,1,.75,.85,0,1.25],
+ [0,.82,1.05,.8,1.08,1.05,1.2,.95,1.2,1,1.32,-1,1.3],
+ [1,1.04,1.15,1.08,1.2,1.02,1.35,.9,1.3,1.15,1.25,-2,1.4]
+];
+for(const [id,name,label,...d] of extraGenrePatchDesigns){
+ const [pitch,a,dec,sus,rel,cut,res,drive,fm,gate,lfo,trim,ratio]=d;
+ const profiles=extraCategoryShapes.map(([p,aa,dd,ss,rr,cc,qq,gg,ff,hh,ll,tt])=>[pitch+p,a*aa,dec*dd,sus*ss,rel*rr,cut*cc,res*qq,drive*gg,fm*ff,gate*hh,lfo*ll,trim+tt]);
+ // Curate matched general sound families by tonal/temporal affinity rather than adding duplicates.
+ const tags=profiles.map(([p,a,d,s,r,c,q,grit,fm],ci)=>{
+  const desired=[p,a,d,s,r,c,q,grit,fm];
+  return synthPatchFamilies[synthPatchCategories[ci]].map((f,i)=>{
+   const [,engine,,note,at,de,su,re,cutoff,res,drive,ratio,mod]=f;
+   const score=Math.abs(Math.log((cutoff+100)/(1200*c+100)))+.07*Math.abs(drive-grit)+.1*Math.abs(res-q)+.3*Math.abs(su-s)+.5*Math.abs(de-d*.4)+(engine==='fm'?.05*Math.abs(mod-fm*2):0);
+   return [i,score];
+  }).sort((a,b)=>a[1]-b[1]).slice(0,4).map(x=>x[0]);
+ });
+ genrePatchProfiles.push({id,name,label,profiles,tags,extra:true,ratio});
+}
+
 const genrePatchById=new Map(genrePatchProfiles.map(g=>[g.id,g]));
 const genrePatchBounds=(n,lo,hi,digits=3)=>+Math.min(hi,Math.max(lo,n)).toFixed(digits);
 // Generate at most one category's 50 patches, with a 2-bank cache. Stable deterministic inputs
@@ -1036,6 +1123,12 @@ function makeGenrePatch(g,ci,fi,vi){
  Object.assign(p,{attack:cl(p.attack*a,.001,1),decay:cl(p.decay*d,.02,2),sustain:cl(p.sustain*s,0,1),release:cl(p.release*r,.02,2),q:cl(p.q+res,.1,18),drive:cl(p.drive+grit,0,60,0),mod:engine==='fm'?cl(p.mod+fm,0,20):p.mod,lfo:cl(p.lfo*lfo,0,12),out:cl(p.out+trim,-30,-12,0)});
  const c=p.cues[0],n=engine==='noise'?c.note:cl(c.note+pitch,12,108,0),hz=cl(c.cutoff*cut,50,16000,0),gate=cl(c.gate*hold,.125,8);
  p.cues=Array.from({length:8},()=>({note:n,cutoff:hz,gate}));
+ if(g.extra){
+  // Genre-dependent modulation timbre, dynamic filter and envelope shape; never
+  // change old patch parameters. FM ratio applies only to actual FM engines.
+  if(engine==='fm')p.ratio=cl(p.ratio*g.ratio*extraCategoryShapes[ci][12],.25,8);
+  p.depth=cl(p.depth*(.65+g.ratio*.33),0,1);
+ }
  const id='ripper-genre-'+g.id+'-'+(ci+1)+'-'+(fi+1)+'-'+(vi+1);
  p.libraryPatch=id; // optional stable identity; never trusted without parameter comparison.
  return {id,genre:g.id,category:original.category,name:g.label+' · '+original.name,patch:p};
@@ -1117,7 +1210,7 @@ function openInstruments(initial=0,initialCue=1){
  if(hardDrumGuard()){toast('Stop Song / recording before editing synth.');return;}
  let slot=Math.max(0,Math.min(23,initial|0)),cue=Math.max(1,Math.min(8,initialCue|0)),advanced=false;
  stopPresetAudition();let genre='general',category=synthPatchCategories[0],query='',patchId='',patchScroll=0,settingsOpen=false;
- const requestedGenre=new URLSearchParams(location.search).get('genre');
+ const genreParam=new URLSearchParams(location.search).get('genre'),requestedGenre=genreParam==='industrial'?'industrial-hard-electronic':genreParam;
  function recall(){
   const chosen=loadedSynthPatch(state.instruments[slot]),memo=patchBrowseMemory.get(slot);
   genre=chosen?.genre||'general';category=chosen?.category||synthPatchCategories[0];query='';patchId=chosen?.id||'';patchScroll=0;
@@ -1133,11 +1226,19 @@ function openInstruments(initial=0,initialCue=1){
  const change=(fn,redraw=true)=>{stopPresetAudition();checkpoint();fn();save();if(redraw)render();else if($('presetLoaded'))$('presetLoaded').textContent='PAD '+audioLetters[slot]+' · Loaded: '+synthPatchLabel(state.instruments[slot]);};
  function render(){
   const active=state.instruments[slot],p=active||instrumentDefault(),c=p.cues[cue-1],kind=instrumentPresets[p.preset].engine;
-  panel.innerHTML='<div class="ripper-preset-browser"><div class="preset-head"><strong>4,400 SOUNDS</strong><label class="preset-pad-label">Pad <select id="instrumentSlot" aria-label="Destination pad">'+Array.from(audioLetters,(l,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+l+(instrumentOn(i)?' · SYN':'')+'</option>').join('')+'</select></label><div class="preset-loaded" id="presetLoaded"></div></div><label>Genre<select id="patchGenre" aria-label="Sound genre"></select></label><label>Category<select id="patchCategory" aria-label="Sound category"></select></label><div class="preset-search"><label><input id="patchSearch" type="search" placeholder="Search this category…" aria-label="Search sound presets"></label><button id="patchClearSearch" type="button" aria-label="Clear search">×</button></div><div class="preset-list-meta"><strong id="patchCount"></strong><label><input id="patchAuto" type="checkbox" '+(patchAutoPreview?'checked':'')+'> Tap to preview</label></div><div id="patchSelect" role="listbox" aria-label="Sound patches" tabindex="0"></div><p class="preset-detail" id="patchDetail" aria-live="polite"></p><div class="preset-actions"><button id="patchPrev" aria-label="Previous patch">‹</button><button id="patchNext" aria-label="Next patch">›</button><button id="patchAudition">▶ Preview</button><button id="patchStop" aria-label="Stop preview">■</button><button class="primary" id="patchLoad">Load to '+audioLetters[slot]+'</button></div></div><div class="preset-footer"><button id="instrumentPiano">Piano roll ↗</button><button id="instrumentPaint" '+(!active?'disabled':'')+'>Draw '+audioLetters[slot]+cue+'</button><button id="instrumentDone">Done</button></div><details id="instrumentSettings" '+(settingsOpen?'open':'')+'><summary>Instrument settings · cues, engine, advanced</summary><div class="row"><label>Engine <select id="instrumentPreset">'+Object.entries(instrumentPresets).map(([id,v])=>'<option value="'+id+'" '+(p.preset===id?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="instrumentUse" class="primary">'+(active?'Return to previous source':'Use instrument')+'</button><button id="instrumentPlay" '+(!active?'disabled':'')+'>▶ Audition</button></div><div class="cue-points">'+Array.from({length:8},(_,n)=>'<button data-icue="'+(n+1)+'" class="'+(cue===n+1?'active':'')+'">'+(n+1)+'</button>').join('')+'</div><div class="hard-drum-fields">'+[['note',12,108,1,'MIDI note'],['cutoff',50,16000,50,'Filter Hz'],['gate',.125,8,.125,'Gate (beats)']].map(([key,min,max,step,label])=>'<label class="hard-drum-field"><span>'+label+' <output>'+c[key]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+c[key]+'" data-ipcue="'+key+'" '+(!active?'disabled':'')+'></label>').join('')+'</div><div class="row"><button id="instrumentAdvanced">'+(advanced?'Hide':'Show')+' advanced controls</button>'+(slot<6?'<button id="instrumentDrum">Hard Drum Synth…</button>':'')+'</div>'+
+  panel.innerHTML='<div class="ripper-preset-browser"><div class="preset-head"><strong>26,800 SOUNDS</strong><label class="preset-pad-label">Pad <select id="instrumentSlot" aria-label="Destination pad">'+Array.from(audioLetters,(l,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+l+(instrumentOn(i)?' · SYN':'')+'</option>').join('')+'</select></label><div class="preset-loaded" id="presetLoaded"></div></div><label>Style family<select id="patchFamily" aria-label="Sound family"></select></label><label>Genre<select id="patchGenre" aria-label="Sound genre"></select></label><label>Category<select id="patchCategory" aria-label="Sound category"></select></label><div class="preset-search"><label><input id="patchSearch" type="search" placeholder="Search this category…" aria-label="Search sound presets"></label><button id="patchClearSearch" type="button" aria-label="Clear search">×</button></div><div class="preset-list-meta"><strong id="patchCount"></strong><label><input id="patchAuto" type="checkbox" '+(patchAutoPreview?'checked':'')+'> Tap to preview</label></div><div id="patchSelect" role="listbox" aria-label="Sound patches" tabindex="0"></div><p class="preset-detail" id="patchDetail" aria-live="polite"></p><div class="preset-actions"><button id="patchPrev" aria-label="Previous patch">‹</button><button id="patchNext" aria-label="Next patch">›</button><button id="patchAudition">▶ Preview</button><button id="patchStop" aria-label="Stop preview">■</button><button class="primary" id="patchLoad">Load to '+audioLetters[slot]+'</button></div></div><div class="preset-footer"><button id="instrumentPiano">Piano roll ↗</button><button id="instrumentPaint" '+(!active?'disabled':'')+'>Draw '+audioLetters[slot]+cue+'</button><button id="instrumentDone">Done</button></div><details id="instrumentSettings" '+(settingsOpen?'open':'')+'><summary>Instrument settings · cues, engine, advanced</summary><div class="row"><label>Engine <select id="instrumentPreset">'+Object.entries(instrumentPresets).map(([id,v])=>'<option value="'+id+'" '+(p.preset===id?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="instrumentUse" class="primary">'+(active?'Return to previous source':'Use instrument')+'</button><button id="instrumentPlay" '+(!active?'disabled':'')+'>▶ Audition</button></div><div class="cue-points">'+Array.from({length:8},(_,n)=>'<button data-icue="'+(n+1)+'" class="'+(cue===n+1?'active':'')+'">'+(n+1)+'</button>').join('')+'</div><div class="hard-drum-fields">'+[['note',12,108,1,'MIDI note'],['cutoff',50,16000,50,'Filter Hz'],['gate',.125,8,.125,'Gate (beats)']].map(([key,min,max,step,label])=>'<label class="hard-drum-field"><span>'+label+' <output>'+c[key]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+c[key]+'" data-ipcue="'+key+'" '+(!active?'disabled':'')+'></label>').join('')+'</div><div class="row"><button id="instrumentAdvanced">'+(advanced?'Hide':'Show')+' advanced controls</button>'+(slot<6?'<button id="instrumentDrum">Hard Drum Synth…</button>':'')+'</div>'+
   (advanced?'<div class="row"><label>Oscillator <select id="instrumentWave">'+['sine','triangle','sawtooth','square'].map(w=>'<option '+(p.wave===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label><span class="tiny muted">FM controls apply to FM; pluck uses its own resonator.</span></div><div class="hard-drum-fields">'+Object.entries(instrumentFields).map(([key,[min,max,step,label]])=>'<label class="hard-drum-field"><span>'+label+' <output>'+p[key]+'</output></span><input aria-label="'+label+'" data-ip="'+key+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[key]+'" '+(!active?'disabled':'')+'></label>').join('')+'</div>':'')+'</details>';
-  const gens=$('patchGenre'),cats=$('patchCategory'),search=$('patchSearch'),list=$('patchSelect');gens.add(new Option('General · 400','general'));for(const g of genrePatchProfiles)gens.add(new Option(g.name,g.id));gens.value=genre;
+  const gens=$('patchGenre'),cats=$('patchCategory'),search=$('patchSearch'),list=$('patchSelect');const fam=$('patchFamily'),familyFor=g=>g.id==='industrial-hard-electronic'?rhythmFamilyByGenre.get('industrial'):rhythmFamilyByGenre.get(g.id);
+  fam.add(new Option('All families',''));fam.add(new Option('General','General'));for(const f of Object.keys(rhythmFamilyIds))fam.add(new Option(f,f));
+  fam.value=genre==='general'?'General':familyFor(genrePatchById.get(genre))||'';
+  function fillGenres(preferred){
+   gens.replaceChildren();if(!fam.value||fam.value==='General')gens.add(new Option('General · 400','general'));
+   for(const f of Object.keys(rhythmFamilyIds)){if(fam.value&&fam.value!==f)continue;const group=document.createElement('optgroup');group.label=f;for(const g of genrePatchProfiles)if(familyFor(g)===f)group.append(new Option(g.name,g.id));if(group.childElementCount)gens.append(group);}
+   if([...gens.options].some(o=>o.value===preferred))gens.value=preferred;else gens.selectedIndex=0;
+  }
+  fillGenres(genre);
   for(const cat of synthPatchCategories)cats.add(new Option(cat+' · 50',cat));cats.value=category;search.value=query;
-  const filtered=()=>genrePatchRows(genre,category).filter(x=>x.name.toLowerCase().includes(query.toLowerCase())||x.patch.preset.includes(query.toLowerCase()));
+  const filtered=()=>genrePatchRows(genre,category).filter(x=>query.toLowerCase().trim().split(/\s+/).every(w=>(x.name+' '+x.patch.preset+' '+category+' '+(genrePatchById.get(genre)?.name||'general')).toLowerCase().includes(w)));
   const selection=()=>filtered().find(x=>x.id===patchId)||null;
   const loaded=()=>{const v=state.instruments[slot];$('presetLoaded').textContent='PAD '+audioLetters[slot]+' · '+(v?'Loaded: '+synthPatchLabel(v):'No synth loaded');};
   function showPatch(reveal=false){
@@ -1162,7 +1263,7 @@ function openInstruments(initial=0,initialCue=1){
    list.scrollTop=restore?priorScroll:0;showPatch(true);
   }
   function stepPatch(delta,preview=true){const rows=filtered(),next=rows[(rows.findIndex(x=>x.id===patchId)+delta+rows.length)%rows.length];if(next)selectPatch(next.id,preview,true);}
-  gens.onchange=()=>{stopPresetAudition();genre=gens.value;query='';search.value='';patchId='';patchScroll=0;fillPatches();};
+  fam.onchange=()=>{fillGenres(genre);gens.onchange()};gens.onchange=()=>{stopPresetAudition();genre=gens.value;query='';search.value='';patchId='';patchScroll=0;fillPatches();};
   cats.onchange=()=>{stopPresetAudition();category=cats.value;query='';search.value='';patchId='';patchScroll=0;fillPatches();};
   search.oninput=()=>{stopPresetAudition();query=search.value;patchScroll=0;fillPatches();};
   $('patchClearSearch').onclick=()=>{search.value='';query='';patchScroll=0;fillPatches();search.focus();};
@@ -1172,7 +1273,7 @@ function openInstruments(initial=0,initialCue=1){
   $('patchPrev').onclick=()=>stepPatch(-1);$('patchNext').onclick=()=>stepPatch(1);$('patchStop').onclick=stopPresetAudition;$('patchAudition').onclick=audition;
   $('patchLoad').onclick=()=>{const match=selection();if(!match)return;stopPresetAudition();change(()=>{stopSound(slot);state.instruments[slot]=JSON.parse(JSON.stringify(match.patch));});toast('Loaded '+match.name+' on '+audioLetters[slot]);};
   loaded();fillPatches(true);$('instrumentSettings').ontoggle=e=>{settingsOpen=e.target.open;};
-  $('instrumentSlot').onchange=e=>{stopPresetAudition();remember();slot=+e.target.value;recall();render()};
+  $('instrumentSlot').onchange=e=>{stopPresetAudition();remember();slot=+e.target.value;render()};
   $('instrumentPreset').onchange=e=>change(()=>{stopSound(slot);state.instruments[slot]=instrumentDefault(e.target.value)});
   $('instrumentUse').onclick=()=>change(()=>{stopSound(slot);state.instruments[slot]=active?null:instrumentDefault(p.preset)});
   $('instrumentPlay').onclick=()=>playInstrument(slot,cue);
@@ -8678,6 +8779,33 @@ genreDrumBlueprints.push(
  ['bachata','Bachata',105,144,[0,4,8,12],[7,15],[0,2,4,6,8,10,12,14],[3,7,11,15],[4,12],[14,15],[1,5,9,13,14]],
  ['latin-pop','Latin Pop',90,128,[0,6,8,11],[4,12],[2,6,10,14],[3,7,10,15],[0,8],[13,15],[1,5,9,11,14]]
 );
+// Underground genre-inspired original 4/4 grid patterns. These are not transcriptions.
+genreDrumBlueprints.push(
+ ['gqom','Gqom',115,130,[0,3,7,10,14],[4,12],[2,6,10,14],[1,5,9,13],[0,7,14],[13,15],[2,5,8,11,15]],
+ ['kuduro','Kuduro',125,150,[0,3,6,8,11,14],[4,12],[0,2,5,7,9,12,15],[1,4,10,13],[0,6,11],[14,15],[2,5,7,10,13]],
+ ['batida','Batida',120,150,[0,3,7,8,12,15],[5,11],[2,6,10,14],[1,4,9,13,15],[0,8],[13,14],[2,5,6,10,14]],
+ ['singeli','Singeli · straight grid',180,280,[0,2,4,6,8,10,12,14],[4,12],[0,1,3,5,7,8,9,11,13,15],[2,5,10,13],[0,6,12],[13,14,15],[1,3,7,11,15]],
+ ['kwaito','Kwaito',94,117,[0,4,8,12],[4,12],[2,6,10,14],[3,7,10,15],[0,8],[15],[1,5,9,11,13]],
+ ['mahraganat','Mahraganat · straight grid',92,150,[0,3,6,8,11,14],[4,10,12],[2,6,10,14],[1,5,7,9,13,15],[0,6,12],[13,15],[2,4,8,11,14]],
+ ['dabke-electronic','Electronic Dabke · straight grid',100,150,[0,4,7,8,12,15],[3,6,11,14],[0,2,4,6,8,10,12,14],[1,5,9,13],[0,8],[12,14,15],[2,5,7,10,13]],
+ ['bhangra-club','Bhangra Club · straight grid',90,150,[0,3,4,8,11,12],[2,6,10,14],[0,2,4,6,8,10,12,14],[1,5,7,9,13,15],[0,8],[13,14,15],[2,6,9,11,14]],
+ ['tribal-guarachero','Tribal Guarachero · 4/4 approximation',125,146,[0,3,6,8,11,14],[4,12],[2,5,7,10,13,15],[1,4,7,9,12,15],[0,6,12],[13,15],[2,5,8,11,14]],
+ ['raptor-house','Raptor House',125,155,[0,3,4,7,8,11,12,15],[4,12],[2,6,10,14],[1,5,9,13],[0,8],[14,15],[2,6,10,13,15]],
+ ['uk-funky','UK Funky',122,140,[0,4,7,10,12],[4,11],[2,5,10,13],[3,6,9,15],[0,10],[14,15],[1,5,8,11,14]],
+ ['bassline','Bassline',130,145,[0,4,8,12,14],[4,12],[2,6,10,14],[3,7,11,15],[0,10],[15],[1,5,7,9,13]],
+ ['halftime','Halftime',150,184,[0,6,11],[8],[2,6,10,14],[3,12,15],[0,8],[13,15],[3,5,9,11,14]],
+ ['crossbreed','Crossbreed',168,195,[0,4,8,10,12],[4,12],[0,2,5,7,9,11,14],[1,6,13,15],[0,8],[12,14,15],[2,5,7,11,14]],
+ ['hardtek','Hardtek',155,195,[0,4,8,12],[4,12],[0,2,6,8,10,14],[3,7,11,15],[0,8],[13,14,15],[1,5,9,13,15]],
+ ['speedcore','Speedcore · doubletime approximation',220,300,[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],[4,12],[2,6,10,14],[3,7,11,15],[0,8],[13,15],[1,5,9,13,15]],
+ ['terrorcore','Terrorcore',185,250,[0,2,4,6,8,10,12,14],[4,12],[0,2,3,6,8,10,11,14],[3,7,11,15],[0,8],[13,14,15],[1,5,9,13,15]],
+ ['ghettotech','Ghettotech',135,175,[0,3,6,8,10,12],[4,12],[0,2,4,6,8,10,12,14],[1,7,11,15],[0,6,12],[14,15],[3,5,9,13,15]],
+ ['deconstructed-club','Deconstructed Club',90,165,[0,7,13],[5,11],[1,6,9,15],[3,10,14],[0,12],[14],[2,5,8,11,13]],
+ ['glitch-idm','Glitch / IDM',75,160,[0,3,10,15],[4,9,13],[1,2,5,7,11,14],[3,6,8,12,15],[0,11],[13,14,15],[2,4,7,10,13]],
+ ['rhythmic-noise','Industrial Rhythmic Noise',100,180,[0,1,4,7,8,9,12,15],[4,11],[3,6,10,14],[2,5,9,13,15],[0,7],[13,14,15],[1,5,8,11,14]],
+ ['digital-hardcore','Digital Hardcore',155,220,[0,3,4,6,8,10,12,15],[4,12],[0,2,5,6,8,10,13,14],[1,7,11,15],[0,8],[13,14,15],[2,5,9,11,14]],
+ ['broken-techno','Broken Techno',122,158,[0,3,7,10,12],[4,12],[2,6,9,14],[1,5,11,15],[0,7],[14,15],[2,5,8,11,13]],
+ ['mutant-bass','Mutant Bass',115,165,[0,5,11,14],[6,12],[2,3,7,10,15],[1,8,13],[0,11],[13,15],[3,5,8,11,14]]
+);
 const genreDrumForms=['Pocket','Kick answer','Offbeat drive','Broken accents','Percussion weave','Open contrast','Double pulse','Ghost response','Rolling hats','Drop build'];
 const genreDrumArrangements=['Steady','Answer bars','Sparse third','Rolling ending','Drop & return'];
 function genreDrumPattern(g,form,arc){
@@ -8720,7 +8848,10 @@ const rhythmFamilyIds={
  'Funk, soul & roots':['boom-bap','trap-drill','funk','soul-rnb','jazz','blues','gospel','dub-reggae','afrobeats'],
  'Latin & Caribbean':['soca','dembow-reggaeton','dancehall','baile-funk','salsa','samba','bossa-nova','cumbia','merengue','bachata','latin-pop'],
  'Electronic & bass':['jungle-breakcore','dnb-neurofunk','techno-acid','gabber-frenchcore','industrial','dek-bass','afro-house-amapiano','footwork-juke','uk-garage','grime','dubstep','house','electro','club','big-beat','disco'],
- 'Other & experimental':['ambient-experimental']
+ 'Other & experimental':['ambient-experimental'],
+ 'Underground · global club':['gqom','kuduro','batida','singeli','kwaito','mahraganat','dabke-electronic','bhangra-club','tribal-guarachero','raptor-house'],
+ 'Underground · bass & breaks':['uk-funky','bassline','halftime','crossbreed','ghettotech','broken-techno','mutant-bass'],
+ 'Underground · hard & experimental':['hardtek','speedcore','terrorcore','deconstructed-club','glitch-idm','rhythmic-noise','digital-hardcore']
 };
 const rhythmFamilyByGenre=new Map(Object.entries(rhythmFamilyIds).flatMap(([family,ids])=>ids.map(id=>[id,family])));
 function rhythmFamilyOf(p){return p.genreDrum?rhythmFamilyByGenre.get(p.aliases[0])||'Other & experimental':'General / original rhythms';}
