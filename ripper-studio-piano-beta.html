@@ -8658,6 +8658,26 @@ const genreDrumBlueprints=[
  ['club','Baltimore / Jersey Club',126,150,[0,4,6,10,12],[4,12],[2,6,10,14],[3,7,11,15],[0,6,12],[14,15],[2,5,8,11,14]],
  ['big-beat','Breakbeat / Big Beat',105,145,[0,7,9,10],[4,12],[0,2,6,8,10,14],[3,5,11,15],[0,8],[13,15],[2,5,6,11,14]]
 ];
+genreDrumBlueprints.push(
+ ['pop','Pop',88,132,[0,8,10],[4,12],[0,2,4,6,8,10,12,14],[7,15],[0,8],[14,15],[3,6,9,11,14]],
+ ['rock','Rock',90,156,[0,6,8],[4,12],[0,2,4,6,8,10,12,14],[3,11],[0,8],[12,14,15],[2,5,7,10,14]],
+ ['punk','Punk',150,210,[0,4,8,10],[4,12],[0,2,4,6,8,10,12,14],[7,15],[0,8],[13,14,15],[1,5,6,9,13]],
+ ['metal','Metal',110,210,[0,1,2,3,8,9,10,11],[4,12],[0,4,8,12],[6,14],[0,8],[12,13,14,15],[4,5,6,12,13]],
+ ['funk','Funk',90,125,[0,3,7,10],[4,12],[0,2,3,6,8,10,11,14],[5,9,15],[0,10],[13,15],[2,5,8,11,14]],
+ ['soul-rnb','Soul / R&B',65,108,[0,7,10],[4,12],[2,6,10,14],[3,11],[0,8],[15],[2,5,9,11,13]],
+ ['disco','Disco',108,130,[0,4,8,12],[4,12],[2,6,10,14],[3,7,11,15],[0,8],[13,15],[1,5,9,13,14]],
+ ['jazz','Jazz · straight 4/4',80,170,[0,10],[5,12],[0,4,7,8,12,15],[2,9,13],[4,12],[14,15],[3,6,9,11,14]],
+ ['blues','Blues · straight 4/4',65,122,[0,8],[4,12],[0,2,4,6,8,10,12,14],[5,13],[0,8],[14],[3,7,9,11,15]],
+ ['country','Country · straight 4/4',85,152,[0,8],[4,12],[2,6,10,14],[0,4,8,12],[0,8],[14,15],[3,5,7,11,13]],
+ ['gospel','Gospel · straight 4/4',78,150,[0,6,10,14],[4,12],[0,2,4,6,8,10,12,14],[3,7,11,15],[4,12],[12,13,14,15],[1,5,9,13,15]],
+ ['salsa','Salsa · straight grid',145,210,[0,7,14],[3,10],[0,4,8,12],[0,3,6,10,12],[2,8,14],[13,15],[1,5,7,11,15]],
+ ['samba','Samba · straight grid',92,140,[0,3,8,11],[4,12],[0,2,3,4,6,7,8,10,11,12,14,15],[1,5,9,13],[0,8],[14,15],[2,6,10,13,15]],
+ ['bossa-nova','Bossa Nova · straight grid',88,138,[0,6,8,14],[3,10],[0,2,4,6,8,10,12,14],[4,7,12,15],[0,8],[15],[1,5,9,11,13]],
+ ['cumbia','Cumbia',82,112,[0,8],[4,12],[2,6,10,14],[0,3,6,8,11,14],[4,12],[15],[1,5,7,9,13]],
+ ['merengue','Merengue · straight grid',120,180,[0,4,8,12],[2,6,10,14],[0,2,4,6,8,10,12,14],[1,3,5,7,9,11,13,15],[0,8],[12,14,15],[2,5,7,10,14]],
+ ['bachata','Bachata',105,144,[0,4,8,12],[7,15],[0,2,4,6,8,10,12,14],[3,7,11,15],[4,12],[14,15],[1,5,9,13,14]],
+ ['latin-pop','Latin Pop',90,128,[0,6,8,11],[4,12],[2,6,10,14],[3,7,10,15],[0,8],[13,15],[1,5,9,11,14]]
+);
 const genreDrumForms=['Pocket','Kick answer','Offbeat drive','Broken accents','Percussion weave','Open contrast','Double pulse','Ghost response','Rolling hats','Drop build'];
 const genreDrumArrangements=['Steady','Answer bars','Sparse third','Rolling ending','Drop & return'];
 function genreDrumPattern(g,form,arc){
@@ -8695,6 +8715,16 @@ for(const p of genreDrumBank){
  rhythmBank.push(p);
 }
 
+const rhythmFamilyIds={
+ 'Pop & rock':['pop','rock','punk','metal','country'],
+ 'Funk, soul & roots':['boom-bap','trap-drill','funk','soul-rnb','jazz','blues','gospel','dub-reggae','afrobeats'],
+ 'Latin & Caribbean':['soca','dembow-reggaeton','dancehall','baile-funk','salsa','samba','bossa-nova','cumbia','merengue','bachata','latin-pop'],
+ 'Electronic & bass':['jungle-breakcore','dnb-neurofunk','techno-acid','gabber-frenchcore','industrial','dek-bass','afro-house-amapiano','footwork-juke','uk-garage','grime','dubstep','house','electro','club','big-beat','disco'],
+ 'Other & experimental':['ambient-experimental']
+};
+const rhythmFamilyByGenre=new Map(Object.entries(rhythmFamilyIds).flatMap(([family,ids])=>ids.map(id=>[id,family])));
+function rhythmFamilyOf(p){return p.genreDrum?rhythmFamilyByGenre.get(p.aliases[0])||'Other & experimental':'General / original rhythms';}
+let rhythmFamily='';
 const rhythmRoles=['Kick','Snare','Hats','Percussion','Accent','Fill'];
 const rhythmSelected=new Set();let rhythmAnchor=null,rhythmLast=0,rhythmGroup='',rhythmQuery='';
 function rhythmLaneSelection(){
@@ -8831,8 +8861,8 @@ function openRhythmGenerator(){
  const lanes=[...rhythmSelected].sort((a,b)=>a-b),groups=[...new Set(rhythmBank.map(p=>p.group))].sort();
  dialog('Generate rhythm · '+(lanes.length?lanes.length+' selected lane'+(lanes.length===1?'':'s'):'Existing drum pads A–F'),
   '<p id="rhythmScopeNote" class="muted"></p><div class="rhythm-form">'+
-  '<label>Genre / style group<select id="rhythmGroup"><option value="">All styles</option></select></label>'+
-  '<label>Find rhythm<input id="rhythmSearch" type="search" placeholder="Jungle, Dembow, Trap…"></label>'+
+  '<label>Style family<select id="rhythmFamily"><option value="">All families</option></select></label><label>Genre / style group<select id="rhythmGroup"><option value="">All genres</option></select></label>'+
+  '<label>Find rhythm<input id="rhythmSearch" type="search" placeholder="Genre, style or rhythm name…"></label>'+
   '<label class="rhythm-list-label">Rhythm <span id="rhythmMatchCount"></span><select id="rhythmChoice" size="6" aria-label="Rhythm"></select></label></div>'+
   '<div class="row"><button id="rhythmPrev" aria-label="Previous rhythm">‹ Previous</button><button id="rhythmNext" aria-label="Next rhythm">Next ›</button><button id="rhythmRandom">⚄ Random from results</button><label><input id="rhythmSetTempo" type="checkbox"> Use suggested BPM when kept</label><label><input id="rhythmRange" type="checkbox"> Only current play range</label></div>'+
   '<div id="rhythmMiniPreview" aria-label="Rhythm preview"></div>'+
@@ -8861,7 +8891,19 @@ function openRhythmGenerator(){
  panel.addEventListener('cancel',cancelPreview);panel.addEventListener('close',cancelPreview);
  const group=$('rhythmGroup'),search=$('rhythmSearch'),choice=$('rhythmChoice'),roleBox=$('rhythmLaneRoles');
  const selectedRoles=Object.fromEntries(lanes.map((lane,i)=>[lane,rhythmAutoRole(lane,i)]));
- for(const name of groups)group.add(new Option(name,name));group.value=rhythmGroup;search.value=rhythmQuery;
+ const family=$('rhythmFamily'),families=['General / original rhythms',...Object.keys(rhythmFamilyIds)];
+ for(const name of families)family.add(new Option(name,name));family.value=rhythmFamily;
+ function fillGenre(preferred){
+  group.replaceChildren(new Option('All genres',''));
+  const selectedFamilies=family.value?[family.value]:families;
+  for(const f of selectedFamilies){
+   const opt=document.createElement('optgroup');opt.label=f;
+   for(const name of groups)if(rhythmBank.some(p=>p.group===name&&rhythmFamilyOf(p)===f))opt.append(new Option(name,name));
+   if(opt.childElementCount)group.append(opt);
+  }
+  if([...group.options].some(o=>o.value===preferred))group.value=preferred;
+ }
+ fillGenre(rhythmGroup);search.value=rhythmQuery;
  $('rhythmScopeNote').textContent=lanes.length?
   'New genre patterns edit checked drum lanes only. Other media, FX and synth lanes stay untouched. Original rhythms keep their existing lane-selection behavior. Kit and BPM unchanged unless explicitly chosen.':
   'No lanes checked: generate using existing A–F drum lanes only. G–X, video and FX, muted or locked lanes stay untouched. Tempo and kit stay.';
@@ -8875,7 +8917,7 @@ function openRhythmGenerator(){
  let results=[];
  function redraw(apply=true){
   rhythmGroup=group.value;rhythmQuery=search.value;const terms=rhythmQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  results=rhythmBank.map((p,i)=>({p,i})).filter(({p})=>(!rhythmGroup||p.group===rhythmGroup)&&terms.every(w=>[p.name,p.group,p.origin,...p.aliases].join(' ').toLowerCase().includes(w)));
+  results=rhythmBank.map((p,i)=>({p,i})).filter(({p})=>(!rhythmFamily||rhythmFamilyOf(p)===rhythmFamily)&&(!rhythmGroup||p.group===rhythmGroup)&&terms.every(w=>[p.name,p.group,p.origin,...p.aliases].join(' ').toLowerCase().includes(w)));
   choice.replaceChildren(...results.map(({p,i})=>new Option(p.name+' · '+p.bpm+' BPM feel'+(p.new?' · NEW':''),String(i))));
   const keep=results.find(r=>r.i===rhythmLast);if(keep)choice.value=String(keep.i);
   else if(results.length)choice.value=String(results[0].i);
@@ -8901,7 +8943,7 @@ function openRhythmGenerator(){
   }
   detail.textContent=p.group+' · '+p.origin+' · suggested feel '+p.bpm+' BPM'+(p.tempoRange?' · range '+p.tempoRange.join('–'):'')+' · project BPM unchanged'+(p.genreDrum?' · Drum lanes only':'')+(fallback?' · '+fallback+' lane role(s) use the next available part in this rhythm.':'');
  }
- group.onchange=()=>redraw();search.oninput=()=>redraw();choice.onchange=()=>showPreview(true);choice.onclick=()=>{if(!previewed)showPreview(true)};
+ family.onchange=()=>{rhythmFamily=family.value;fillGenre(group.value);redraw()};group.onchange=()=>redraw();search.oninput=()=>redraw();choice.onchange=()=>showPreview(true);choice.onclick=()=>{if(!previewed)showPreview(true)};
  let lastWheel=-Infinity;
  choice.addEventListener('wheel',e=>{
   if(!results.length||!e.deltaY||e.ctrlKey||e.metaKey)return;
