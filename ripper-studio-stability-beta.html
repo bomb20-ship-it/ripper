@@ -532,6 +532,20 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 </style><style>
 #ltPatternMode.active{background:#a72626;color:white;border-color:#e96a62}.lt-pattern-mode #ltPatternCue{min-width:76px}.lt-pattern-mode .lt-clip{overflow:hidden}.lt-pattern-mode .lt-clip strong{height:13px;line-height:13px;padding-right:10px;font-size:10px;cursor:grab}.lt-pattern-mode .lt-clip .lt-grip{top:0;bottom:auto;height:13px;width:9px;z-index:4}.lt-pattern{position:absolute;top:13px;left:0;right:0;width:100%;height:calc(100% - 13px);cursor:crosshair;touch-action:none;user-select:none;display:block}.lt-pattern-mode .lt-trackline{cursor:crosshair;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--lt-bar)/16 - 1px),#333b43 calc(var(--lt-bar)/16 - 1px),#333b43 calc(var(--lt-bar)/16)),repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--lt-bar) - 1px),#626b72 calc(var(--lt-bar) - 1px),#626b72 var(--lt-bar));}.lt-pattern-mode .lt-clip.selected{outline-color:#fff}.lt-pattern-mode .lt-clip:focus-visible{outline:2px solid #fff}
 @media(max-width:650px){.lt-pattern-mode #ltPatternCue{min-height:40px}}
+</style><style id="sidebar-slot-activity-style">
+/* Lamps show cue triggers, not selection or recorded signal levels. */
+#decks > [data-deck] .thumbnail::after,
+#samples > [data-sample-drop] .sample-id::after,
+#samples > [data-loop-drop] .sample-id::after{
+ content:"";position:absolute;right:2px;top:2px;width:7px;height:7px;
+ box-sizing:border-box;border:1px solid #222;border-radius:50%;
+ background:#465159;pointer-events:none;z-index:2;
+}
+#samples .sample-id{position:relative}
+#decks > .slot-activity-hit .thumbnail::after,
+#samples > .slot-activity-hit .sample-id::after{
+ background:#96ffa1;border-color:#1d6b38;box-shadow:0 0 7px #85ff8c;
+}
 </style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
@@ -2681,6 +2695,7 @@ function triggerLoop(i,cue,lane,manual,velocity=1){
  if(!item){if(manual)toast('Load an audio file into Loop '+loopLetters[i]+' first.');return;}
  if(soundSuppressed(i+factoryPadCount))return;
  if(manual&&item.el?.tagName!=='VIDEO'){previewAudio(i+6,Number(cue)||0);return;}
+ if(lane==null&&!manual)window.ripperCuePulse?.(audioLetters[i+factoryPadCount],Number(cue)||1);
  chokeAudioLane(lane);
  if(timedWav.playNow(i+factoryPadCount,Number(cue)||0,lane,velocity))return;
  item.el.ripperVelocity=velocity;
@@ -5886,7 +5901,7 @@ function setupArchiveControls(){
 }
 
 function project(){
- dialog('Project and session tools','<section aria-label="Kit and song archive"><strong>Kit &amp; Song Archive</strong><p class="tiny muted">One .ripper file with the Media Rack and local sounds. Check Include song to keep the arrangement and active video decks. Send the archive to share the files. Linked media stays linked, including any direct cloud URLs you added.</p><div class="project-actions"><button type="button" id="archiveExport">Export archive</button><button type="button" id="archiveImport">Import archive…</button><label><input id="archiveWithSong" type="checkbox"> Include song</label></div><input hidden id="archiveFile" type="file" accept=".ripper,application/octet-stream"><p id="archiveNote" class="muted" role="status"></p><div id="archivePreview" hidden><button type="button" id="archiveKitLoad">Replace kit only</button> <button type="button" id="archiveSongLoad">Replace kit and song</button></div></section><hr><div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
+ dialog('Project and session tools','<section aria-label="Kit and song archive"><strong>Kit &amp; Song Archive</strong><p class="tiny muted">One .ripper file with the Media Rack and local sounds. Check Include song to keep the arrangement and active video decks. Send the archive to share the files. Linked media stays linked, including any direct cloud URLs you added.</p><div class="project-actions"><button type="button" id="archiveExport">Export archive</button><button type="button" id="archiveImport">Import archive…</button><label><input id="archiveWithSong" type="checkbox"> Include song</label></div><input hidden id="archiveFile" type="file" accept=".ripper,application/octet-stream"><p id="archiveNote" class="muted" role="status"></p><div id="archivePreview" hidden><button type="button" id="archiveKitLoad">Replace kit only</button> <button type="button" id="archiveSongLoad">Replace kit and song</button></div></section><hr><div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button id="resetPlaybackProject" title="Reset timing and playback state without deleting your project">Reset playback…</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
  setupArchiveControls();
  $('openWhoSampled').onclick=()=>window.open('whosampled.html','_blank','noopener');
  const file=$('sessionFile'),field=$('sessionLink'),action=$('sessionDo');
@@ -5902,6 +5917,7 @@ function project(){
   field.focus();field.select();action.textContent='Open link';
   on('sessionDo',()=>openSharedRemix(field.value.trim(),()=>$('dialog').open&&$('sessionLink')===field));
  });
+ on('resetPlaybackProject',openPlaybackResetDialog);
  on('rsDefault',()=>{const saved=capture();localStorage.setItem(key,saved);cleanSession=saved;$('sessionMsg').textContent='Saved. This session opens by default in this browser.'});
  on('rlDefault',()=>{const raw=localStorage.getItem(key);if(!raw)throw Error('No default saved yet.');restoreData(raw,'session','Default loaded')});
  on('rrAll',()=>{if(!confirm('Reset to factory settings? This clears your session, local media assignments and saved Ripper default. Export first to keep your work.'))return;
@@ -8053,6 +8069,7 @@ function hitLetterYT(slot,cue,lane,manual,gain=1){
  const d=state.letterYoutube[slot];if(!d||soundSuppressed(slot)||state.blackout||window.ripperBeatLab?.isGroupMuted?.('backing'))return;
  const target=activeMonitor();if(!target)return;
  if(target.ownerDocument!==document){if(manual)toast('Open the main Studio player to use letter YouTube sources.');return;}
+ if(lane==null&&!manual)window.ripperCuePulse?.(audioLetters[slot],cue||1);
  let p=letterYTPlayers.get(slot);
  if(p&&(p.id!==d.id||p.start!==d.start||p.wrapper&&p.wrapper.parentNode!==target)){stopLetterYT(slot,true);p=null;}
  if(!p){
@@ -10406,6 +10423,24 @@ function straightProjectGrooves(){
  if(arrangement?.sets){arrangement={...arrangement,sets:arrangement.sets.map(set=>{const x={...set};delete x.grooves;delete x.groovePhase;return x;})};try{if(!location.hash&&!window.ripperPractice)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}}
 }
 function stoppedTimingEdit(){return !state.playing&&!barRun&&!transportPreparation&&!window.ripperRecorder?.isBusy()&&!liveNotes.busy();}
+// Reset only explicitly listed playback state; never clear browser/project storage.
+function resetPlaybackState(resetBrowserChoke=true){
+ if(!stoppedTimingEdit()){toast('Stop playback or recording before resetting playback.');return false;}
+ if(window.ripperClipScope&&window.ripperClipScope.leave(true,true)===false)return false;
+ checkpoint();
+ cancelGrooveHits();pauseMedia();cancelYtHandoff();
+ straightProjectGrooves();state.alignment=defaultAlignment();window.ripperBeatLab?.setSwing?.(50);
+ if(resetBrowserChoke&&chokeSelect.value!=='layer'){chokeSelect.value='layer';chokeSelect.onchange();}
+ grooveLast='straight';grooveAmount=0;timedWav.timelineChanged();
+ renderMatrix();window.ripperLinearRefresh?.();renderBarSets();rhythmLaneSelection();window.ripperDraft?.changed();window.ripperTimingUi?.();
+ return true;
+}
+function openPlaybackResetDialog(){
+ if(!stoppedTimingEdit()){toast('Stop playback or recording before resetting playback.');return;}
+ dialog('Reset playback','<p>Return to a clean timing baseline for this project.</p><ul><li>Clear all project swing and groove templates.</li><li>Reset all lane timing offsets to zero.</li><li>Stop residual sounds and clear pending playback triggers.</li></ul><p><label><input id="resetPlaybackChoke" type="checkbox" checked> Restore browser cross-choke to Layer (no audio/video cross-choking)</label></p><p class="tiny muted">BPM, clips, notes, cues, media, mixer and creative FX stay intact. Saved projects, local files and browser cache are not deleted. Project timing changes can be undone; cross-choke is a browser preference.</p><div class="row"><button id="resetPlaybackConfirm" class="primary">Reset playback</button><button id="resetPlaybackCancel">Cancel</button></div>');
+ $('resetPlaybackConfirm').onclick=()=>{if(resetPlaybackState($('resetPlaybackChoke').checked)){close();toast('Playback reset · straight timing · 0 ms offsets');}};
+ $('resetPlaybackCancel').onclick=close;
+}
 function changeProjectSwing(n){
  if(!stoppedTimingEdit()){toast('Stop playback before changing project swing.');return false;}
  if(n===currentSwing())return true;checkpoint();window.ripperBeatLab?.setSwing?.(n);timedWav.timelineChanged();window.ripperDraft?.changed();window.ripperTimingUi?.();return true;
@@ -10425,7 +10460,7 @@ function openGrooveDialog(){
  '<label>Amount · <output id="groovePercent"></output><input type="range" min="0" max="100" step="1" id="grooveAmount"></label>'+
  '<div id="grooveFeelPreview" role="img" aria-label="16-step timing and accent preview" style="position:relative;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:1px;height:60px;margin:12px 0"></div>'+
  '<p id="grooveDesc" class="tiny muted"></p><p id="grooveScopeInfo" class="tiny muted"></p>'+
- '<div class="row"><button id="grooveApply" class="primary">Apply groove</button><button id="grooveClear">Reset scope</button><button id="grooveStraightAll">Straight project</button><button id="grooveCancel">Cancel</button></div>');
+ '<div class="row"><button id="grooveApply" class="primary">Apply groove</button><button id="grooveClear">Reset scope</button><button id="grooveStraightAll">Straight project</button><button type="button" id="grooveResetPlayback">Reset playback…</button><button id="grooveCancel">Cancel</button></div>');
  const scope=$('grooveScope'),template=$('grooveTemplate'),amount=$('grooveAmount'),swingControl=$('grooveSwing');swingControl.value=String(currentSwing());
  scope.value=selected.length||window.ripperClipScope?'selected':'global';if(window.ripperClipScope){scope.options[1].disabled=false;scope.options[1].textContent='Selected clip';}
  const targets=()=>scope.value==='selected'?(window.ripperClipScope?[window.ripperClipScope.lane]:selected):Array.from({length:16},(_,i)=>i);
@@ -10461,7 +10496,7 @@ function openGrooveDialog(){
   toast(projectStraight?'Straight project · 0 swing · all templates cleared':(id==='straight'?'Template cleared':grooveTemplates[id].name+' · '+a+'%')+' · global swing '+swingLabel(currentSwing()));
  }
  scope.onchange=()=>update();template.onchange=()=>{if(template.value==='straight'){amount.value=0;if(scope.value==='global')swingControl.value=50;}else if(!+amount.value)amount.value=100;update();};amount.oninput=update;swingControl.onchange=update;
- $('grooveSetSwing').onclick=()=>{if(changeProjectSwing(+swingControl.value)){update();toast('Global swing · '+swingLabel(currentSwing()));}};$('grooveApply').onclick=()=>apply(false);$('grooveClear').onclick=()=>apply(true);$('grooveStraightAll').onclick=()=>apply(true,true);$('grooveCancel').onclick=close;update();
+ $('grooveSetSwing').onclick=()=>{if(changeProjectSwing(+swingControl.value)){update();toast('Global swing · '+swingLabel(currentSwing()));}};$('grooveApply').onclick=()=>apply(false);$('grooveClear').onclick=()=>apply(true);$('grooveStraightAll').onclick=()=>apply(true,true);$('grooveResetPlayback').onclick=openPlaybackResetDialog;$('grooveCancel').onclick=close;update();
 }
 $('grooveButton').onclick=openGrooveDialog;
 
@@ -14135,15 +14170,25 @@ document.addEventListener('DOMContentLoaded',()=>{
  const pulseUntil=Array(16).fill(0),cueUntil=new Map();
  function cueIdentity(event,lane,barCue){
   const v=dryStep(event)||'',letter=soundBrush(v);
-  if(letter)return [letter,Number(v.slice(1))||1];
+  if(letter)return v.slice(1)==='0'?null:[letter,Number(v.slice(1))||1];
   if(/^(?:[1-9]|10)$/.test(v))return ['V'+((barCue?.[0]??state.assign[lane]??0)+1),Number(v)];
   if(/^(TX|IM|VX|FX)[1-8]$/.test(v))return [v.slice(0,2),Number(v.slice(2))];
   return null;
  }
  function currentCueSource(){const v=savedLaneBrush(state.lane),letter=soundBrush(v);return letter||(textCue(v)?'TX':imageCue(v)?'IM':visualFxCue(v)?'VX':masterFxCue(v)?'FX':'V'+(state.assign[state.lane]+1));}
+ function paintSidebarSlotLamps(activeSources){
+  const set=(el,source)=>{
+   const lit=activeSources.has(source);
+   if(el.classList.contains('slot-activity-hit')!==lit)el.classList.toggle('slot-activity-hit',lit);
+  };
+  for(const el of document.querySelectorAll('#decks > [data-deck]'))set(el,'V'+(+el.dataset.deck+1));
+  for(const el of document.querySelectorAll('#samples > [data-sample-drop]'))set(el,audioLetters[+el.dataset.sampleDrop]);
+  for(const el of document.querySelectorAll('#samples > [data-loop-drop]'))set(el,audioLetters[+el.dataset.loopDrop+factoryPadCount]);
+ }
  function paintCueLamps(now){
   for(const [key,until] of cueUntil)if(until<=now)cueUntil.delete(key);
   const activeSources=new Set(Array.from(cueUntil.keys(),key=>key.slice(0,key.lastIndexOf(':'))));
+  paintSidebarSlotLamps(activeSources);
   const on=(source,cue)=>cueUntil.has(source+':'+cue),any=source=>activeSources.has(source);
   const cs=currentCueSource(),cardSource=editorSound()||cs;
   const set=(el,lit)=>{if(!el.classList.contains('cue-activity-lamp'))el.classList.add('cue-activity-lamp');if(el.classList.contains('cue-activity-hit')!==!!lit)el.classList.toggle('cue-activity-hit',!!lit);};
