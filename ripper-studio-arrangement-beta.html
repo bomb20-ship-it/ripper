@@ -4035,6 +4035,17 @@ function clickBeat(step=state.playhead,force=false){
 }
 // Look ahead for decoded, local one-shots. The visual transport still owns steps,
 // bar jumps, arrangement and cross-choke; those special paths keep native dispatch.
+// Browser media seeks are not sample-accurate: decode authorized one-shots and share
+// the clock scheduler between Sequence and Arrangement.
+function schedulableOneShot(item){return !!item&&!item.cloudPending&&item.el?.tagName!=='VIDEO'&&(item.timedLocalWav===true||item.kind==='cloud-kit'&&!!item.cloudAsset);}
+function transportTarget(pos,run=null){
+ if(!run)return {grid:state.grid,step:pos,absolute:pos,profiles:state.grooves,phase:state.groovePhase};
+ if(!run.total||pos<0||(!run.loop&&pos>=run.total))return null;
+ let within=pos%run.total;
+ for(const entry of run.entries){if(within<entry.span){const step=run.audition?entry.offset+within:within%entry.set.length;return {grid:entry.set.grid,step,absolute:entry.linearStart!=null?entry.linearStart+step:pos,profiles:entry.set.grooves??defaultGrooves(),phase:entry.linearPhases??entry.set.groovePhase??0,entry};}within-=entry.span;}
+ return null;
+}
+function transportStepMs(pos,run=null){const target=transportTarget(pos,run),swing=(window.ripperBeatLab?.swing??50)/50;return (15000/clockBpm)*((target?.absolute??pos)%2?2-swing:swing);}
 const timedWav=(()=>{
  const queued=new Map(), voices=new Set();
  const lookaheadMs=110, pollMs=16;
@@ -4062,31 +4073,31 @@ const timedWav=(()=>{
   for(const v of voices)stopEntry(v);
   queued.clear();
  }
- function meter(){return synthContext?.state==='running'&&!barRun&&!videoStarterHold&&chokeSelect.value==='layer';}
- function eligible(pos,lane){
-  if(laneSilent(lane))return null;
-  const event=state.grid[lane]?.[pos];
+ function meter(){return synthContext?.state==='running'&&(!videoStarterHold||barRun)&&chokeSelect.value==='layer'&&!(barRun&&window.ripperRecorder?.isBusy());}
+ function eligible(pos,lane,run=barRun){
+  if(laneSilent(lane))return null;const t=transportTarget(pos,run);if(!t)return null;
+  const event=t.grid[lane]?.[t.step];
   if(typeof event!=='string'||!(/^[A-X](?:10|[1-9])?$/.test(event)))return null;
   const slot=audioLetters.indexOf(event[0]),mode=state.soundModes[slot];
   if(synthSourceOn(slot)||state.letterYoutube[slot])return null;
   const item=stutterItem(slot);
-  if(!mode||mode.stretch||!item?.timedLocalWav||stutterActive.has(slot))return null;
+  if(!mode||mode.stretch||!schedulableOneShot(item)||stutterActive.has(slot))return null;
   // Don't reorder a stop or Stutter on the same slot (including another lane).
-  if(state.grid.some((row,i)=>i!==lane&&!laneSilent(i)&&dryStep(row[pos])?.[0]===event[0])){
+  if(t.grid.some((row,i)=>i!==lane&&!laneSilent(i)&&dryStep(row[t.step])?.[0]===event[0])){
    return null;
   }
-  const feel=grooveFeel(lane,pos);feel.delay+=laneOffset(lane)/(15000/getMasterBpm());feel.velocity*=cueVolume('audio',slot,+event.slice(1)||0);const vol=stutterVolume(slot)*feel.velocity;
+  const feel=grooveFeel(lane,t.step,t.profiles,Array.isArray(t.phase)?t.phase[lane]:t.phase);feel.delay+=laneOffset(lane)/(15000/getMasterBpm());feel.velocity*=cueVolume('audio',slot,+event.slice(1)||0);const vol=stutterVolume(slot)*feel.velocity;
   if(!vol)return null;
   const buffer=stutterBuffer(slot);
   if(!buffer){warmStutter(slot);return null;}
-  return {event,slot,lane,item,buffer,loop:!!mode.loop,offset:getAudioOffset(slot,+event.slice(1)||0,buffer.duration),vol,...feel};
+  return {event,slot,lane,item,buffer,loop:!!mode.loop,offset:getAudioOffset(slot,+event.slice(1)||0,buffer.duration),vol,run,step:t.step,...feel};
  }
- function same(a,b){return a&&b&&a.event===b.event&&a.slot===b.slot&&a.item===b.item&&a.loop===b.loop&&a.offset===b.offset&&a.delay===b.delay&&a.velocity===b.velocity;}
+ function same(a,b){return a&&b&&a.run===b.run&&a.step===b.step&&a.event===b.event&&a.slot===b.slot&&a.item===b.item&&a.loop===b.loop&&a.offset===b.offset&&a.delay===b.delay&&a.velocity===b.velocity;}
  function reconcile(){
   if(!state.playing)return;
   const now=performance.now(),ctx=synthContext;
   for(const v of voices){
-   if(!v.immediate&&v.when>ctx.currentTime&&(!meter()||v.pos<state.rangeStart||v.pos>=state.rangeStart+state.range||!same(v,eligible(v.pos,v.lane)))){stopEntry(v);queued.delete(v.key);}
+   if(!v.immediate&&v.when>ctx.currentTime&&(!meter()||v.run!==barRun||(!barRun&&(v.pos<state.rangeStart||v.pos>=state.rangeStart+state.range))||!same(v,eligible(v.pos,v.lane,v.run)))){stopEntry(v);queued.delete(v.key);}
    else if(v.item!==stutterItem(v.slot)||laneSilent(v.lane)||state.soundModes[v.slot]?.stretch||!!state.soundModes[v.slot]?.loop!==v.loop)stopEntry(v);
    else{v.gain.gain.value=stutterVolume(v.slot)*v.velocity;}
   }
@@ -4097,21 +4108,22 @@ const timedWav=(()=>{
   const c=synthContext,now=performance.now();
   if(!anchor)anchor={wall:now,time:c.currentTime};
   reconcile();
-  const swing=(window.ripperBeatLab?.swing??50)/50, ms=15000/clockBpm;
-  const expected=new Map();
-  let projected=clockDue,projectedPos=state.playhead;
-  for(let n=0;n<16&&projected<=now+lookaheadMs+1;n++){
+  const run=barRun,ms=15000/clockBpm;
+  if(run?.pendingSlot!=null||run?.pendingInlineSlot!=null){timelineChanged();return;}
+  const next=pos=>run?(run.loop?(pos+1)%run.total:pos+1):(pos+1>=state.rangeStart+state.range?state.rangeStart:pos+1);
+  const initial=run?(run.loop?run.step%run.total:run.step):state.playhead,expected=new Map();
+  let projected=clockDue,projectedPos=initial;
+  for(let n=0;n<16&&projected<=now+lookaheadMs+1&&transportTarget(projectedPos,run);n++){
    expected.set(Math.round(projected*1000),projectedPos);
-   projected+=ms*(projectedPos%2?2-swing:swing);
-   if(++projectedPos>=state.rangeStart+state.range)projectedPos=state.rangeStart;
+   projected+=transportStepMs(projectedPos,run);projectedPos=next(projectedPos);
   }
   for(const [key,v] of queued)if(v.when>c.currentTime&&v.due>=clockDue-.1&&expected.get(Math.round(v.due*1000))!==v.pos){stopEntry(v);queued.delete(key);}
-  let due=clockDue,pos=state.playhead;
-  for(let n=0;n<16&&due<=now+lookaheadMs;n++){
+  let due=clockDue,pos=initial;
+  for(let n=0;n<16&&due<=now+lookaheadMs&&transportTarget(pos,run);n++){
    const when=anchor.time+(due-anchor.wall)/1000;
    if(when>=c.currentTime+.003){
     for(let lane=0;lane<state.grid.length;lane++){
-     const hit=eligible(pos,lane);if(!hit)continue;
+     const hit=eligible(pos,lane,run);if(!hit)continue;
      const shifted=when+hit.delay*ms/1000;
      const key=Math.round(due*1000)+':'+lane;
      if(queued.has(key))continue;
@@ -4122,26 +4134,24 @@ const timedWav=(()=>{
      node.start(shifted,hit.offset);voices.add(v);queued.set(key,v);
     }
    }
-   due+=ms*(pos%2?2-swing:swing);
-   if(++pos>=state.rangeStart+state.range)pos=state.rangeStart;
+   due+=transportStepMs(pos,run);pos=next(pos);
   }
  }
  function start(lead=true){
   reset();
-  if(barRun)return;
-  // Skip the extra startup lead when there are no eligible buffered notes.
-  const have=state.grid.some((row,lane)=>!laneSilent(lane)&&row.slice(state.rangeStart,state.rangeStart+state.range).some((_,pos)=>eligible(pos+state.rangeStart,lane)));
-  if(have&&lead)clockDue+=35;
+  // Prewarm audio before the first deadline for both transports. No extra lead during export.
+  const run=barRun,grids=run?run.entries.map(e=>e.set.grid):[state.grid];const slotsUsed=new Set();for(const grid of grids)for(const row of grid)for(const v of row){if(/^[A-X](?:10|[1-9])?$/.test(v)){const slot=audioLetters.indexOf(v[0]);if(schedulableOneShot(stutterItem(slot))&&!state.soundModes[slot]?.stretch)slotsUsed.add(slot);}}
+  slotsUsed.forEach(warmStutter);if(slotsUsed.size&&lead&&!(run&&window.ripperRecorder?.isBusy()))clockDue+=run?85:35;
   plan();pulse=setInterval(plan,pollMs);
  }
- function begin(due,pos=state.playhead){dispatch={due,pos};}
+ function begin(due,pos=state.playhead,runPos=pos,run=barRun){dispatch={due,pos,runPos,run};}
  function end(){dispatch=null;}
  function consume(lane,event){
   if(dispatch==null)return false;
   const key=Math.round(dispatch.due*1000)+':'+lane,v=queued.get(key);
-  if(!v||v.event!==event||v.pos!==dispatch.pos)return false;
+  if(!v||v.event!==event||v.pos!==dispatch.runPos||v.step!==dispatch.pos||v.run!==dispatch.run)return false;
   queued.delete(key);
-  if(!same(v,eligible(v.pos,lane))){stopEntry(v);return false;}
+  if(!same(v,eligible(v.pos,lane,v.run))){stopEntry(v);return false;}
   // Cut the previous sound on this sequencer lane, including loops,
   // synth hits and differently assigned local one-shots.
   chokeAudioLane(lane,v);
@@ -4162,7 +4172,7 @@ const timedWav=(()=>{
  // Do not seek a decoding media element for a local buffer that is ready to play.
  function playNow(slot,cue,lane,velocity){
   const c=synthContext,item=stutterItem(slot),mode=state.soundModes[slot],buffer=stutterBuffer(slot);
-  if(!state.playing||!Number.isInteger(lane)||c?.state!=='running'||!item?.timedLocalWav||!mode||mode.stretch||!buffer||chokeSelect.value!=='layer')return false;
+  if(!state.playing||!Number.isInteger(lane)||c?.state!=='running'||!schedulableOneShot(item)||!mode||mode.stretch||!buffer||chokeSelect.value!=='layer')return false;
   const now=c.currentTime,when=now+.004,vol=stutterVolume(slot)*velocity;
   for(const old of voices)if(old.slot===slot&&old.when<=now)stopEntry(old);
   item.el?.pause();if(slot>=factoryPadCount)item.owner=null;else item.ripperLane=null;
@@ -4318,8 +4328,8 @@ function runClock(){
  const audioDue=clockDue;
  if(missed&&!barRun)state.playhead=state.rangeStart+(state.playhead-state.rangeStart+missed)%state.range;
  if(!barRun)window.ripperBeatLab?.boundary(state.playhead);
- const swing=!barRun&&!missed?(window.ripperBeatLab?.swing??50)/50:1;
- clockDue+=(missed+1)*(15000/clockBpm)*(state.playhead%2?2-swing:swing);
+ const run=barRun,clockPos=run?run.step+missed:state.playhead;
+ clockDue+=missed?missed*ms+transportStepMs(clockPos,run):transportStepMs(clockPos,run);
  scheduleClock();
  if(barRun){arrangementTick(missed,audioDue+missed*ms);return;}
  setClipClockFrame(state.playhead,audioDue+missed*ms);
@@ -7169,14 +7179,14 @@ const stutterSteps=[8,16,32,64];
 const readStutter=value=>typeof value==='string'?stutterPattern.exec(value):null;
 const dryStep=value=>readPianoNote(value)?.raw??readStutter(value)?.[1]??value;
 const encodeStutter=(note,rate,length,mix)=>note+'~'+rate+'.'+length+'.'+mix;
-const stutterActive=new Map(),stutterBuffers=new WeakMap();
+const stutterActive=new Map(),stutterBuffers=new WeakMap();let cloudDecodeContext=null;
 function stutterItem(i){return i<factoryPadCount?audioBank[i]:loopDecks[i-factoryPadCount];}
 function stutterBuffer(i){
  const item=stutterItem(i);
  return item?stutterBuffers.get(item)?.buffer:i<factoryPadCount&&fallbackSound(i)?synthSamples?.[i]:null;
 }
 function warmStutter(i){
- const item=stutterItem(i),src=item?.el?.currentSrc||item?.el?.src,ctx=synthContext;
+ const item=stutterItem(i),src=item?.el?.currentSrc||item?.el?.src;let ctx=synthContext;if(!ctx&&item?.kind==='cloud-kit'){try{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(C)ctx=cloudDecodeContext??=new C(1,1,48000);}catch{}}
  if(!src||!ctx||item.cloudPending||item.el?.tagName==='VIDEO'||stutterBuffers.has(item))return;
  // Keep the new eager local cache bounded. Long material retains the native player.
  if(item.timedLocalWav&&Number.isFinite(item.el.duration)&&item.el.duration>60)return;
@@ -7192,7 +7202,7 @@ function warmStutter(i){
  })().catch(()=>{rec.failed=true;});
 }
 async function primeLocalRecordingSounds(grids){
- const slots=new Set(),stretched=new Set();for(const grid of grids)for(const row of grid)for(const value of row){const note=dryStep(value);if(typeof note==='string'&&/^[A-X](?:10|[1-9])?$/.test(note)){const i=audioLetters.indexOf(note[0]);if(stutterItem(i)?.timedLocalWav){if(state.soundModes[i]?.stretch)stretched.add(i);else slots.add(i)}}}
+ const slots=new Set(),stretched=new Set();for(const grid of grids)for(const row of grid)for(const value of row){const note=dryStep(value);if(typeof note==='string'&&/^[A-X](?:10|[1-9])?$/.test(note)){const i=audioLetters.indexOf(note[0]);if(schedulableOneShot(stutterItem(i))){if(state.soundModes[i]?.stretch)stretched.add(i);else slots.add(i)}}}
  if(!slots.size)return {ready:0,native:0,stretched:stretched.size};
  if(!wakeSynth())return {ready:0,native:slots.size,stretched:stretched.size};
  const jobs=[];for(const slot of slots){warmStutter(slot);const job=stutterBuffers.get(stutterItem(slot))?.job;if(job)jobs.push(job)}
@@ -7285,13 +7295,13 @@ function renderStutterInspector(r,c){
 function triggerStepWithChoke(grid,step,cues=null,timing=null){
  syncStutterVolumes();setTextFrame(grid,step);setVisualFxFrame(grid,step);
  const mode=chokeSelect.value, late=[];let master=null;
- const run=barRun,due=timing?.due??performance.now(),ms=15000/getMasterBpm();
+ const run=barRun,runPos=run?.step??step,due=timing?.due??performance.now(),ms=15000/getMasterBpm();
  const dispatchHit=(lane,event)=>{
   const feel=timing?grooveFeel(lane,step,timing.profiles??defaultGrooves(),Array.isArray(timing.phase)?timing.phase[lane]:timing.phase):{delay:0,velocity:1};
   const fire=()=>{
    if(!state.playing||(timing?.sequence?state.grid!==grid:timing&&barRun!==run)||grid[lane]?.[step]!==event)return;
-   if(timing?.sequence)timedWav.begin(due,step);
-   try{triggerLane(lane,event,false,cues?.[lane],feel.velocity);}finally{if(timing?.sequence)timedWav.end()}
+   if(timing)timedWav.begin(due,step,runPos,run);
+   try{triggerLane(lane,event,false,cues?.[lane],feel.velocity);}finally{if(timing)timedWav.end()}
   };
   const wait=due+feel.delay*ms+(timing?laneOffset(lane):0)-performance.now();
   if(wait>1)grooveAfter(wait,fire);else fire();
@@ -7300,7 +7310,7 @@ function triggerStepWithChoke(grid,step,cues=null,timing=null){
   const event=grid[lane][step];if(!event)continue;if(visualCue(event)){if(!laneSilent(lane))window.ripperLanePulse?.(lane,event,cues?.[lane]);continue;}
   if(masterFxCue(event)){if(!master&&!laneSilent(lane))master=[lane,event];continue;}
   const isAudio=audioStep(event)||loopStep(event);
-  if((mode==='audio'&&isAudio)||(mode==='video'&&!isAudio))late.push([lane,event]);
+  if((mode==='audio'&&isAudio)||((mode==='video'||mode==='layer')&&!isAudio))late.push([lane,event]);
   else dispatchHit(lane,event);
  }
  for(const [lane,event] of late)dispatchHit(lane,event);
@@ -7338,7 +7348,7 @@ function triggerLane(lane,event,manual,barCue=null,velocity=1){
   if(hardEvent.slice(1)==='0')stopSound(hardSlot);else triggerAudio(hardSlot,manual,cue,lane,velocity*cueVolume('audio',hardSlot,cue));
   return;
  }
- if(!manual&&!barCue&&timedWav.consume(lane,event))return;
+ if(!manual&&audioStep(event)&&timedWav.consume(lane,event))return;
   const master=masterFxCue(event);
   if(master){
    if(manual&&!state.playing){toast('Play the mix first so there is audio to affect.');return;}
@@ -9316,7 +9326,7 @@ function arrangementTick(missed,due=performance.now()){
  setClipClockFrame(offset,due,entry.slot,entry.set.id);
  const exporting=window.ripperRecorder?.songCapturing(run);
  // The capture overlay hides the editor. Avoid costly full-grid repaints at every arrangement transition.
- if(!exporting){if(prev!==entry)renderMatrix();else paintSequencePlayhead(offset)}
+ if(!exporting&&(!run.linear||!window.ripperLinearActive?.())){if(prev!==entry)renderMatrix();else paintSequencePlayhead(offset)}
  if(run.slot!==entry.slot||run.repeat!==repeat||run.bar!==bar){run.slot=entry.slot;run.repeat=repeat;run.bar=bar;if(!exporting)updateBarRunDisplay(entry,repeat,bar)}
  if(alignmentLead())grooveAfter(alignmentLead(),()=>{if(barRun===run)clickBeat(offset)});else clickBeat(offset);pulseLiveVfx(offset);
  $('clockPos').textContent=String(Math.floor(run.step/16)+1).padStart(2,'0')+'.'+String(Math.floor(run.step%16/4)+1).padStart(2,'0');
@@ -11422,7 +11432,7 @@ function restoreCloudSample(i,id){
  void prepare(item).then(ready=>{
    if(audioBank[i]!==pending){closeMedia(ready.el);return;}
    disposeMedia(pending);audioBank[i]={...ready,kind:'cloud-kit',cloudAsset:id};
-   syncAudioBank();
+   warmStutter(i);syncAudioBank();
  }).catch(()=>{
    if(audioBank[i]!==pending)return;
    pending.cloudPending='failed';toast('Cloud sample could not load: '+safeName(item.name)+'.');
@@ -11496,7 +11506,7 @@ function openDriveKit(){
    indices.forEach((i,j)=>{
     const item=items[j];
     disposeMedia(audioBank[i]);audioBank[i]=item.asset?{...good[j],kind:'cloud-kit',cloudAsset:item.asset}:{...good[j],remote:{media:'audio',kind:'stream',name:safeName(item.name).slice(0,100)||'Cloud audio',src:urlFor(item)}};samples[i]=safeName(item.name);
-    missingLocalAudio.delete(i);state.audioCues[i].fill(0);
+    missingLocalAudio.delete(i);state.audioCues[i].fill(0);if(item.asset)warmStutter(i);
    });
    syncAudioBank();renderAll();if(state.view==='mixer')renderMix();
    lastKit=kit.value;
