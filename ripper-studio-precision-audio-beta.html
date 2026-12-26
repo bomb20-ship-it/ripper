@@ -546,7 +546,15 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 #samples > .slot-activity-hit .sample-id::after{
  background:#96ffa1;border-color:#1d6b38;box-shadow:0 0 7px #85ff8c;
 }
-</style></head>
+</style><style id="b20-library-style">/* Responsive compact kit browser */
+dialog:has(#b20Library){width:min(810px,calc(100vw - 12px));max-width:calc(100vw - 12px);max-height:calc(100dvh - 8px);overflow:auto}
+dialog:has(#b20Library) .dialog-head{position:sticky;top:0;background:#1c2124;z-index:3;padding:10px 12px}
+dialog:has(#b20Library) .dialog-body{padding:10px 12px}
+.b20-library{display:grid;gap:8px;min-width:0}.b20-library p{margin:0}.b20-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.b20-filters label,.b20-bottom>label{display:grid;min-width:0;gap:3px;font-size:12px}.b20-filters select,.b20-filters input,.b20-bottom select{width:100%;min-width:0;min-height:36px}.b20-select-actions,.b20-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.b20-select-actions button,.b20-actions button{min-height:42px;padding:5px 9px}.b20-rows{display:grid;gap:2px;max-height:clamp(120px,32dvh,310px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:5px;padding:3px}.b20-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-height:40px;padding:2px 6px}.b20-row:last-child{border-bottom:0}.b20-sample-label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;flex:1;min-width:0;gap:2px 7px;cursor:pointer}.b20-sample-label input{grid-row:span 2;width:20px;height:20px;margin:0}.b20-sample-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.b20-sample-label small{color:var(--muted);font-size:10px}.b20-row button{flex:none;min-width:44px;min-height:36px}.b20-bottom{display:grid;gap:6px;background:#1c2124;position:sticky;bottom:0;z-index:2;padding:4px 0}.b20-bottom details{border:1px solid var(--line);border-radius:4px;padding:4px 7px;min-width:0}.b20-bottom details>summary{cursor:pointer;min-height:26px;line-height:26px}.b20-map-row{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;font-size:11px;padding:3px 0;overflow-wrap:anywhere;align-items:start}.b20-map-row b{color:var(--txt)}#b20Map{max-height:120px;overflow:auto}#b20Load{flex:1}#b20Status{min-height:1em;overflow-wrap:anywhere}
+@media (max-width:620px){.b20-filters label,.b20-bottom>label{font-size:11px}.b20-row button,.b20-row{min-height:44px}.b20-row{padding:0 3px}.b20-filters input,.b20-filters select,.b20-bottom select{min-height:40px}.b20-select-actions button,.b20-actions button{min-height:44px}.b20-sample-label input{width:23px;height:23px}.b20-rows{max-height:30dvh}}
+@media (max-height:510px){.b20-rows{max-height:160px}.b20-library{gap:4px}.b20-bottom{position:static}.b20-filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -592,7 +600,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
  <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button><button type="button" class="small" id="betaStarterVideos">Load starter videos</button><button type="button" class="small" id="betaTestSources">AV test signals</button><a class="tiny muted" href="./ripper-beta-video-credits.txt" target="_blank" rel="noopener">Starter video credits</a></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
- <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads or lanes</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio or video URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
+ <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="b20SourceOpen" class="small" type="button">BOMB20 Library</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads or lanes</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio or video URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
  <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Name current pattern</button></div>
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
 </aside>
@@ -2908,7 +2916,7 @@ function showSampleBank(initial=6){
   '<section class="rsb-section"><h4>Media pads G–X</h4><p class="tiny muted">Drop a loop file here, or choose a classic loop below.</p>'+
   '<button type="button" id="rsb162Bank" class="primary">Load Classic Jungle into G–U</button><div class="rgh-drop-bank">'+Array.from(loopLetters,(letter,i)=>'<div class="rgh-drop" data-loop-drop="'+i+'" data-rsb-loop-drop="'+i+'" title="Drop audio or video into pad '+letter+'">Loop '+letter+' · '+catalogEscape(loopDecks[i]?.name||'drop here')+'</div>').join('')+'</div>'+
   '<div class="rsb-slot"><label for="rsbTarget">Load into</label><select id="rsbTarget">'+Array.from(loopLetters,(l,i)=>'<option value="'+i+'">Sound '+l+'</option>').join('')+'</select></div><p id="rsbCurrent" class="rsb-current tiny muted"></p><input id="rsbFilter" type="search" placeholder="Find a break or Old AF sound…" aria-label="Filter samples">'+loopRows+'</section></div>'+
-  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbAutoBreak" class="primary">Auto Break Player</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
+  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBomb20">BOMB20 Library</button><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbAutoBreak" class="primary">Auto Break Player</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
  const target=$('rsbTarget'), content=$('dialogBody');
  $('rsbFilter').oninput=e=>{const q=e.target.value.trim().toLowerCase();content.querySelectorAll('[data-rsb-classic]').forEach(b=>{b.parentElement.style.display=!!q&&!((b.textContent+' '+(bankLists.find(bank=>bank.ids.includes(b.dataset.rsbClassic))?.name||'')).toLowerCase().includes(q))?'none':'';});};
  let active=initial, awaiting=false;
@@ -2932,6 +2940,7 @@ function showSampleBank(initial=6){
    message=>{if($('rsbTarget')===target&&$('dialog').open){awaiting=false;target.disabled=false;sync();$('rsbStatus').textContent=message;}});
  });
  $('rsb162Bank').onclick=async()=>{stopAudioPeek();close();await load162Bank();};
+ $('rsbBomb20').onclick=()=>{stopAudioPeek();window.ripperOpenBomb20?.(active);};
  $('rsbBreakcore').onclick=()=>{stopAudioPeek();showBreakcoreKits();};
  $('rsbAmen').onclick=()=>{stopAudioPeek();showAmenKit();};
  $('rsbAutoBreak').onclick=()=>{stopAudioPeek();openBreakPlayer(active)};$('rsbCues').onclick=()=>{stopAudioPeek();close();audioSetup(active);};
@@ -6947,6 +6956,168 @@ $('localSave').onclick=quickLocalSave;$('localOpen').onclick=()=>localProjectDia
 localProjectButtons();
 
 window.ripperSoundDrop=Object.freeze({item:rackAudioEntry,name:rackName,remoteName,open:openRackMedia,install:installCustomShareSounds,installVideo:installRackVideo,archiveLimit:archiveMax});
+/* BOMB20 library: original supplied WAV assets, loaded lazily into local media pads. */
+const bomb20Library=(()=>{
+ const META='./bomb20-library-v1.json', LIMIT=25*1024*1024, WAV_LIMIT=16*1024*1024;
+ let manifest=null, current=null;
+ const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+ const string=(x,max)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\x00-\x1f]/.test(x);
+ const id=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,119}$/.test(x);
+ const bpm=x=>x===null||(Number.isFinite(x)&&x>=30&&x<=300);
+ const sizeText=n=>n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB';
+ const validate=data=>{
+  if(data?.version!==1||!Array.isArray(data.packs)||!data.packs.length||data.packs.length>100)throw Error('Invalid BOMB20 library index.');
+  const packs=new Set(),groups=new Set();
+  for(const p of data.packs){
+   if(!id(p?.id)||packs.has(p.id)||!string(p.label,100)||!Array.isArray(p.groups)||!p.groups.length||p.groups.length>100)throw Error('Invalid BOMB20 pack.');packs.add(p.id);
+   for(const g of p.groups){
+    if(!id(g?.id)||groups.has(g.id)||!string(g.label,100)||!bpm(g.bpm)||!/^bomb20-v1-[a-z0-9-]{1,120}\.bin$/.test(g.file)||!int(g.bytes,1,LIMIT)||!Array.isArray(g.assets)||!g.assets.length||g.assets.length>1000)throw Error('Invalid BOMB20 kit group.');groups.add(g.id);
+    const paths=new Set(), intervals=[];
+    for(const a of g.assets){
+     if(!string(a?.name,200)||!string(a.path,500)||paths.has(a.path)||!string(a.category,100)||!bpm(a.bpm)||!(a.duration===null||Number.isFinite(a.duration)&&a.duration>0&&a.duration<1800)||!int(a.bytes,12,WAV_LIMIT)||!int(a.offset,0,g.bytes-1)||!int(a.compressedBytes,1,g.bytes-a.offset)||!(a.sha256==null||/^[a-f0-9]{64}$/.test(a.sha256)))throw Error('Invalid BOMB20 audio reference.');
+     paths.add(a.path);intervals.push([a.offset,a.offset+a.compressedBytes]);
+    }
+    intervals.sort((a,b)=>a[0]-b[0]);let end=0;for(const [start,stop] of intervals){if(start!==end)throw Error('Noncontiguous BOMB20 kit payload.');end=stop;}if(end!==g.bytes)throw Error('Incomplete BOMB20 kit payload.');
+   }
+  }
+  return data;
+ };
+ // Read one gzip member bounded by the exact uncompressed length in the trusted index.
+ // Gzip integrity and, when provided, SHA-256 are both checked before staging an audio element.
+ const unpack=async(blob,a,signal)=>{
+  if(!globalThis.DecompressionStream)throw Error('This browser does not support loading compressed BOMB20 kits. Use a current Chrome, Firefox or Safari.');
+  const reader=blob.slice(a.offset,a.offset+a.compressedBytes).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const bytes=new Uint8Array(a.bytes);let pos=0;try{
+   while(true){if(signal?.aborted)throw new DOMException('Cancelled','AbortError');const {value,done}=await reader.read();if(done)break;if(value.byteLength>bytes.length-pos)throw Error('BOMB20 audio size mismatch.');bytes.set(value,pos);pos+=value.byteLength;}
+  }finally{if(pos!==bytes.length||signal?.aborted){try{await reader.cancel()}catch{}}reader.releaseLock();}
+  if(pos!==bytes.length||String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WAVE')throw Error('Incomplete or invalid WAV: '+a.name);
+  if(a.sha256&&globalThis.crypto?.subtle){const hash=await crypto.subtle.digest('SHA-256',bytes);if([...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,'0')).join('')!==a.sha256)throw Error('BOMB20 audio checksum mismatch: '+a.name);}
+  if(signal?.aborted)throw new DOMException('Cancelled','AbortError');return new Blob([bytes],{type:'audio/wav'});
+ };
+ const range=(start,indices)=>int(start,0,23)&&indices.length>0&&indices.length<=24-start?indices.map((asset,i)=>({slot:start+i,asset})):null;
+ const chooseVisible=(g,cat,q)=>{const needle=q.trim().toLowerCase();return g.assets.map((a,i)=>({a,i})).filter(({a})=>(cat==='All sounds'||a.category===cat)&&(!needle||[a.path,a.name,a.category,g.label,String(a.bpm||'')].join(' ').toLowerCase().includes(needle))).map(({i})=>i);};
+ const slotName=i=>instrumentOn(i)?instrumentName(i):hardDrumOn(i)?hardDrumName(i):state.letterYoutube[i]?'YouTube · '+state.letterYoutube[i].id:i<factoryPadCount?(samples[i]||'Built-in pad'):rackAudioEntry(i)?.name||(missingLoops.has(i-factoryPadCount)?'Needs relinking':'Empty');
+ const assetLabel=(g,a)=>g.assets.filter(x=>x.name===a.name).length>1?(a.path.split('/').slice(-2).join(' · ')):a.name;
+ const busyReason=()=>!journalReady||window.ripperJungleStarterPending?'Wait for the project to finish loading.':state.playing||barRun||transportPreparation||window.ripperRecorder?.isBusy?.()||window.ripperLiveNotes?.busy()?'Stop transport, recording or live notes first.':window.ripperClipScope?'Return to Arrangement or Pattern before loading sounds.':localProjectBusy||batchMediaBusy?'Wait for the other file operation to finish.':'';
+ function make(tag,text,className){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el;}
+ function option(value,label){const el=make('option',label);el.value=value;return el;}
+ function empty(el,text){el.replaceChildren();if(text)el.append(make('p',text,'tiny muted'));}
+ function open(initialSlot=0,requestedGroup=''){
+  if(current)current.dispose();
+  dialog('BOMB20 · Sample library','<section id="b20Library" class="b20-library"><p class="tiny muted">Nine packs · browse original WAVs. Preview never changes the project. Load only the selected sounds to letter pads A–X; your pattern, master tempo, other pads, mixer, FX and choke groups stay put.</p><div class="b20-filters"><label>Pack<select id="b20Pack"></select></label><label>Kit / group<select id="b20Group"></select></label><label>Category<select id="b20Category"></select></label><label>Search this group<input id="b20Search" type="search" placeholder="Kick, snare, loop…"></label></div><div id="b20Summary" class="tiny muted"></div><div class="b20-select-actions"><button id="b20All" type="button">Select visible</button><button id="b20Clear" type="button">Clear selection</button><button id="b20Stop" type="button">■ Stop preview</button></div><div id="b20Rows" class="b20-rows" aria-label="Sounds in this group"></div><div class="b20-bottom"><label>Start loading at<select id="b20Target"></select></label><span id="b20Count" class="tiny"></span><details id="b20Mapping"><summary>Review pad mapping</summary><div id="b20Map"></div></details><div class="b20-actions"><button id="b20Load" type="button" class="primary">Load selected sounds</button><button id="b20Retry" type="button" hidden>Retry index</button><button id="b20Done" type="button">Done</button></div><p id="b20Status" role="status" class="tiny muted" aria-live="polite"></p></div></section>');
+  const pane=$('b20Library'),panel=$('dialog'),body=$('dialogBody'),pack=$('b20Pack'),group=$('b20Group'),cat=$('b20Category'),query=$('b20Search'),rows=$('b20Rows'),summary=$('b20Summary'),mapping=$('b20Map'),target=$('b20Target'),count=$('b20Count'),load=$('b20Load'),all=$('b20All'),clear=$('b20Clear'),stopPreview=$('b20Stop'),retry=$('b20Retry'),status=$('b20Status');
+  let selected=new Set(),busy=false,phase='index',disposed=false,request=null,cache=null,preview=null,previewUrl=null,previewTimer=0,previewName='',operation=0;
+  const alive=()=>!disposed&&panel.open&&$('b20Library')===pane;
+  const say=s=>{if(alive())status.textContent=s;};
+  const stop=()=>{clearTimeout(previewTimer);previewTimer=0;const audio=preview,url=previewUrl;preview=previewUrl=null;previewName='';if(audio){audio.onended=audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();audio.remove();}if(url)URL.revokeObjectURL(url);};
+  const cancel=()=>{operation++;request?.abort();request=null;stop();};
+  const dispose=()=>{if(disposed)return;disposed=true;cancel();cache=null;observer.disconnect();panel.removeEventListener('close',dispose);window.removeEventListener('pagehide',dispose);if(current?.dispose===dispose)current=null;};
+  const observer=new MutationObserver(()=>{if(!alive())dispose();});observer.observe(body,{childList:true});panel.addEventListener('close',dispose);window.addEventListener('pagehide',dispose,{once:true});current={dispose};
+  const selectedPack=()=>manifest?.packs.find(p=>p.id===pack.value),selectedGroup=()=>selectedPack()?.groups.find(g=>g.id===group.value);
+  const ordered=()=>[...selected].sort((a,b)=>a-b);
+  const visible=()=>{const g=selectedGroup();return g?chooseVisible(g,cat.value,query.value):[];};
+  const currentMap=()=>range(Number(target.value),ordered());
+  function updateTargets(){const n=target.value;target.replaceChildren();for(let i=0;i<24;i++)target.append(option(String(i),audioLetters[i]+' · '+slotName(i)));target.value=int(+n,0,23)?n:'0';}
+  function paintMap(){
+   const g=selectedGroup(),shown=visible(),map=currentMap(),n=selected.size,hidden=ordered().filter(i=>!shown.includes(i)).length;
+   count.textContent=n+' selected'+(hidden?' · '+hidden+' hidden by filter':'')+' · '+(24-Number(target.value))+' pads available';
+   if(map){mapping.replaceChildren(...map.map(({slot,asset})=>{const el=make('div',null,'b20-map-row');el.append(make('b',audioLetters[slot]),make('span',slotName(slot)+' → '+assetLabel(g,g.assets[asset])));return el;}));}
+   else empty(mapping,n?'Selection does not fit. Choose an earlier pad or fewer sounds.':'Select sounds to display the exact pad mapping.');
+   load.textContent=n===1&&map?'Load sound → '+audioLetters[map[0].slot]:n&&map?'Load '+n+' sounds → '+audioLetters[map[0].slot]+'–'+audioLetters[map.at(-1).slot]:'Load selected sounds';
+   load.disabled=busy||!map;all.disabled=busy||!shown.length||shown.length>24-Number(target.value);all.title=all.disabled&&!busy&&shown.length?'Filter this group or select fewer sounds so the selection fits.':'Replace selection with all visible sounds';clear.disabled=busy||!n;stopPreview.disabled=busy&&phase!=='preview';target.disabled=pack.disabled=group.disabled=cat.disabled=query.disabled=busy||!g;
+   if(!g){pack.disabled=busy||!manifest;group.disabled=true;}
+  }
+  function paintRows(){
+   const g=selectedGroup();if(!g){empty(rows,'No kit group available.');paintMap();return;}
+   const shown=visible();summary.textContent=g.label+' · '+g.assets.length+' WAVs'+(g.bpm?' · '+g.bpm+' BPM':'')+' · '+sizeText(g.bytes)+' on first preview/load · '+shown.length+' shown';
+   rows.replaceChildren();if(!shown.length)empty(rows,'No matches in this group. Try All sounds or clear your search.');
+   for(const i of shown){
+    const a=g.assets[i],line=make('div',null,'b20-row'),label=make('label',null,'b20-sample-label'),box=make('input'),title=make('span',assetLabel(g,a)),meta=make('small',a.category+(a.duration!=null?' · '+a.duration.toFixed(2)+'s':'')+(a.bpm!=null?' · '+a.bpm+' BPM':''));
+    box.type='checkbox';box.checked=selected.has(i);box.disabled=busy;title.title=a.path;label.append(box,title,meta);
+    box.onchange=()=>{if(box.checked){if(selected.size>=24){box.checked=false;say('Choose at most 24 sounds. Clear some selections first.');return;}selected.add(i);}else selected.delete(i);paintMap();};
+    const audition=make('button','▶','small');audition.type='button';audition.setAttribute('aria-label','Preview '+a.path);audition.title='Preview '+a.path;audition.disabled=busy;audition.onclick=()=>void previewAsset(i);line.append(label,audition);rows.append(line);
+   }
+   paintMap();
+  }
+  function selectGroup(){
+   cancel();cache=null;busy=false;phase='idle';selected.clear();query.value='';const g=selectedGroup();cat.replaceChildren();cat.append(option('All sounds','All sounds'));
+   if(g){const cats=[...new Set(g.assets.map(a=>a.category))];for(const k of cats)cat.append(option(k,k));cat.value=cats.includes('Hits')?'Hits':'All sounds';const v=visible();if(v.length<=24-Number(target.value))selected=new Set(v);}
+   paintRows();say(g&&visible().length>24-Number(target.value)?'Select a category or choose individual sounds. Nothing loads until you confirm the mapping.':'Choose sounds to preview or load. Select visible replaces your selection.');
+  }
+  function changePack(preferred=''){
+   const p=selectedPack();group.replaceChildren();for(const g of p?.groups||[])group.append(option(g.id,g.label+' · '+g.assets.length));if(preferred&&p?.groups.some(g=>g.id===preferred))group.value=preferred;selectGroup();
+  }
+  function setBusy(v,p='idle'){busy=v;phase=p;paintRows();}
+  function checkBusy(){const reason=busyReason();if(reason){say(reason);return false;}return true;}
+  async function getGroup(g,signal){
+   if(cache?.file===g.file)return cache.blob;
+   say('Downloading '+g.label+' · '+sizeText(g.bytes)+'…');
+   const res=await fetch('./'+g.file,{signal,credentials:'same-origin'});if(!res.ok)throw Error('Could not download '+g.label+'. Try again.');
+   const blob=await res.blob();if(signal.aborted||!alive())throw new DOMException('Cancelled','AbortError');if(blob.size!==g.bytes)throw Error('Downloaded kit size does not match the BOMB20 index.');
+   cache={file:g.file,blob};return blob;
+  }
+  async function index(){
+   cancel();busy=true;phase='index';retry.hidden=true;pack.disabled=group.disabled=cat.disabled=query.disabled=target.disabled=load.disabled=all.disabled=clear.disabled=true;stopPreview.disabled=true;empty(rows,'Loading the compact library index…');say('');
+   const my=operation,controller=new AbortController();request=controller;
+   try{
+    if(!manifest){const res=await fetch(META,{signal:controller.signal,credentials:'same-origin'});if(!res.ok)throw Error('The BOMB20 library index could not be loaded.');const data=validate(await res.json());if(controller.signal.aborted||!alive()||my!==operation)return;manifest=data;}
+    if(!alive()||my!==operation)return;
+    pack.replaceChildren(...manifest.packs.map(p=>option(p.id,p.label)));
+    const match=requestedGroup&&requestedGroup!=='1'?manifest.packs.find(p=>p.groups.some(g=>g.id===requestedGroup)):null;if(match)pack.value=match.id;
+    target.value=String(int(initialSlot,0,23)?initialSlot:0);changePack(match?requestedGroup:'');
+    if(requestedGroup&&requestedGroup!=='1'&&!match)say('Kit link not found; choose a group below.');
+   }catch(e){if(!alive()||my!==operation)return;busy=false;phase='idle';retry.hidden=false;empty(rows,'No sounds loaded.');say(e.message||'The BOMB20 index could not be opened.');}
+   finally{if(request===controller)request=null;}
+  }
+  async function previewAsset(i){
+   if(busy||!checkBusy())return;const g=selectedGroup(),a=g?.assets[i];if(!a)return;
+   cancel();const my=operation,controller=new AbortController();request=controller;setBusy(true,'preview');
+   try{
+    const blob=await getGroup(g,controller.signal);say('Opening preview · '+assetLabel(g,a)+'…');const wav=await unpack(blob,a,controller.signal);
+    if(!alive()||my!==operation||!checkBusy())return;
+    previewUrl=URL.createObjectURL(wav);preview=new Audio();previewName=assetLabel(g,a);preview.preload='auto';preview.volume=.65;preview.loop=false;preview.controls=false;preview.hidden=true;preview.src=previewUrl;pane.append(preview);
+    const audio=preview;audio.onended=()=>{if(preview===audio){stop();say('Preview finished.');}};audio.onerror=()=>{if(preview===audio){stop();say('Could not play this WAV.');}};
+    try{await audio.play();if(!alive()||preview!==audio)return;say('Previewing '+previewName+' · independent of your pads.');previewTimer=setTimeout(()=>{if(preview===audio){stop();say('Preview stopped (30 seconds).');}},30000);}
+    catch(e){if(preview===audio){stop();say('Browser blocked preview. Click ▶ again; the group is cached.');}}
+   }catch(e){if(alive()&&my===operation&&!controller.signal.aborted){stop();say(e.message||'Preview failed.');}}
+   finally{if(request===controller)request=null;if(alive()&&my===operation)setBusy(false);}
+  }
+  async function loadSelected(){
+   if(busy||!checkBusy())return;const g=selectedGroup(),map=currentMap();if(!g||!map){say('Choose sounds and enough consecutive pads.');return;}
+   const lines=map.map(({slot,asset})=>audioLetters[slot]+' : '+slotName(slot)+' → '+assetLabel(g,g.assets[asset]));
+   if(!confirmInEditor('Load '+map.length+' original BOMB20 WAV'+(map.length===1?'':'s')+' into these pads?\n\n'+lines.join('\n')+'\n\nThese pads will be replaced; all other pads and the existing pattern stay unchanged.'))return;
+   cancel();const my=operation,controller=new AbortController();request=controller;const staged=[];let installed=false;
+   const oldEpoch=clockEpoch,oldProject=localProjectGeneration,before=projectComparable(capture()),original=map.map(({slot})=>({slot,gen:mediaSourceGeneration(slot),item:rackAudioEntry(slot),selection:mediaSelectionState(slot)}));
+   const stable=()=>alive()&&my===operation&&!controller.signal.aborted&&!busyReason()&&clockEpoch===oldEpoch&&localProjectGeneration===oldProject&&projectComparable(capture())===before&&original.every(t=>mediaSourceGeneration(t.slot)===t.gen&&rackAudioEntry(t.slot)===t.item&&mediaSelectionState(t.slot).every((v,i)=>v===t.selection[i]));
+   setBusy(true,'load');
+   try{
+    const blob=await getGroup(g,controller.signal);
+    for(let i=0;i<map.length;i++){
+     if(!stable())throw Error('Project or transport changed while loading. No pads were replaced.');
+     const {slot,asset}=map[i],a=g.assets[asset];say('Preparing '+(i+1)+'/'+map.length+' · '+a.name+'…');
+     const wav=await unpack(blob,a,controller.signal);const item=await prepareCustomSound({slot:audioLetters[slot],label:assetLabel(g,a),bytes:wav});staged.push(item);
+    }
+    if(!stable())throw Error('Project or transport changed while loading. No pads were replaced.');
+    // Entire selection is decoded before changing any source. This mirrors batch pad loading,
+    // but deliberately does not repaint lanes or change the project's tempo/pattern.
+    stopAudioPeek();checkpoint();
+    for(const {slot,asset} of map){const a=g.assets[asset],tempo=a.bpm??g.bpm??getMasterBpm();stopSound(slot);disableInstrument(slot);if(slot<factoryPadCount)state.hardDrums[slot].enabled=false;state.audioCues[slot].fill(0);state.soundModes[slot]={bpm:tempo,loop:false,stretch:false};if(slot>=factoryPadCount)state.loopMix[slot-factoryPadCount].bpm=tempo;}
+    installCustomShareSounds(staged);installed=true;renderAll();if(state.view==='mixer')renderMix();window.ripperDraft?.changed();updateTargets();say('Loaded '+map.length+' WAV'+(map.length===1?'':'s')+' · Pattern unchanged. Save local or export Kit & Song to keep the media.');toast('BOMB20 loaded → '+audioLetters[map[0].slot]+(map.length>1?'–'+audioLetters[map.at(-1).slot]:''));
+   }catch(e){if(alive()&&my===operation&&!controller.signal.aborted)say(e.message||'Could not load the kit.');}
+   finally{if(!installed)staged.forEach(item=>{if(!map.some(t=>rackAudioEntry(t.slot)?.url===item.url))disposeMedia(item);});if(request===controller)request=null;if(alive()&&my===operation)setBusy(false);}
+  }
+  pack.onchange=()=>changePack();group.onchange=()=>selectGroup();cat.onchange=query.oninput=()=>paintRows();target.onchange=()=>paintMap();
+  all.onclick=()=>{const v=visible();if(v.length>24-Number(target.value)){say('Visible sounds do not fit. Choose fewer sounds or an earlier pad.');return;}selected=new Set(v);paintRows();say('Selected '+v.length+' visible sounds. Review the pad mapping before loading.');};
+  clear.onclick=()=>{selected.clear();paintRows();};stopPreview.onclick=()=>{if(phase==='preview'){cancel();setBusy(false);}else stop();say('Preview stopped.');};retry.onclick=()=>void index();load.onclick=()=>void loadSelected();$('b20Done').onclick=()=>close();
+  updateTargets();target.value=String(int(initialSlot,0,23)?initialSlot:0);void index();
+ }
+ function deepLink(){const requested=new URLSearchParams(location.search).get('bomb20');if(!requested)return;const start=Date.now(),timer=setInterval(()=>{if(Date.now()-start>30000){clearInterval(timer);return;}if(!journalReady||window.ripperJungleStarterPending||$('dialog')?.open)return;clearInterval(timer);open(0,requested);},100);}
+ document.addEventListener('DOMContentLoaded',deepLink,{once:true});
+ return Object.freeze({open});
+})();
+window.ripperOpenBomb20=(slot=0,group='')=>bomb20Library.open(slot,group);
+$('b20SourceOpen').onclick=()=>window.ripperOpenBomb20?.();
+
 // Shipped archives contain the user's supplied, unmodified kits and songs.
 const shippedArchivePresets=Object.freeze({
  'jungle-160':{label:'Jungle-160',file:'Jungle-160.ripper',assets:14},
@@ -8340,7 +8511,7 @@ function chooseMedia(kind,initialSlot=state.source,initialURL='',sourceChoice='a
   '<label for="mediaSlot">Slot</label><select id="mediaSlot">'+Array.from({length:count},(_,i)=>'<option value="'+i+'"'+(i===initialSlot?' selected':'')+'>'+slotLabel(kind,i)+'</option>').join('')+'</select>'+
   '<label for="mediaURL">'+'YouTube or direct media URL'+'</label><input id="mediaURL" type="text" inputmode="url" placeholder="https://…/clip.mp4"><label for="mediaURLType">Media type</label><select id="mediaURLType"><option value="auto">Auto</option><option value="video">Video</option><option value="audio">Audio</option></select><button type="button" class="primary" id="mediaApplyURL">Load URL</button><p class="tiny muted">Public file URL, not a webpage or private/signed link. The media host must permit browser access.</p>'+
   '<label for="mediaFile">Local media file(s)</label><input id="mediaFile" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.ogg,.flac,.m4a,.mp4,.webm,.mov,.m4v">'+
-  '<div class="row" style="margin-top:13px"><button class="primary" id="mediaApply">Load file(s)</button><button type="button" id="mediaFolder">Folder…</button><button type="button" id="mediaAVTest">AV test signals…</button>'+(!isVideo?'<button type="button" id="mediaInstrument">Synth instrument…</button>':'')+'<button onclick="actions.close()">Cancel</button></div><p id="mediaStatus" role="status"></p>');
+  '<div class="row" style="margin-top:13px"><button class="primary" id="mediaApply">Load file(s)</button><button type="button" id="mediaFolder">Folder…</button><button type="button" id="mediaAVTest">AV test signals…</button>'+(!isVideo?'<button type="button" id="mediaInstrument">Synth instrument…</button><button type="button" id="mediaBomb20">BOMB20 Library</button>':'')+'<button onclick="actions.close()">Cancel</button></div><p id="mediaStatus" role="status"></p>');
  const field=$('mediaURL'),apply=$('mediaApplyURL'),status=$('mediaStatus');field.value=initialURL;
  const alive=()=>$('mediaApplyURL')===apply&&$('dialog').open;
  apply.onclick=async()=>{
@@ -8354,7 +8525,7 @@ function chooseMedia(kind,initialSlot=state.source,initialURL='',sourceChoice='a
   finally{if(alive())apply.disabled=fileApply.disabled=folder.disabled=false;}
  };
  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply.click()}};
- $('mediaAVTest').onclick=()=>openAVTestSignals(kind,+$('mediaSlot').value);if($('mediaInstrument'))$('mediaInstrument').onclick=()=>openInstruments(+$('mediaSlot').value);
+ $('mediaAVTest').onclick=()=>openAVTestSignals(kind,+$('mediaSlot').value);if($('mediaInstrument'))$('mediaInstrument').onclick=()=>openInstruments(+$('mediaSlot').value);if($('mediaBomb20'))$('mediaBomb20').onclick=()=>window.ripperOpenBomb20?.(+$('mediaSlot').value);
  $('mediaFolder').onclick=()=>{const slot=+$('mediaSlot').value;close();pickLocalFolder(kind,slot);};
  $('mediaApply').onclick=()=>{const files=Array.from($('mediaFile').files),file=files[0],slot=+$('mediaSlot').value,url=field.value.trim();if(file&&url){status.textContent='Choose either a file or a URL.';return}if(url){apply.click();return}if(!file){status.textContent='Enter a URL or choose a file first.';return}if(files.length>1){close();void loadFolderFiles(kind,slot,files);return;}if(!isVideo&&slot>=factoryPadCount){loadLoop(slot-factoryPadCount,file,()=>{close();renderAll();toast('Loaded '+audioLetters[slot]);},msg=>$('mediaStatus').textContent=msg);return;}loadMedia(kind,slot,file)};
  if(initialURL||sourceChoice!=='auto')field.focus();
@@ -12502,6 +12673,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  const quick=()=>app.classList.contains('ripper-quick');
  const presets=btn('Presets',()=>list('Presets',[
+  ['BOMB20 Library · nine packs',()=>window.ripperOpenBomb20?.()],
   ['Original songs · 660',()=>window.ripperShowOriginalSongs?.()],
   ['Jungle-160 · Kit + Song',()=>window.ripperJunglePreset?.(true)],
   ['Jungle-160 · Kit only',()=>window.ripperJunglePreset?.(false)],
