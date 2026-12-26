@@ -387,7 +387,7 @@ input[type=file]::file-selector-button{background:#2b343a!important;color:#f2f4f
 input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-webkit-text-fill-color:#f2f4f4!important}
 </style><style>.slot-folder-controls{display:flex;gap:3px;align-items:center;margin-top:3px;flex-wrap:wrap}.slot-folder-controls button{min-width:24px;padding:2px 6px}.slot-folder-controls [data-local-folder]{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style><style id="hard-drum-ui">
 .hard-drum-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:12px 0}.hard-drum-field{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #414a50;border-radius:4px;background:#1e2428}.hard-drum-field span{display:flex;justify-content:space-between;font-size:12px;font-weight:600}.hard-drum-field output{color:#f19764}.hard-drum-field input{width:100%;accent-color:#e65342}.ripper-sticky-ruler{background:var(--panel,#161b1f);box-shadow:0 -6px 0 var(--panel,#161b1f);isolation:isolate}
-</style><style id="hard-synth-entry-style">.sample:has(>[data-hard-drum])>.sample-name{grid-column:2/4;grid-row:1}.sample:has(>[data-hard-drum])>[data-hard-drum]{grid-column:4/-1;grid-row:1;justify-self:end;min-width:55px;white-space:nowrap;font-weight:700;color:#ffb285;border:1px solid #a35431;padding:4px 7px}.sample:has(>[data-hard-drum])>[data-hard-drum].active{color:#fff;background:#a3471c;border-color:#ffb285}.sample:has(>[data-hard-drum])>[data-hard-drum]:focus-visible{outline:2px solid #ffb285;outline-offset:2px}</style><style>.sample:has(>[data-instrument])>.sample-name{grid-column:2/4;grid-row:1}.sample>[data-instrument]{grid-column:4/-1;grid-row:1;justify-self:end;color:#ffb285;font-weight:700;min-width:55px}.sample>[data-instrument].active{color:#fff;background:#a3471c}</style><style id="image-drop-target-style">.image-drop-hover{outline:2px solid #bce9ff!important;outline-offset:-2px;background-color:#234657!important}#laneAudioCuePanel .cue-points [data-image-paint]{cursor:pointer}#imageCueDrop{min-height:44px;color:#bce9ff;font-weight:600}</style><script src="ripper-tone-14.8.49.js"></script><style id="ripper-gamepad-style">#gamepadOpen[aria-pressed=true]{background:#632b31;border-color:#ea7474;color:white;font-weight:700}
+.gp-binding{display:grid;grid-template-columns:1fr minmax(70px,1fr) minmax(70px,1fr);align-items:center;gap:6px;margin:6px 0}.gp-binding select{min-width:0;min-height:36px}</style><style id="hard-synth-entry-style">.sample:has(>[data-hard-drum])>.sample-name{grid-column:2/4;grid-row:1}.sample:has(>[data-hard-drum])>[data-hard-drum]{grid-column:4/-1;grid-row:1;justify-self:end;min-width:55px;white-space:nowrap;font-weight:700;color:#ffb285;border:1px solid #a35431;padding:4px 7px}.sample:has(>[data-hard-drum])>[data-hard-drum].active{color:#fff;background:#a3471c;border-color:#ffb285}.sample:has(>[data-hard-drum])>[data-hard-drum]:focus-visible{outline:2px solid #ffb285;outline-offset:2px}</style><style>.sample:has(>[data-instrument])>.sample-name{grid-column:2/4;grid-row:1}.sample>[data-instrument]{grid-column:4/-1;grid-row:1;justify-self:end;color:#ffb285;font-weight:700;min-width:55px}.sample>[data-instrument].active{color:#fff;background:#a3471c}</style><style id="image-drop-target-style">.image-drop-hover{outline:2px solid #bce9ff!important;outline-offset:-2px;background-color:#234657!important}#laneAudioCuePanel .cue-points [data-image-paint]{cursor:pointer}#imageCueDrop{min-height:44px;color:#bce9ff;font-weight:600}</style><script src="ripper-tone-14.8.49.js"></script><style id="ripper-gamepad-style">#gamepadOpen[aria-pressed=true]{background:#632b31;border-color:#ea7474;color:white;font-weight:700}
 #gpPanel{display:grid;gap:12px;min-width:0}#gpPanel p{margin:0}#gpPanel button{min-height:42px}#gpConnection{padding:10px;border:1px solid #536167;background:#252b30;overflow-wrap:anywhere}#gpSelection{font-size:clamp(16px,4vw,22px);font-weight:700;padding:10px 0;border-bottom:1px solid #657177}#gpAction{font-weight:600;min-height:20px;overflow-wrap:anywhere}.gp-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}.gp-map>div{display:grid;grid-template-columns:1fr;gap:4px;padding:10px 0;border-bottom:1px solid #424e55}.gp-map b{font:700 13px var(--mono);color:#e6c6c6}.gp-map span{font-size:12px;color:#c7d0d5}#gpDiagnostic{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#bcc9d0;margin:8px 0}#gpPanel summary{cursor:pointer;min-height:40px;padding-block:10px;color:#ddd}
 @media (max-width:760px),(max-width:1000px) and (pointer:coarse),(max-width:1000px) and (max-height:520px){#gamepadOpen{flex:0 0 auto;min-height:38px;white-space:nowrap}#gpPanel{gap:8px}.gp-map>div{padding:6px 0}#gpPanel .tiny{font-size:11px}}
 </style><style id="ripper-clips-style">.cl-editor{display:grid;gap:9px;min-width:0}.cl-editor .cl-tools{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.cl-tools button{min-height:36px;font-size:12px}.cl-tools label{display:flex;align-items:center;gap:4px}.cl-tools select{min-height:36px}.cl-editor button[aria-pressed=true]{background:#733239;border-color:#ef8989;color:#fff}.cl-selected{font-weight:700;font-size:15px;color:#e9e9eb;padding:7px 0;border-top:1px solid #536167;border-bottom:1px solid #536167}.cl-editor p{margin:0}.cl-editor button[hidden]{display:none}.cl-scroll{overflow:auto;max-height:clamp(280px,49vh,650px);overscroll-behavior:contain;touch-action:pan-x pan-y;border:1px solid #56616a;background:#202529;scrollbar-color:#87959a #1c2327}.cl-timeline{display:grid;grid-template-columns:94px repeat(var(--cl-n,4),var(--cl-width,120px));width:max-content;min-width:100%;gap:1px;background:#4c575f;position:relative;touch-action:pan-x pan-y}.cl-head,.cl-label{background:#1b2226;padding:6px;min-width:0;color:#d4dce0}.cl-head{position:sticky;top:0;z-index:5;height:45px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:clip;border-bottom:1px solid #394b55}.cl-label{position:sticky;left:0;z-index:3;display:grid;align-content:center;font-size:11px;min-height:44px}.cl-label.cl-head{z-index:7}.cl-label small,.cl-head small{font-size:10px;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#a6bbc4}.cl-clip{border:0!important;border-radius:0!important;padding:4px!important;display:grid!important;grid-template-rows:1fr 13px;gap:2px;min-width:0!important;min-height:44px!important;height:44px;overflow:hidden;touch-action:pan-x pan-y;background:#29353b!important;color:#e4eaed!important}.cl-clip.filled{background:color-mix(in srgb,var(--cl-color) 25%,#182226)!important;border-bottom:3px solid var(--cl-color)!important}.cl-clip.empty{background:#252d32!important}.cl-clip[aria-selected=true]{outline:2px solid #f4e3e3;outline-offset:-2px}.cl-clip .cl-preview{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1px;align-items:end;min-height:13px;width:100%;overflow:hidden}.cl-preview i{display:block;height:14%;background:#73828a46}.cl-preview i.on{height:82%;background:var(--cl-color,#d7aeb0);min-width:1px}.cl-caption{font:600 10px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:clip}.cl-head.cl-playing,.cl-clip.cl-playing{box-shadow:inset 3px 0 #f55!important}.cl-cue-choices{display:flex;gap:5px;flex-wrap:wrap}.cl-cue-choices button{min-height:40px;min-width:34px}.cl-step-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}.cl-step{min-height:58px!important;background:#222c33;color:#d4e0e6;min-width:0;padding:4px!important;font:700 11px var(--mono)}.cl-step.filled{border-bottom:4px solid var(--cl-color)!important;background:color-mix(in srgb,var(--cl-color) 25%,#192125)!important}.cl-step.beat{border-left:3px solid #b1b8bb}.cl-step.playing{outline:2px solid #ff6767;outline-offset:-2px}.cl-editor #clHint{font-size:12px;color:#c5d5da}.cl-editor .cl-transfer button{font-size:11px}#clOverview{max-width:100%}#dialog:has(#clOverview){width:min(1140px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
@@ -467,7 +467,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
 .channel-fx-fields input[type=range]{width:100%;min-width:0}
 @media(max-width:500px){.channel-fx-head{grid-template-columns:1fr}.channel-fx-actions{gap:4px}.channel-fx-actions button{flex:1 1 auto}}
 </style>
-</head>
+<style>.batch-drop-target{outline:2px solid #ff6d6d!important;outline-offset:-2px;background-color:#932e3480!important}</style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -6821,6 +6821,50 @@ function showSlotLink(anchor,i,copyValue){
  input.focus();if(copyValue)input.select();
 }
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-universal-load]');if(b){e.stopPropagation();chooseMedia('audio',+b.dataset.universalLoad)}});
+let batchMediaBusy=false;
+function batchDropTarget(node){
+ const lane=node.closest?.('#matrix [data-lane],#matrix .step[data-r],#linearTimeline [data-lt-track]');
+ if(lane){const n=Number(lane.dataset.lane??lane.dataset.r??lane.dataset.ltTrack);if(Number.isInteger(n)&&n>=0&&n<16)return {kind:'lane',i:n,node:lane};}
+ const t=slotDropTarget(node);if(!t)return null;return {kind:t.kind==='video'?'video':'pad',i:t.kind==='loop'?t.i+6:t.i,node:t.card};
+}
+function batchDropPaint(target,count){
+ for(const el of document.querySelectorAll('.batch-drop-target'))el.classList.remove('batch-drop-target');
+ if(!target||count<2)return;
+ const end=Math.min(target.kind==='video'?4:target.kind==='pad'?24:16,target.i+count);
+ for(let i=target.i;i<end;i++){const sel=target.kind==='lane'?'#matrix [data-lane="'+i+'"],#matrix .step[data-r="'+i+'"],#linearTimeline [data-lt-track="'+i+'"]':target.kind==='video'?'[data-deck="'+i+'"]':i<6?'[data-sample-drop="'+i+'"]':'[data-loop-drop="'+(i-6)+'"]';document.querySelectorAll(sel).forEach(el=>el.classList.add('batch-drop-target'));}
+}
+async function batchMediaDrop(target,files){
+ if(batchMediaBusy||state.playing||hardDrumGuard()||window.ripperRecorder?.isBusy()){toast('Stop playback / recording before loading multiple files.');return false;}
+ const end=target.kind==='video'?4:target.kind==='pad'?24:16;
+ if(files.length<2||target.i+files.length>end){toast('Not enough consecutive channels. Nothing was loaded.');return false;}
+ if(files.some(f=>!nativeMediaType(f)||f.size>256*1024*1024)){toast('Unsupported or oversized file. No channels changed.');return false;}
+ const laneTarget=target.kind==='lane',video=target.kind==='video',lanes=files.map((_,n)=>target.i+n);
+ const used=new Set();for(const row of state.grid)for(const e of row){const l=soundBrush(e);if(l)used.add(audioLetters.indexOf(l));}
+ for(const part of arrangement.sets)for(const row of part.grid)for(const e of row){const l=soundBrush(e);if(l)used.add(audioLetters.indexOf(l));}
+ for(const clip of state.linearTimeline?.clips||[])if(/^[A-X]$/.test(clip.source))used.add(audioLetters.indexOf(clip.source));
+ for(let n=0;n<16;n++){const l=soundBrush(savedLaneBrush(n));if(l)used.add(audioLetters.indexOf(l));}
+ const slots=[];
+ if(laneTarget){for(const lane of lanes){let n=[...audioLetters].findIndex((_,i)=>!slots.includes(i)&&!used.has(i)&&!window.ripperSoundDrop.item(i)&&!synthSourceOn(i)&&!state.letterYoutube[i]&&!slotBankId(i));if(n<0){n=audioLetters.indexOf(soundBrush(savedLaneBrush(lane)));if(n<0||slots.includes(n)){toast('Not enough unused or distinct lane pads. Drop directly on pads to choose replacements.');return false;}}slots.push(n);}}
+ else slots.push(...lanes);
+ const occupied=slots.filter(i=>video?!!videoDecks[i]:window.ripperSoundDrop.item(i)||synthSourceOn(i)||state.letterYoutube[i]||used.has(i));
+ if(laneTarget||occupied.length){const names=slots.map((i,n)=>(laneTarget?'Lane '+(lanes[n]+1)+' → ':'')+(video?'V'+(i+1):audioLetters[i])+' = '+safeName(files[n].name));if(!confirmInEditor('Load '+files.length+' files in this order?\n'+names.join('\n')+(occupied.length?'\nExisting sources in the indicated occupied slots will be replaced.':'')+(laneTarget?'\nExisting rhythms are retained.':'') ))return false;}
+ batchMediaBusy=true;const entries=[];const before=JSON.stringify(state.grid),refs=slots.map(i=>video?videoDecks[i]:window.ripperSoundDrop.item(i));
+ try{
+  for(let n=0;n<files.length;n++){const f=files[n];entries.push(await window.ripperSoundDrop.open({kind:'file',media:nativeMediaType(f),name:window.ripperSoundDrop.name(f.name),bytes:f},video?'V'+(slots[n]+1):audioLetters[slots[n]]));}
+  if(state.playing||JSON.stringify(state.grid)!==before||slots.some((i,n)=>(video?videoDecks[i]:window.ripperSoundDrop.item(i))!==refs[n]))throw Error('Project changed while opening files. Nothing was replaced.');
+  checkpoint();
+  if(video){entries.forEach((v,n)=>{v.sourceFile=files[n];window.ripperSoundDrop.installVideo(slots[n],v,false,true);});}
+  else {slots.forEach(i=>{stopSound(i);disableInstrument(i);if(i<6)state.hardDrums[i].enabled=false;state.audioCues[i].fill(0);state.soundModes[i]={bpm:120,loop:false,stretch:false};if(i>=6)state.loopMix[i-6].bpm=120;});window.ripperSoundDrop.install(entries);
+   if(laneTarget){for(let n=0;n<lanes.length;n++){const lane=lanes[n],letter=audioLetters[slots[n]];state.grid[lane]=retargetLaneSteps(state.grid[lane].map(v=>readPianoNote(v)?dryStep(v):v),'sample',letter,1);state.lanePaints[lane]=letter+'1';}
+    if(window.ripperLinearActive?.()&&state.linearTimeline){const map=new Map(lanes.map((l,n)=>[l,audioLetters[slots[n]]]));const clips=state.linearTimeline.clips.map(c=>map.has(c.lane)?{...c,source:map.get(c.lane),cells:retargetLaneSteps(c.cells,'sample',map.get(c.lane),1),cue:null}:c);state.linearTimeline={...state.linearTimeline,clips};window.ripperLinearRefresh?.();}
+   }
+  }
+  renderAll();window.ripperDraft?.changed();toast('Loaded '+files.length+' files → '+(video?'V'+(slots[0]+1)+'–V'+(slots.at(-1)+1):slots.map(i=>audioLetters[i]).join(', ')));return true;
+ }catch(e){for(const item of entries){if(!(video?videoDecks:[]).includes(item)&&!slots.some(i=>window.ripperSoundDrop.item(i)?.url===item.url))disposeMedia(item);}toast(e.message);return false;}finally{batchMediaBusy=false;}
+}
+document.addEventListener('dragover',e=>{const n=Array.from(e.dataTransfer?.items||[]).filter(i=>i.kind==='file').length;if(n<2){batchDropPaint(null,0);return;}const target=batchDropTarget(e.target);batchDropPaint(target,n);if(target){e.preventDefault();e.stopImmediatePropagation();e.dataTransfer.dropEffect='copy';}},true);
+document.addEventListener('drop',e=>{batchDropPaint(null,0);const files=Array.from(e.dataTransfer?.files||[]);if(files.length<2)return;const t=batchDropTarget(e.target);if(!t)return;e.preventDefault();e.stopImmediatePropagation();void batchMediaDrop(t,files);},true);
+document.addEventListener('dragend',()=>batchDropPaint(null,0),true);
 function slotDropTarget(node){
  const card=node.closest?.('[data-deck],[data-quick-drop],[data-sample-drop],[data-loop-drop],[data-monitor]');
  if(!card)return null;
@@ -12976,14 +13020,68 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script id="ripper-gamepad-script">(()=>{'use strict';
  const face={0:1,1:2,2:3,3:4}; // South, east, west, north: standard layout, DS4 Cross/Circle/Square/Triangle.
  const $id=id=>document.getElementById(id), maxLane=15;
- let enabled=false,chosen=null,previous=null,frame=0,lane=0,bank=0,last='—',connection='',rendered='',lastDiag=0,lastButton='—';
- function route(r){const b=savedLaneBrush(r);return soundBrush(b)?{name:'Sound '+soundBrush(b),prefix:soundBrush(b)}:visualFxCue(b)?{name:'Visual FX',prefix:'VX'}:imageCue(b)?{name:'Image',prefix:'IM'}:textCue(b)?{name:'Text',prefix:'TX'}:masterFxCue(b)?{name:'Master FX',prefix:'FX'}:{name:'Video '+(state.assign[r]+1),prefix:''};}
- function selectLane(delta){lane=(lane+delta+maxLane+1)%(maxLane+1);last='Selected lane '+laneKeys[lane]+' · '+route(lane).name;}
- function selectBank(delta){bank=delta>0?1:0;last='Cue bank '+(bank?'5–8':'1–4');}
- function cue(n){const r=route(lane),v=r.prefix+(n+4*bank);if(masterFxCue(v)||r.prefix!=='FX'){
-   if(laneSilent(lane)){last='Lane '+laneKeys[lane]+' is muted or outside solo';return;}
-   triggerLane(lane,v,true);last='Lane '+laneKeys[lane]+' · '+r.name+' · cue '+(n+4*bank);
-  }else last='No FX cue '+(n+4*bank)+' on this lane';
+ let enabled=false,chosen=null,previous=null,frame=0,last='—',connection='',rendered='',lastDiag=0,lastButton='—',mode='follow',faceSlot=0,bindings=Array.from({length:4},(_,i)=>({source:'V'+(i+1),cue:1}));
+ const profileKey='ripper.controller.follow.v2';
+ const validBinding=b=>b&&/^([A-X]|V[1-4]|TX|IM|VX|FX)$/.test(b.source)&&Number.isInteger(b.cue)&&b.cue>=1&&b.cue<=8;
+ try{const x=JSON.parse(localStorage.getItem(profileKey)||'null');if(x&&['follow','slots'].includes(x.mode)&&Array.isArray(x.bindings)&&x.bindings.length===4&&x.bindings.every(validBinding)){mode=x.mode;bindings=x.bindings;}}catch{}
+ function persistProfile(){try{localStorage.setItem(profileKey,JSON.stringify({mode,bindings}));}catch{}}
+ function sourceRoute(source,lane,cue=1,context=null){
+  let sourceIndex=/^V[1-4]$/.test(source)?+source[1]-1:-1;
+  if(sourceIndex>=0){
+   const selectedLane=context?.lane??(state.assign[lane]===sourceIndex?lane:sourceCueLane(sourceIndex,lane));
+   if(Number.isInteger(selectedLane)&&selectedLane>=0)lane=selectedLane;
+   const barCue=context?.cue??(state.assign[lane]===sourceIndex?null:[sourceIndex,0,null,null]);
+   return {name:'Video '+(sourceIndex+1),source,prefix:'',lane,cue,barCue,context};
+  }
+  if(/^[A-X]$/.test(source))return {name:'Sound '+source,source,prefix:source,lane,cue,barCue:null,context};
+  return {name:({VX:'Visual FX',IM:'Image',TX:'Text',FX:'Master FX'})[source]||source,source,prefix:source,lane,cue,barCue:null,context};
+ }
+ function liveRoute(){
+  const c=window.ripperLinearCueContext?.();const lane=Math.max(0,Math.min(maxLane,c?.lane??state.lane??0)),cue=Math.max(1,Math.min(8,Number(c?.selectedCue??state.segment)||1));
+  if(c?.source)return sourceRoute(c.source,lane,cue,c);
+  // Follow the same editor state used by the app's cue map, not the
+  // separately cached controller lane or its last-painted source.
+  const letter=editorSound(),actual=state.ins==='step'?state.grid[lane]?.[state.step]:savedLaneBrush(lane);
+  if(letter)return sourceRoute(letter,lane,cue);
+  if(editorVisualFx())return sourceRoute('VX',lane,cue);
+  if(editorImage())return sourceRoute('IM',lane,cue);
+  if(editorText())return sourceRoute('TX',lane,cue);
+  if(state.ins!=='source'&&masterFxCue(actual))return sourceRoute('FX',lane,cue);
+  const video=editorVideo();return sourceRoute('V'+((video>=0?video:state.assign[lane])+1),lane,cue);
+ }
+ function bindingRoute(i){
+  const b=bindings[i],route=liveRoute();
+  let lane=route.lane;
+  if(/^[A-X]$/.test(b.source)){const found=state.grid.findIndex((row,r)=>soundBrush(savedLaneBrush(r))===b.source||row.some(v=>soundBrush(v)===b.source));if(found>=0)lane=found;}
+  return sourceRoute(b.source,lane,b.cue);
+ }
+ function showCue(route,n){
+  if(route.context){window.ripperLinearSelectCue?.(n);state.segment=n;return;}
+  if(mode==='follow'){state.segment=n;state.paint=route.prefix+n;renderCue();renderPalette();}
+ }
+ function selectLane(delta){
+  if(mode==='slots'){const b=bindings[faceSlot],choices=['V1','V2','V3','V4',...audioLetters,'TX','IM','VX','FX'],i=choices.indexOf(b.source);b.source=choices[(i+delta+choices.length)%choices.length];persistProfile();renderBindings();last='Face '+(faceSlot+1)+' → '+b.source;return;}
+  const old=liveRoute().lane,next=(old+delta+maxLane+1)%(maxLane+1);
+  if(window.ripperLinearSelectLane?.(next)!==true){focusPaintLane(next);state.ins='lane';state.source=state.assign[next];renderAll();}
+  last='Selected lane '+laneKeys[next]+' · '+liveRoute().name;
+ }
+ function selectBank(delta){
+  if(mode==='slots'){const b=bindings[faceSlot];b.cue=Math.max(1,Math.min(8,b.cue+delta));persistProfile();renderBindings();last='Face '+(faceSlot+1)+' · cue '+b.cue;return;}
+  const r=liveRoute(),n=delta>0?5:1;showCue(r,n);last='Cue bank '+(n>4?'5–8':'1–4');
+ }
+ function cue(n){
+  faceSlot=n-1;const r=mode==='slots'?bindingRoute(faceSlot):liveRoute(),target=mode==='slots'?r.cue:n+4*(r.cue>4?1:0),v=r.prefix+target;
+  if(r.prefix==='FX'&&!masterFxCue(v)){last='No FX cue '+target+' on this lane';return;}
+  if(laneSilent(r.lane)){last='Lane '+laneKeys[r.lane]+' is muted or outside solo';return;}
+  if(mode==='follow')showCue(r,target);
+  triggerLane(r.lane,v,true,r.barCue);last='Lane '+laneKeys[r.lane]+' · '+r.name+' · cue '+target;
+ }
+ function renderBindings(){
+  const root=$id('gpBindings');if(!root)return;
+  root.hidden=mode!=='slots';if(root.hidden)return;
+  const labels=['✕ Cross','○ Circle','□ Square','△ Triangle'],choices=['V1','V2','V3','V4',...audioLetters,'TX','IM','VX','FX'];
+  root.replaceChildren();
+  for(let i=0;i<4;i++){const row=document.createElement('label');row.className='gp-binding';row.textContent=labels[i];const source=document.createElement('select'),cue=document.createElement('select');source.setAttribute('aria-label',labels[i]+' source');cue.setAttribute('aria-label',labels[i]+' cue');source.replaceChildren(...choices.map(x=>new Option(x,x)));cue.replaceChildren(...Array.from({length:8},(_,n)=>new Option('Cue '+(n+1),String(n+1))));source.value=bindings[i].source;cue.value=bindings[i].cue;source.onchange=()=>{bindings[i].source=source.value;persistProfile();paint(true)};cue.onchange=()=>{bindings[i].cue=+cue.value;persistProfile();paint(true)};row.append(source,cue);root.append(row);}
  }
  function jump(delta){const now=Math.floor((state.playhead||0)/16);const bar=(now+delta+4)%4;
   if(jumpToSequenceStep(bar*16)){
@@ -12993,19 +13091,19 @@ document.addEventListener('DOMContentLoaded',()=>{
   }else last='Bar '+(bar+1)+' unavailable in current loop or recording';
  }
  function perform(i){
-  if(window.ripperLiveNotes?.busy?.()||barRun||$id('recOut')?.classList.contains('rec-active')||/cancel armed/i.test($id('recOut')?.textContent||'')){last='Controller inputs suspended while recording or song playback';return;}
+  if(window.ripperLiveNotes?.busy?.()||$id('recOut')?.classList.contains('rec-active')||/cancel armed/i.test($id('recOut')?.textContent||'')){last='Controller inputs suspended while recording';return;}if(barRun&&![0,1,2,3,8,9].includes(i)){last='Source selection and bar jumps are locked during Song playback';return;}
   if(i in face)cue(face[i]);else if(i===14)selectLane(-1);else if(i===15)selectLane(1);else if(i===12)selectBank(-1);else if(i===13)selectBank(1);else if(i===4)jump(-1);else if(i===5)jump(1);else if(i===9){if(state.playing)stop();else togglePlay();last=state.playing?'Playing':'Stopped';}else if(i===8){stop();last='Stopped all';}
  }
  function devices(){try{return Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false);}catch{return [];}}
  function panelOpen(){return Boolean($id('dialog')?.open&&$id('gpPanel'));}
  function active(){return !document.hidden&&(enabled||panelOpen());}
- function setState(next){enabled=next;previous=null;if(enabled){lane=Math.max(0,Math.min(maxLane,state.lane||0));setStartupMuted(false);if(!wakeSynth())last='Audio engine could not open; tap Play to retry.';else last='Enabled. Release held buttons before playing.';}else last='Disabled';paint(true);loop();}
+ function setState(next){enabled=next;previous=null;if(enabled){setStartupMuted(false);if(!wakeSynth())last='Audio engine could not open; tap Play to retry.';else last='Enabled. Release held buttons before playing.';}else last='Disabled';paint(true);loop();}
  function paint(force=false,pad=null,now=performance.now()){
   const button=$id('gamepadOpen');const status=(enabled?'🎮 On':'🎮 Pad');if(button){if(button.textContent!==status)button.textContent=status;if(button.getAttribute('aria-pressed')!==String(enabled))button.setAttribute('aria-pressed',String(enabled));const title=connection||'Gamepad controls';if(button.title!==title)button.title=title;}
   if(!panelOpen())return;
   const label=connection||'Waiting for controller input. Press a button on your connected controller.';
-  const audio=typeof synthContext!=='undefined'&&synthContext?synthContext.state:'not started';const t=[label,enabled,String(lane),String(bank),last,lastButton,audio].join('|');
-  if(force||t!==rendered){rendered=t;$id('gpConnection').textContent=label;$id('gpSelection').textContent='Lane '+laneKeys[lane]+' · '+route(lane).name+' · cues '+(bank?'5–8':'1–4');$id('gpAction').textContent='Action: '+last;$id('gpLastButton').textContent='Last button: '+lastButton;$id('gpAudio').textContent='Audio: '+audio;$id('gpEnable').textContent=enabled?'Disable controller':'Enable audio and controls';$id('gpEnable').setAttribute('aria-pressed',String(enabled));$id('gpEnable').classList.toggle('primary',!enabled);}
+  const audio=typeof synthContext!=='undefined'&&synthContext?synthContext.state:'not started',route=liveRoute();const t=[label,enabled,mode,route.lane,route.source,route.cue,last,lastButton,audio,JSON.stringify(bindings)].join('|');
+  if(force||t!==rendered){rendered=t;$id('gpConnection').textContent=label;$id('gpSelection').textContent=mode==='follow'?'Following Studio: lane '+laneKeys[route.lane]+' · '+route.name+' · cue '+route.cue+' · bank '+(route.cue>4?'5–8':'1–4'):'4 source slots: '+bindings.map(b=>b.source+' / '+b.cue).join(' · ');$id('gpAction').textContent='Action: '+last;$id('gpLastButton').textContent='Last button: '+lastButton;$id('gpAudio').textContent='Audio: '+audio;$id('gpEnable').textContent=enabled?'Disable controller':'Enable audio and controls';$id('gpEnable').setAttribute('aria-pressed',String(enabled));$id('gpEnable').classList.toggle('primary',!enabled);}
   if(force||now-lastDiag>120){lastDiag=now;const diag=$id('gpDiagnostic');if(diag)diag.textContent=pad?('Mapping: '+(pad.mapping||'none')+' · '+pad.buttons.length+' buttons · '+pad.axes.length+' axes\nActive buttons: '+(Array.from(pad.buttons,(b,i)=>b.pressed||b.value>=.65?i+':'+Number(b.value||0).toFixed(2):null).filter(Boolean).join('  ')||'none')+'\nAxes (deadzone 0.18): '+Array.from(pad.axes,(x,i)=>i+':'+(Math.abs(x)<.18?0:x).toFixed(2)).join('  ')):'No exposed device yet.';}
  }
  function scan(now){frame=0;if(!active()){previous=null;return;}
@@ -13015,11 +13113,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   connection=(standard?'Connected · standard mapping':'Connected · nonstandard (diagnostics only)')+' · '+(pad.id||'Gamepad');
   const cur=Array.from(pad.buttons,(b,i)=>b.pressed||b.value>=(previous?.down[i] ? .55 : .65));
   // New/reconnected devices and resumed tabs always establish a baseline. No held inputs are replayed.
-  if(previous?.id===identity){for(let i=0;i<cur.length;i++)if(cur[i]&&!previous.down[i]){lastButton='#'+i+' · '+(['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Share','Options','L3','R3','Up','Down','Left','Right','PS'][i]||'other');if(enabled&&standard&&(!document.querySelector('dialog[open]')||panelOpen()||$id('prEditor')||$id('clOverview')||$id('clStepEditor')))perform(i);}}
+  if(previous?.id===identity){for(let i=0;i<cur.length;i++)if(cur[i]&&!previous.down[i]){lastButton='#'+i+' · '+(['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Share','Options','L3','R3','Up','Down','Left','Right','PS'][i]||'other');if(enabled&&standard&&(!document.querySelector('dialog[open]')||panelOpen()||$id('prEditor')||$id('clOverview')||$id('clStepEditor')||$id('ltEditorGrid')))perform(i);}}
   previous={id:identity,down:cur};paint(false,pad,now);loop();
  }
  function loop(){if(active()&&!frame)frame=requestAnimationFrame(scan);else if(!active()&&frame){cancelAnimationFrame(frame);frame=0;previous=null;}}
- function open(){dialog('Bluetooth controller','<section id="gpPanel"><p class="tiny muted">Pair your controller in Android / OS Bluetooth settings, then press any controller button with Ripper focused. This page reads the standard Web Gamepad mapping; it does not pair devices itself.</p><div id="gpConnection" role="status" class="gp-connection"></div><button id="gpEnable" type="button" class="primary" aria-pressed="false">Enable audio and controls</button><div id="gpAudio" class="gp-action" aria-live="polite">Audio: not started</div><div id="gpLastButton" class="gp-action" aria-live="polite">Last button: —</div><div id="gpSelection" class="gp-selection" aria-live="polite"></div><div class="gp-map"><div><b>✕ ○ □ △</b><span>Cues 1–4 or 5–8</span></div><div><b>← →</b><span>Previous / next lane</span></div><div><b>↑ ↓</b><span>Cues 1–4 / 5–8</span></div><div><b>L1 / R1</b><span>Previous / next bar</span></div><div><b>OPTIONS</b><span>Play / stop</span></div><div><b>SHARE</b><span>Stop all</span></div></div><p class="tiny muted">No automatic recording. Sticks and L2/R2 are diagnostic only. Disable here to stop accepting controller inputs; closing this panel leaves an enabled controller active.</p><div id="gpAction" class="gp-action" aria-live="polite"></div><details><summary>Button and axis diagnostics</summary><pre id="gpDiagnostic">Waiting…</pre></details><button id="gpDone" type="button">Done</button></section>');$id('gpEnable').onclick=()=>setState(!enabled);$id('gpDone').onclick=close;paint(true);loop();}
+ function open(){dialog('Bluetooth controller','<section id="gpPanel"><p class="tiny muted">Pair your controller in Android / OS Bluetooth settings, then press any controller button with Ripper focused. This page reads the standard Web Gamepad mapping; it does not pair devices itself.</p><div id="gpConnection" role="status" class="gp-connection"></div><button id="gpEnable" type="button" class="primary" aria-pressed="false">Enable audio and controls</button><div id="gpAudio" class="gp-action" aria-live="polite">Audio: not started</div><div id="gpLastButton" class="gp-action" aria-live="polite">Last button: —</div><div id="gpSelection" class="gp-selection" aria-live="polite"></div><label>Mapping <select id="gpMode"><option value="follow">Follow Studio cue map</option><option value="slots">Four assignable source slots</option></select></label><div id="gpBindings" hidden></div><div class="gp-map"><div><b>✕ ○ □ △</b><span>Studio cues (active bank) / assigned source slots</span></div><div><b>← →</b><span>Previous / next Studio lane or last face source</span></div><div><b>↑ ↓</b><span>Studio cue bank or last face cue</span></div><div><b>L1 / R1</b><span>Previous / next bar</span></div><div><b>OPTIONS</b><span>Play / stop</span></div><div><b>SHARE</b><span>Stop all</span></div></div><p class="tiny muted">No automatic recording. Sticks and L2/R2 are diagnostic only. Disable here to stop accepting controller inputs; closing this panel leaves an enabled controller active.</p><div id="gpAction" class="gp-action" aria-live="polite"></div><details><summary>Button and axis diagnostics</summary><pre id="gpDiagnostic">Waiting…</pre></details><button id="gpDone" type="button">Done</button></section>');$id('gpEnable').onclick=()=>setState(!enabled);$id('gpMode').value=mode;$id('gpMode').onchange=e=>{mode=e.target.value;persistProfile();renderBindings();paint(true);};renderBindings();$id('gpDone').onclick=close;paint(true);loop();}
  document.addEventListener('visibilitychange',()=>{previous=null;loop();});
  window.addEventListener('gamepadconnected',()=>{previous=null;loop();});window.addEventListener('gamepaddisconnected',()=>{previous=null;loop();});
  document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('#app .nav'),p=$id('pianoRollOpen');if(!nav)return;const b=document.createElement('button');b.id='gamepadOpen';b.type='button';b.className='workspace';b.textContent='🎮 Pad';b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-pressed','false');b.onclick=open;(p||nav.querySelector('[data-view="sequence"]')).after(b);$id('dialog')?.addEventListener('close',loop);
