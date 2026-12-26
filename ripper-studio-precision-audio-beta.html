@@ -2096,7 +2096,7 @@ function folderActive(kind,slot){
  // Restore the binding using file identity (not a filename alone).
  const folder=rec?.folder||lastLocalFolder,index=folderFileIndex(folder,item);
  if(index<0)return null;
- const active={folder,index,item,cues:rec?.folder===folder?rec.cues:new Map()};
+ const active={folder,index,item,cues:rec?.folder===folder?rec.cues:new Map(),tempos:rec?.folder===folder?(rec.tempos||new Map()):new Map()};
  localFolderPads.set(key,active);return active;
 }
 function makeLocalFolder(files){
@@ -2120,8 +2120,9 @@ async function loadFolderPad(kind,slot,folder,index,delta=1){
  const key=folderPadKey(kind,slot);
  if(localFolderBusy.has(key)||window.ripperRecorder?.isBusy()){toast('Wait for loading, or finish recording first.');return false;}
  const old=localFolderPads.get(key),prior=folderPadEntry(kind,slot);
- const cues=old?.folder===folder?old.cues:new Map();
- if(old?.folder===folder&&old.item===prior)cues.set(old.index,folderCueState(kind,slot));
+ const cues=old?.folder===folder?old.cues:new Map(),tempos=old?.folder===folder?(old.tempos||new Map()):new Map();
+ const relinking=kind==='audio'&&(slot<factoryPadCount?needsAudioRelink(slot):missingLoops.has(slot-factoryPadCount));
+ if(old?.folder===folder&&old.item===prior){cues.set(old.index,folderCueState(kind,slot));if(kind==='audio')tempos.set(old.index,{...state.soundModes[slot],bpm:soundSourceBpm(slot)});}
  const count=folder.files.length;if(!count)return false;
  const sourceToken=beginMediaSourceOperation(kind,slot);localFolderBusy.add(key);folderPadRender(kind);
  let failed=0;
@@ -2142,8 +2143,12 @@ async function loadFolderPad(kind,slot,folder,index,delta=1){
     if(loopBars!=null)state.videoLoopBars[slot]=loopBars;
    }else{clearLetterYT(slot);stopAudioPeek();stopSound(slot);state.audioCues[slot].fill(0);api.install([item]);}
    const installed=folderPadEntry(kind,slot);
-   localFolderPads.set(key,{folder,index:ix,item:installed,cues});
+   localFolderPads.set(key,{folder,index:ix,item:installed,cues,tempos});
    restoreFolderCues(kind,slot,cues.get(ix));
+   if(kind==='audio'&&nativeMediaType(file)==='audio'){
+    if(tempos.has(ix)){cancelLocalAutoTempo(slot);state.soundModes[slot]={...tempos.get(ix)};if(slot>=factoryPadCount)state.loopMix[slot-factoryPadCount].bpm=tempos.get(ix).bpm;syncLoopMix();syncAudioBank();}
+    else if(!relinking)scheduleLocalAutoTempo(slot,file,installed);
+   }
    renderAll();window.ripperDraft?.changed();toast(folderPadName(kind,slot)+' · '+(ix+1)+'/'+count+' · '+file.name+(failed?' · skipped '+failed+' unreadable file(s)':''));
    return true;
   }
@@ -2202,7 +2207,7 @@ async function loadFolderFiles(kind,slot,files,folderName){
  if(index>=0){
   if(kind==='audio')clearLetterYT(slot,true);
   const key=folderPadKey(kind,slot),old=localFolderPads.get(key),cues=old?.folder===folder?old.cues:new Map();
-  cues.set(index,folderCueState(kind,slot));localFolderPads.set(key,{folder,index,item:current,cues});
+  const tempos=old?.folder===folder?(old.tempos||new Map()):new Map();if(kind==='audio')tempos.set(index,{...state.soundModes[slot],bpm:soundSourceBpm(slot)});cues.set(index,folderCueState(kind,slot));localFolderPads.set(key,{folder,index,item:current,cues,tempos});
   folderPadRender(kind);toast(folderPadName(kind,slot)+' · '+(index+1)+'/'+folder.files.length+' · '+folder.files[index].name);
   return true;
  }
@@ -2919,12 +2924,125 @@ function localWavBytes(bytes,label=''){
  return !!bytes?.size&&!type.startsWith('video/')&&(/\.(?:wav|flac|mp3|ogg|opus|m4a|aac|aif|aiff|webm)$/i.test(String(bytes.name||label))||/\.(?:wav|flac|mp3|ogg|opus|m4a|aac|aif|aiff|webm)$/i.test(String(label))||/^audio\//.test(type));
 }
 function readyLocalWav(item){return item.timedLocalWav===true&&!item.remote&&typeof item.url==='string'&&item.url.startsWith('blob:');}
+// Conservative local-audio tempo matching. No network, destructive render, or master-clock change.
+const localTempoJobs=new Map();let localTempoChain=Promise.resolve();
+function localTempoName(name){
+ const raw=String(name||'').replace(/\.[^.]+$/,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[^a-zA-Z0-9.]+/g,' ').toLowerCase();
+ const banned=/\b(?:stems?|one\s*shots?|oneshots?|acapellas?|vocals?|mixdowns?|masters?|songs?|full\s*mix|instrumentals?|impacts?|risers?|sfx|hits?|shots?)\b/.test(raw);
+ const loop=/\b(?:loops?|drumloops?|breaks?|breakbeats?|grooves?|beats?)\b/.test(raw);
+ const explicit=raw.match(/(?:^|\s)(\d{2,3}(?:\.\d+)?)\s*bpm\b|\bbpm\s*(\d{2,3}(?:\.\d+)?)(?:\s|$)/);
+ const bare=loop?raw.match(/(?:^|\s)(\d{2,3}(?:\.\d+)?)(?:\s|$)/):null;
+ const bpm=Number(explicit?.[1]||explicit?.[2]||bare?.[1]||0);
+ return {banned,loop,bpm:bpm>=40&&bpm<=250?bpm:null};
+}
+function localTempoBars(duration,bpm){
+ if(!Number.isFinite(duration)||duration<2.5||duration>30||!Number.isFinite(bpm)||bpm<40||bpm>250)return null;
+ const bars=duration*bpm/240,n=[2,4,8,16].find(n=>Math.abs(bars-n)<=Math.min(.10,n*.022));
+ return n||null;
+}
+function localTempoMetadata(bytes){
+ const b=new Uint8Array(bytes),dv=new DataView(bytes),str=(p,n)=>String.fromCharCode(...b.subarray(p,p+n)),valid=v=>Number.isFinite(v)&&v>=40&&v<=250?v:null;
+ if(b.length>=12&&str(0,4)==='RIFF'&&str(8,4)==='WAVE'){
+  for(let p=12;p+8<=b.length;){const id=str(p,4),len=dv.getUint32(p+4,true);if(len>b.length-p-8)break;if(id==='acid'&&len>=24){const v=valid(dv.getFloat32(p+28,true));if(v)return v}p+=8+len+(len%2);}
+ }
+ if(b.length>=10&&str(0,3)==='ID3'&&[3,4].includes(b[3])){
+  const syn=p=>b[p]*2097152+b[p+1]*16384+b[p+2]*128+b[p+3];
+  for(let p=10,limit=Math.min(b.length,10+syn(6));p+10<=limit;){const id=str(p,4),len=b[3]===4?syn(p+4):dv.getUint32(p+4,false);if(len<1||p+10+len>limit)break;if(id==='TBPM'&&len<=20){const v=valid(Number(str(p+11,len-1).replace(/\0/g,'').trim()));if(v)return v}p+=10+len;}
+ }
+ if(b.length>=8&&str(0,4)==='fLaC'){
+  for(let p=4;p+4<=b.length;){const type=b[p]&127,last=!!(b[p]&128),len=b[p+1]*65536+b[p+2]*256+b[p+3];if(p+4+len>b.length)break;
+   if(type===4){const t=new TextDecoder().decode(b.subarray(p+4,p+4+len)),m=t.match(/(?:BPM|TEMPO)=(\d{2,3}(?:\.\d+)?)(?![\d.])/i),v=valid(Number(m?.[1]));if(v)return v}
+   p+=4+len;if(last)break;
+  }
+ }
+ return null;
+}
+function localTempoWave(buffer,duration){
+ if(!buffer||Math.abs(buffer.duration-duration)>.12||buffer.numberOfChannels<1||buffer.duration>30.1)return null;
+ // One bounded onset envelope, 100 Hz, at most 3,000 bins; subsample input.
+ const hz=100,hop=Math.max(1,Math.floor(buffer.sampleRate/hz)),len=Math.min(3000,Math.floor(buffer.length/hop)),env=new Float32Array(len),ch=buffer.getChannelData(0);
+ let prev=0,max=0;
+ for(let i=0;i<len;i++){let energy=0,n=0;for(let j=i*hop;j<(i+1)*hop;j+=Math.max(1,Math.floor(hop/24))){energy+=Math.abs(ch[j]||0);n++}const e=energy/n,v=Math.max(0,e-prev);env[i]=v;max=Math.max(max,v);prev=e;}
+ if(max<.0005||len<250)return null;
+ let hits=0;for(let i=1;i<len-1;i++)if(env[i]>max*.12&&env[i]>=env[i-1]&&env[i]>env[i+1])hits++;if(hits<6)return null;
+ const rate=buffer.sampleRate/hop,score=lag=>{lag=Math.round(lag);if(lag<1||lag>len/3)return 0;let a=0,b=0,c=0;for(let i=lag;i<len;i++){const x=env[i],y=env[i-lag];a+=x*y;b+=x*x;c+=y*y}return b&&c?a/Math.sqrt(b*c):0};
+ const candidates=[2,4,8,16].map(bars=>({bars,bpm:bars*240/duration})).filter(x=>x.bpm>=65&&x.bpm<=200).map(x=>({...x,score:Math.max(...[-1,0,1].map(d=>score(rate*60/x.bpm+d)))})).sort((a,b)=>b.score-a.score);
+ const first=candidates[0],second=candidates[1];if(!first||first.score<.58||second&&first.score-second.score<.16)return null;
+ return {bpm:Math.round(first.bpm*10)/10,bars:first.bars,confidence:first.score};
+}
+function localTempoBusy(){return state.playing||barRun||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()}
+function cancelLocalAutoTempo(slot){if(localTempoJobs.delete(slot))document.querySelectorAll('[data-local-tempo-status="'+slot+'"]').forEach(el=>el.textContent='Manual source tempo');}
+function localTempoCurrent(slot,job){
+ return localTempoJobs.get(slot)===job&&stutterItem(slot)===job.item&&mediaSourceGeneration(slot)===job.generation&&state.soundModes[slot]===job.mode&&job.mode.bpm===job.bpm&&job.mode.loop===job.loop&&job.mode.stretch===job.stretch&&soundSourceBpm(slot)===job.sourceBpm;
+}
+function localTempoStatus(slot){const j=localTempoJobs.get(slot);return j&&stutterItem(slot)===j.item?j.status:'';}
+function setLocalTempoStatus(slot,job,status){
+ if(localTempoJobs.get(slot)!==job||stutterItem(slot)!==job.item)return;
+ job.status=status;
+ document.querySelectorAll('[data-local-tempo-status="'+slot+'"]').forEach(el=>el.textContent=status);
+}
+function applyLocalTempo(slot,job,bpm,how){
+ if(!localTempoCurrent(slot,job)||localTempoBusy())return false;
+ const bars=localTempoBars(job.duration,bpm);if(!bars)return false;
+ checkpoint();
+ job.mode.bpm=bpm;job.mode.loop=true;job.mode.stretch=true;
+ if(slot>=factoryPadCount)state.loopMix[slot-factoryPadCount].bpm=bpm;
+ const status='Auto BPM '+bpm+' · '+bars+' bars · '+how+' · Stretch on';
+ setLocalTempoStatus(slot,job,status);
+ // Keep open manual controls synchronized; never rebuild a dialog during an edit.
+ if($('ralSlot')&&+$('ralSlot').value===slot){const bp=$('ralBpm'),st=$('ralStretch'),mode=$('ralMode');if(bp){bp.disabled=false;bp.value=bpm}if(st)st.checked=true;if(mode)mode.value='loop';if($('ralBpmSlider'))$('ralBpmSlider').value=bpm;if($('ralSourceRate'))$('ralSourceRate').textContent=Math.round(soundRate(slot,getMasterBpm())*100)+'%';}
+ syncLoopMix();syncAudioBank();renderPalette();window.ripperDraft?.changed();toast(audioLetters[slot]+' · '+status);
+ return true;
+}
+function scheduleLocalAutoTempo(slot,file,item=stutterItem(slot)){
+ cancelLocalAutoTempo(slot);
+ if(!file||!item||item.el?.tagName!=='AUDIO'||nativeMediaType(file)!=='audio')return;
+ // A fresh file gets a clean one-shot profile. This prevents a prior loop's stretch
+ // from leaking onto new kicks/hits. Relinks/restores never call this function.
+ const duration=Number(item.el.duration),name=localTempoName(file.name);
+ state.soundModes[slot]={bpm:120,loop:false,stretch:false};if(slot>=factoryPadCount)state.loopMix[slot-factoryPadCount].bpm=120;
+ const mode=state.soundModes[slot],job={item,mode,generation:mediaSourceGeneration(slot),bpm:mode.bpm,loop:mode.loop,stretch:mode.stretch,sourceBpm:soundSourceBpm(slot),duration,status:'Original speed · set Source BPM manually if needed'};
+ localTempoJobs.set(slot,job);
+ syncLoopMix();syncAudioBank();
+ if(name.banned||!Number.isFinite(duration)||duration<2.5||duration>30)return;
+ // Explicitly named loops may be confidently tempo-matched; an unlabeled audio
+ // file (possibly a stem or an excerpt) is never automatically stretched.
+ if(!name.loop){job.status='Original speed · loop not identified';return}
+ if(localTempoBusy()){job.status='Original speed · auto BPM skipped during playback';return}
+ if(name.bpm){if(applyLocalTempo(slot,job,name.bpm,'filename'))return;job.status='Original speed · filename BPM does not fit whole bars';return}
+ job.status='Auto BPM · analysing local loop…';
+ const active=()=>localTempoCurrent(slot,job)&&!localTempoBusy();
+ const finish=msg=>{if(localTempoCurrent(slot,job))setLocalTempoStatus(slot,job,msg)};
+ const work=async()=>{
+  if(!active()){finish('Original speed · auto BPM cancelled');return}
+  try{
+   const bytes=await file.slice(0,Math.min(file.size,131072)).arrayBuffer();if(!active()){finish('Original speed · auto BPM cancelled');return}
+   const meta=localTempoMetadata(bytes);if(meta){if(applyLocalTempo(slot,job,meta,'metadata'))return;finish('Original speed · metadata BPM does not fit whole bars');return}
+   if(file.size>8*1024*1024){finish('Original speed · analysis size limit');return}
+   let buffer=stutterBuffer(slot);
+   if(!buffer){
+    const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!C){finish('Original speed · browser analysis unavailable');return}
+    const data=await file.arrayBuffer();if(!active()){finish('Original speed · auto BPM cancelled');return}
+    buffer=await new C(1,1,16000).decodeAudioData(data);
+   }
+   if(!active()){finish('Original speed · auto BPM cancelled');return}
+   const detected=localTempoWave(buffer,duration);
+   if(detected&&applyLocalTempo(slot,job,detected.bpm,'waveform'))return;
+   finish('Original speed · BPM ambiguous; set manually');
+  }catch{finish('Original speed · BPM analysis unavailable')}
+ };
+ const queue=()=>{localTempoChain=localTempoChain.then(work,work)};
+ if(typeof requestIdleCallback==='function')requestIdleCallback(queue,{timeout:1500});else setTimeout(queue,100);
+}
+
 function loadLoop(i,file,onDone,onError){
+ const relinking=missingLoops.has(i);
  const done=onDone;onDone=(...args)=>{clearLetterYT(i+factoryPadCount);renderAll();done?.(...args);};
  if(!file||!nativeMediaType(file)){onError('Choose an audio or video file.');return;}
  const url=URL.createObjectURL(file);
  loadLoopMedia(i,url,safeName(file.name),null,url,false,()=>{
   if(loopDecks[i]?.url===url){loopDecks[i].sourceFile=file;if(nativeMediaType(file)==='audio'&&localWavBytes(file,file.name)){loopDecks[i].timedLocalWav=true;wakeSynth();warmStutter(i+factoryPadCount);}}
+  if(!relinking&&loopDecks[i]?.url===url&&nativeMediaType(file)==='audio')scheduleLocalAutoTempo(i+factoryPadCount,file,loopDecks[i]);
   renderSamples();onDone();
  },onError,nativeMediaType(file));
 }
@@ -3341,7 +3459,8 @@ function audioSetup(initial=0,initialCue=1){
    '<button type="button" data-ral-paint="'+letter+'">Paint '+letter+' start</button> <button type="button" data-ral-paint="'+letter+'0">Paint '+letter+'0 stop</button> <button type="button" id="ralStopNow">Stop now</button></div>'+
    '<div class="cue-detail-row"><label>Playback <select id="ralMode"><option value="shot">One-shot</option><option value="loop">Loop</option></select></label>'+
    '<label><input id="ralStretch" type="checkbox" '+(mode.stretch?'checked':'')+'> Stretch to song tempo</label>'+
-   '<label>Source BPM <input id="ralBpm" type="number" min="30" max="300" step="0.1" value="'+soundSourceBpm(n)+'"></label></div>'+
+   '<label>Source BPM <input id="ralBpm" type="number" min="30" max="300" step="0.1" value="'+soundSourceBpm(n)+'"></label><label>Fine tune <input id="ralBpmSlider" type="range" min="30" max="300" step="0.1" value="'+soundSourceBpm(n)+'" aria-label="Source BPM slider"></label><strong id="ralSourceRate" title="Playback rate relative to original file">'+Math.round(soundRate(n,getMasterBpm())*100)+'%</strong></div>'+
+   '<p class="tiny muted" data-local-tempo-status="'+n+'">'+catalogEscape(localTempoStatus(n))+'</p>'+
    '<p class="tiny muted">A cue sets the starting point. A new sound on the same sequencer lane chokes the previous sound. A loop otherwise repeats until a stop step or transport stop. Sounds play at their original speed unless Stretch is enabled. To stretch, use the file’s original BPM.</p>'+
    (isLoop?'<div class="cue-detail-row"><label>Volume <input id="ralVol" type="range" min="0" max="100" value="'+cfg.volume+'"></label><label><input id="ralMute" type="checkbox" '+(cfg.mute?'checked':'')+'> Mute</label></div><label for="ralFile">Load or relink a local loop</label><input id="ralFile" type="file" accept="audio/*,video/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.mp4,.webm,.mov">':
    '<button type="button" class="small" id="ralSampleFile">Load or relink sample</button>')+
@@ -3424,12 +3543,17 @@ function audioSetup(initial=0,initialCue=1){
   $('ralPaint').onclick=()=>paint(letter+selected);
   $('ralFields').querySelectorAll('[data-ral-paint]').forEach(b=>b.onclick=()=>paint(b.dataset.ralPaint));
   if(item&&!duration)item.el.addEventListener('loadedmetadata',()=>{if($('ralSlot')===slot&&+slot.value===n)render()},{once:true});
-  const playback=$('ralMode'),stretch=$('ralStretch'),bpm=$('ralBpm');
-  playback.value=mode.loop?'loop':'shot';bpm.disabled=!mode.stretch;
-  const updatePlayback=()=>{syncLoopMix();syncAudioBank();renderPalette();};
-  playback.onchange=()=>{checkpoint();mode.loop=playback.value==='loop';updatePlayback();};
-  stretch.onchange=()=>{checkpoint();mode.stretch=stretch.checked;bpm.disabled=!mode.stretch;updatePlayback();};
-  bpm.onchange=()=>{const v=bpm.valueAsNumber;if(Number.isFinite(v)&&v>=30&&v<=300){checkpoint();if(cfg)cfg.bpm=v;else mode.bpm=v;updatePlayback();}bpm.value=soundSourceBpm(n);};
+  const playback=$('ralMode'),stretch=$('ralStretch'),bpm=$('ralBpm'),slider=$('ralBpmSlider'),rate=$('ralSourceRate');
+  playback.value=mode.loop?'loop':'shot';bpm.disabled=false;
+  const updatePlayback=()=>{syncLoopMix();syncAudioBank();renderPalette();rate.textContent=Math.round(soundRate(n,getMasterBpm())*100)+'%';window.ripperDraft?.changed();};
+  const writeBpm=v=>{if(cfg)cfg.bpm=v;mode.bpm=v;bpm.value=v;slider.value=v;updatePlayback()};
+  playback.onchange=()=>{cancelLocalAutoTempo(n);checkpoint();mode.loop=playback.value==='loop';updatePlayback();};
+  stretch.onchange=()=>{cancelLocalAutoTempo(n);checkpoint();mode.stretch=stretch.checked;updatePlayback();};
+  bpm.oninput=()=>cancelLocalAutoTempo(n);
+  bpm.onchange=()=>{const v=bpm.valueAsNumber;if(Number.isFinite(v)&&v>=30&&v<=300){cancelLocalAutoTempo(n);checkpoint();writeBpm(v);}else bpm.value=soundSourceBpm(n);};
+  let sliderUndo=false;slider.onpointerdown=()=>{sliderUndo=false;cancelLocalAutoTempo(n);};
+  slider.oninput=()=>{const v=slider.valueAsNumber;if(!Number.isFinite(v)||v<30||v>300)return;cancelLocalAutoTempo(n);if(!sliderUndo){checkpoint();sliderUndo=true;}writeBpm(v);};
+  slider.onchange=slider.onpointercancel=()=>{sliderUndo=false;};
   $('ralStopNow').onclick=()=>{stopSound(n);stopAudioPeek();};
   if(isLoop){
    $('ralFile').onchange=e=>{const f=e.target.files[0];if(!f)return;status('Loading…');loadLoop(i,f,()=>{if($('ralSlot')===slot&&+slot.value===n)render();toast('Loaded loop '+letter);},msg=>{if($('ralSlot')===slot&&+slot.value===n)status(msg);})};
@@ -3688,6 +3812,7 @@ function renderAudioLaneCue(letter){
  '<div class="timeline" id="laneAudioTimeline" title="Click to set the current sound cue" '+(!duration?'aria-disabled="true"':'')+'><div class="time-marker" style="left:'+(duration?100*value/duration:0)+'%"></div>'+state.audioCues[slot].slice(0,visibleCueCount).map((t,i)=>t&&duration?'<span class="lane-audio-tick" style="left:'+(100*t/duration)+'%" title="Cue '+(i+1)+'"></span>':'').join('')+'</div>'+
  '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneBreakLab">Break slicer</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
  ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-lac',n=>ripperCueTimeTile(state.audioCues[slot][n-1]||0,Boolean(duration)));
+ const tempo=document.createElement('p');tempo.className='tiny muted';tempo.dataset.localTempoStatus=slot;tempo.textContent=localTempoStatus(slot);panel.append(tempo);
  const autoPreview=target=>{if($('cuePreviewEnabled').checked)previewAudio(slot,target);};
  const set=v=>{if(!duration||!Number.isFinite(v))return;checkpoint();state.audioCues[slot][cue-1]=clampAudioCue(v,duration);renderAudioLaneCue(letter);autoPreview(cue);};
  const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='small drag-copy-toggle';copyButton.textContent='Drag Copy';copyButton.title='Copy a numbered sound cue onto another cue';copyButton.setAttribute('aria-pressed',String(inlineSoundCueCopy));panel.querySelector('.cue-detail-row').append(copyButton);bindDragCopyToggle(copyButton,on=>inlineSoundCueCopy=on);
@@ -8783,7 +8908,7 @@ async function batchMediaDrop(target,files){
   if(state.playing||JSON.stringify(state.grid)!==before||slots.some((i,n)=>!mediaSourceOperationCurrent(tokens[n])||(video?videoDecks[i]:window.ripperSoundDrop.item(i))!==refs[n]))throw Error('Project changed while opening files. Nothing was replaced.');
   checkpoint();
   if(video){entries.forEach((v,n)=>{v.sourceFile=files[n];window.ripperSoundDrop.installVideo(slots[n],v,false,true);});}
-  else {slots.forEach(i=>{stopSound(i);disableInstrument(i);if(i<6)state.hardDrums[i].enabled=false;state.audioCues[i].fill(0);state.soundModes[i]={bpm:120,loop:false,stretch:false};if(i>=6)state.loopMix[i-6].bpm=120;});window.ripperSoundDrop.install(entries);
+  else {slots.forEach(i=>{stopSound(i);disableInstrument(i);if(i<6)state.hardDrums[i].enabled=false;state.audioCues[i].fill(0);state.soundModes[i]={bpm:120,loop:false,stretch:false};if(i>=6)state.loopMix[i-6].bpm=120;});window.ripperSoundDrop.install(entries);slots.forEach((i,n)=>{if(nativeMediaType(files[n])==='audio')scheduleLocalAutoTempo(i,files[n]);});
    if(laneTarget&&!arranged){for(let n=0;n<lanes.length;n++){const lane=lanes[n],letter=audioLetters[slots[n]];state.grid[lane]=retargetLaneSteps(state.grid[lane].map(v=>readPianoNote(v)?dryStep(v):v),'sample',letter,1);state.lanePaints[lane]=letter+'1';}
 
    }
@@ -8895,7 +9020,7 @@ function loadMedia(kind,index,file,direct=false){
     bank[index]={kind:'file',el,url,sourceFile:file,timedLocalWav:kind==='audio'&&media==='audio'&&localWavBytes(file,file.name)};
     if(kind==='video'){bank[index].manualTempo=relinking&&sources[index].labManualPending===true;sources[index].labManualPending=false;}
     if(kind==='video'){if(!relinking)state.videoLoopBars[index]=0;sources[index].name=safeName(file.name);sources[index].detail=media==='audio'?'Local audio':'Local video';sources[index].duration=el.duration;sources[index].thumb='';focusSourceCues(index);if(!relinking){state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v)}applyVideoTempo(index);syncMediaMix()}
-    else {missingLocalAudio.delete(index);samples[index]=safeName(file.name);if(!relinking)state.audioCues[index].fill(0);syncAudioBank()}
+    else {missingLocalAudio.delete(index);samples[index]=safeName(file.name);if(!relinking){state.audioCues[index].fill(0);if(media==='audio')scheduleLocalAutoTempo(index,file,bank[index]);}syncAudioBank()}
     renderAll();if(state.view==='mixer')renderMix();
     if(bank[index]?.timedLocalWav){wakeSynth();warmStutter(index);}
     tx.finish();tx.close();toast((relinking?'Relinked ':'Loaded ')+slotLabel(kind,index)+' · '+safeName(file.name));
@@ -13907,6 +14032,7 @@ function setupCloudShelf(){
     const item=await openRackMedia(spec,audioLetters[slot]);
     if(rackAudioEntry(slot)!==prior){disposeMedia(item);throw Error('The destination pad changed while loading.')}
     stopSound(slot);installCustomShareSounds([item]);state.audioCues[slot].fill(0);state.soundModes[slot]={bpm:120,loop:false,stretch:false};if(slot>=6)state.loopMix[slot-6].bpm=120;
+    if(entry.file&&nativeMediaType(entry.file)==='audio')scheduleLocalAutoTempo(slot,entry.file);
     // installCustomShareSounds preserves local WAV timing and primes its buffer.
    }
    routeDroppedSound(lane,slot,priorRow,priorBrush);
