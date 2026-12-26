@@ -600,6 +600,12 @@ body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-
 .cue-preview-empty{color:#8c9ca3;font-size:9px}
 .cue-preview-text[hidden]{display:none!important}
 </style>
+<style id="ripper-loop-chopper-css">
+.lc-pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:4px;outline:none}
+.lc-pads:focus{outline:2px solid #ff453d}.lc-pad{min-height:44px;font:700 12px var(--mono);touch-action:none}.lc-pad.active{background:#ff453d;color:#111}
+.lc-grid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;padding:4px;overflow:auto}.lc-step{min-width:0;min-height:30px;font:11px var(--mono);padding:2px;border-radius:2px}.lc-step.beat{border-left:2px solid #84949b}.lc-step.filled{background:#a82d29;color:white}.lc-step.lc-playing{outline:2px solid #fff;z-index:1}
+@media(max-width:600px){.lc-pads{grid-template-columns:repeat(4,minmax(0,1fr))}.lc-grid{grid-template-columns:repeat(8,minmax(0,1fr))}.lc-step{min-height:38px}}
+</style>
 </head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
@@ -3113,7 +3119,7 @@ function showSampleBank(initial=6){
   '<section class="rsb-section"><h4>Media pads G–X</h4><p class="tiny muted">Drop a loop file here, or choose a classic loop below.</p>'+
   '<button type="button" id="rsb162Bank" class="primary">Load Classic Jungle into G–U</button><div class="rgh-drop-bank">'+Array.from(loopLetters,(letter,i)=>'<div class="rgh-drop" data-loop-drop="'+i+'" data-rsb-loop-drop="'+i+'" title="Drop audio or video into pad '+letter+'">Loop '+letter+' · '+catalogEscape(loopDecks[i]?.name||'drop here')+'</div>').join('')+'</div>'+
   '<div class="rsb-slot"><label for="rsbTarget">Load into</label><select id="rsbTarget">'+Array.from(loopLetters,(l,i)=>'<option value="'+i+'">Sound '+l+'</option>').join('')+'</select></div><p id="rsbCurrent" class="rsb-current tiny muted"></p><input id="rsbFilter" type="search" placeholder="Find a break or Old AF sound…" aria-label="Filter samples">'+loopRows+'</section></div>'+
-  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBomb20">BOMB20 Library</button><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbAutoBreak" class="primary">Auto Break Player</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
+  '<p id="rsbStatus" role="status" class="tiny muted"></p><div class="rsb-actions"><button type="button" id="rsbBomb20">BOMB20 Library</button><button type="button" id="rsbBreakcore">Breakcore Set 1</button><button type="button" id="rsbAmen">Amen Break 175</button><button type="button" id="rsbAutoBreak" class="primary">Auto Break Player</button><button type="button" id="rsbChopper">Loop Chopper</button><button type="button" id="rsbCues">Cues &amp; settings</button><button type="button" id="rsbClose">Done</button></div>');
  const target=$('rsbTarget'), content=$('dialogBody');
  $('rsbFilter').oninput=e=>{const q=e.target.value.trim().toLowerCase();content.querySelectorAll('[data-rsb-classic]').forEach(b=>{b.parentElement.style.display=!!q&&!((b.textContent+' '+(bankLists.find(bank=>bank.ids.includes(b.dataset.rsbClassic))?.name||'')).toLowerCase().includes(q))?'none':'';});};
  let active=initial, awaiting=false;
@@ -3140,7 +3146,7 @@ function showSampleBank(initial=6){
  $('rsbBomb20').onclick=()=>{stopAudioPeek();window.ripperOpenBomb20?.(active);};
  $('rsbBreakcore').onclick=()=>{stopAudioPeek();showBreakcoreKits();};
  $('rsbAmen').onclick=()=>{stopAudioPeek();showAmenKit();};
- $('rsbAutoBreak').onclick=()=>{stopAudioPeek();openBreakPlayer(active)};$('rsbCues').onclick=()=>{stopAudioPeek();close();audioSetup(active);};
+ $('rsbAutoBreak').onclick=()=>{stopAudioPeek();openBreakPlayer(active)};$('rsbChopper').onclick=()=>openLoopChopper(active);$('rsbCues').onclick=()=>{stopAudioPeek();close();audioSetup(active);};
  $('rsbClose').onclick=close;
  $('dialog').addEventListener('close',stopAudioPeek,{once:true});sync();
 }
@@ -3231,7 +3237,7 @@ function openBreakAnalysis(initial){
  const slot=+initial,name=audioLetters[slot],item=folderPadEntry('audio',slot);
  if(!item||item.el?.tagName==='VIDEO'||state.letterYoutube[slot]||hardDrumOn(slot)){toast('Load a local audio break into this pad first.');return}
  if(state.playing||barRun||window.ripperRecorder?.isBusy()){toast('Stop playback / recording before analyzing cues.');return}
- dialog('Break slicer · '+name,'<p class="tiny muted">Play your loaded break, split it into actual audio slices, audition them, and load selected slices onto individual pads. The original source stays intact.</p><div class="row" style="flex-wrap:wrap"><button id="breakAnalyze" class="primary">Re-analyze</button><button id="breakEqual" disabled>8 equal slices</button><button id="breakPlay" disabled>▶ Loop original</button><button id="breakLoopSlices" disabled>▶ Loop selected slices</button><button id="breakStop" disabled>■ Stop</button><button id="breakImport">Import timings / break index…</button><input id="breakJson" type="file" accept=".json,application/json" hidden><button id="breakFind" disabled>Find indexed cues</button><label>Sensitivity <input id="breakSensitivity" type="range" min="0" max="100" value="55"></label></div><p id="breakStatus" role="status">Loading and analyzing source…</p><canvas id="breakWave" width="640" height="100" style="display:block;width:100%;height:100px;background:#101719;border:1px solid #394244" aria-label="Local audio amplitude and proposed attack markers"></canvas><div class="row"><button id="breakFirst" disabled>First 8</button><button id="breakClear" disabled>Clear selection</button><button id="breakApply" class="primary" disabled>Map starts to cues</button></div><div class="row" style="flex-wrap:wrap;margin:8px 0"><label>Load selected slices starting at <select id="breakTarget">'+Array.from(audioLetters,(letter,i)=>'<option value="'+i+'" '+(i===slot?'disabled':'')+'>'+letter+'</option>').join('')+'</select></label><button id="breakLoad" class="primary" disabled>Load slices onto pads</button><span class="tiny muted" id="breakLoadNote"></span></div><div id="breakHits" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:5px;max-height:210px;overflow:auto"></div><details><summary>AMEN & break references</summary><p><a href="https://amen.readthedocs.io/en/latest/" target="_blank" rel="noopener">AMEN docs</a> · <a href="https://github.com/algorithmic-music-exploration/amen" target="_blank" rel="noopener">BSD-2-Clause source (archived)</a> · <a href="./ripper-amen-bridge.py" download>Python timing exporter</a> · <a href="https://github.com/schollz/amenbreak" target="_blank" rel="noopener">Norns break chopper</a> · <a href="https://github.com/schollz/makebreakbeat" target="_blank" rel="noopener">makebreakbeat</a></p><p class="tiny muted">AMEN runs in a separate Python environment. The local browser analysis is a separate, lightweight detector. These are source references, not bundled downloads. Check recording rights and load authorized files yourself.</p>'+breakReferences.map(([n,u,d])=>'<p><a href="'+u+'" target="_blank" rel="noopener">'+catalogEscape(n)+'</a> · '+catalogEscape(d)+'</p>').join('')+'<p class="tiny muted">Existing banks: '+bankLists.filter(b=>['Classic Jungle','Old AF','Classic Loops','Amen 175'].includes(b.name)).map(b=>catalogEscape(b.name)+' ('+b.ids.length+')').join(' · ')+'</p></details><button id="breakAutoPlayer" class="primary">Auto Break Player ↗</button><button id="breakBack">Back to cue map</button>');
+ dialog('Break slicer · '+name,'<p class="tiny muted">Play your loaded break, split it into actual audio slices, audition them, and load selected slices onto individual pads. The original source stays intact.</p><div class="row" style="flex-wrap:wrap"><button id="breakAnalyze" class="primary">Re-analyze</button><button id="breakEqual" disabled>8 equal slices</button><button id="breakPlay" disabled>▶ Loop original</button><button id="breakLoopSlices" disabled>▶ Loop selected slices</button><button id="breakStop" disabled>■ Stop</button><button id="breakImport">Import timings / break index…</button><input id="breakJson" type="file" accept=".json,application/json" hidden><button id="breakFind" disabled>Find indexed cues</button><label>Sensitivity <input id="breakSensitivity" type="range" min="0" max="100" value="55"></label></div><p id="breakStatus" role="status">Loading and analyzing source…</p><canvas id="breakWave" width="640" height="100" style="display:block;width:100%;height:100px;background:#101719;border:1px solid #394244" aria-label="Local audio amplitude and proposed attack markers"></canvas><div class="row"><button id="breakFirst" disabled>First 8</button><button id="breakClear" disabled>Clear selection</button><button id="breakApply" class="primary" disabled>Map starts to cues</button></div><div class="row" style="flex-wrap:wrap;margin:8px 0"><label>Load selected slices starting at <select id="breakTarget">'+Array.from(audioLetters,(letter,i)=>'<option value="'+i+'" '+(i===slot?'disabled':'')+'>'+letter+'</option>').join('')+'</select></label><button id="breakLoad" class="primary" disabled>Load slices onto pads</button><span class="tiny muted" id="breakLoadNote"></span></div><div id="breakHits" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:5px;max-height:210px;overflow:auto"></div><details><summary>AMEN & break references</summary><p><a href="https://amen.readthedocs.io/en/latest/" target="_blank" rel="noopener">AMEN docs</a> · <a href="https://github.com/algorithmic-music-exploration/amen" target="_blank" rel="noopener">BSD-2-Clause source (archived)</a> · <a href="./ripper-amen-bridge.py" download>Python timing exporter</a> · <a href="https://github.com/schollz/amenbreak" target="_blank" rel="noopener">Norns break chopper</a> · <a href="https://github.com/schollz/makebreakbeat" target="_blank" rel="noopener">makebreakbeat</a></p><p class="tiny muted">AMEN runs in a separate Python environment. The local browser analysis is a separate, lightweight detector. These are source references, not bundled downloads. Check recording rights and load authorized files yourself.</p>'+breakReferences.map(([n,u,d])=>'<p><a href="'+u+'" target="_blank" rel="noopener">'+catalogEscape(n)+'</a> · '+catalogEscape(d)+'</p>').join('')+'<p class="tiny muted">Existing banks: '+bankLists.filter(b=>['Classic Jungle','Old AF','Classic Loops','Amen 175'].includes(b.name)).map(b=>catalogEscape(b.name)+' ('+b.ids.length+')').join(' · ')+'</p></details><button id="breakChopper" type="button">Loop Chopper</button><button id="breakAutoPlayer" class="primary">Auto Break Player ↗</button><button id="breakBack">Back to cue map</button>');
  const status=$('breakStatus'),canvas=$('breakWave'),results=$('breakHits'),reader=$('breakJson');
  let buffer=null,blob=null,hits=[],selected=new Set(),duration=Number(item.el.duration)||0,engine='',busy=false,previewCtx=null,previewNode=null,observer=null,previewEpoch=0,autoTarget=true;
  const target=$('breakTarget');target.value=String(slot>=8?0:Math.min(16,slot+1));
@@ -3321,7 +3327,7 @@ function openBreakAnalysis(initial){
  }catch(e){say(e.message||'Invalid timing map.')}finally{busy=false;if(current())updateSliceLoad()}};
  $('breakFirst').onclick=()=>{selected=new Set(hits.slice(0,visibleCueCount));paint()};$('breakClear').onclick=()=>{selected.clear();paint()};
  $('breakApply').onclick=()=>{if(!current()||busy||!selected.size)return;closeBreakPreview();checkpoint();const times=[...selected].sort((a,b)=>a-b);for(let i=0;i<times.length;i++)state.audioCues[slot][i]=clampAudioCue(times[i],duration);window.ripperDraft?.changed();renderAll();audioSetup(slot,1);toast(times.length+' attack markers mapped to '+name+' cues. Existing notes unchanged.')};
- $('breakAutoPlayer').onclick=()=>{closeBreakPreview();openBreakPlayer(slot)};$('breakBack').onclick=()=>{closeBreakPreview();audioSetup(slot,1)};
+ $('breakChopper').onclick=()=>{closeBreakPreview();openLoopChopper(slot)};$('breakAutoPlayer').onclick=()=>{closeBreakPreview();openBreakPlayer(slot)};$('breakBack').onclick=()=>{closeBreakPreview();audioSetup(slot,1)};
  void analyze();
 }
 
@@ -3356,11 +3362,11 @@ function breakPlayerCycle(duration,bpm,bars){
 function openBreakPlayer(initial=6){
  if(state.playing||barRun||window.ripperRecorder?.isBusy()){toast('Stop the Studio transport / recording before opening the break player.');return}
  stopAudioPeek();
- dialog('AUTO BREAK PLAYER','<p class="tiny muted">Select two or more breaks, or one for continuous chopping. Each complete loop uses only its existing audio. The player can change the slice order and switch sources on musical boundaries. Standalone transport: it does not write notes or replace pads.</p><div class="row" style="flex-wrap:wrap"><label class="primary" for="bpFiles">＋ Add local breaks</label><input id="bpFiles" type="file" accept="audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff" multiple><button id="bpSelectAll" type="button">Select available</button><button id="bpClear" type="button">Clear</button></div><div id="bpPool" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:5px;max-height:180px;overflow:auto;margin:8px 0"></div><div class="cue-detail-row" style="flex-wrap:wrap"><label>Slice count <select id="bpCount"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label><label>Cut points <select id="bpCuts"><option value="equal">Equal divisions</option><option value="attacks">Near attacks</option></select></label><label>Order <select id="bpOrder"><option value="permute" selected>Permute every loop</option><option value="original">Original</option><option value="reverse">Reverse slice order</option></select></label><label>Cycle <select id="bpBars"><option value="auto" selected>Auto whole bars</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="native">Original duration</option></select></label><label>Switch source <select id="bpSwitch"><option value="1" selected>Every cycle</option><option value="2">Every 2 cycles</option><option value="4">Every 4 cycles</option><option value="0">Manual only</option></select></label><label>Source order <select id="bpSourceOrder"><option value="sequential">Next in pool</option><option value="random">Random other</option></select></label></div><p class="tiny muted">Sync uses Studio BPM ('+getMasterBpm()+'), with repitch for timing. Original duration keeps the source speed. Changes apply at the next unscheduled loop boundary.</p><div class="row" style="flex-wrap:wrap"><button id="bpPlay" class="primary" type="button">▶ Play auto</button><button id="bpStop" type="button" disabled>■ Stop</button><button id="bpNext" type="button" disabled>Next break ↻</button><label>Volume <input type="range" min="0" max="100" value="65" id="bpGain"></label></div><section style="border:1px solid #444;padding:12px;margin:12px 0"><div class="tiny muted">CURRENT BREAK / SLICE ORDER</div><strong id="bpCurrent" style="display:block;font-size:1.2em;margin:4px 0">Stopped</strong><progress id="bpProgress" style="width:100%" value="0" max="1"></progress><div class="row"><label for="bpMeter">Signal</label><meter id="bpMeter" min="0" max="1" value="0" style="flex:1"></meter><span id="bpDb" class="tiny muted">−∞ dB</span></div><div id="bpOrderView" style="display:flex;flex-wrap:wrap;gap:4px;margin:7px 0"></div><p id="bpStatus" class="tiny muted" aria-live="polite">Local-only. Select the sources you want to hear.</p></section><div class="row"><button id="bpBack" type="button">Back to Sample Bank</button><button id="bpDone" type="button">Done</button></div>');
+ dialog('AUTO BREAK PLAYER','<p class="tiny muted">Select two or more breaks, or one for continuous chopping. Each complete loop uses only its existing audio. The player can change the slice order and switch sources on musical boundaries. Standalone transport: it does not write notes or replace pads.</p><div class="row" style="flex-wrap:wrap"><label class="primary" for="bpFiles">＋ Add local breaks</label><input id="bpFiles" type="file" accept="audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff" multiple><button id="bpSelectAll" type="button">Select available</button><button id="bpClear" type="button">Clear</button></div><div id="bpPool" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:5px;max-height:180px;overflow:auto;margin:8px 0"></div><div class="cue-detail-row" style="flex-wrap:wrap"><label>Slice count <select id="bpCount"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label><label>Cut points <select id="bpCuts"><option value="equal">Equal divisions</option><option value="attacks">Near attacks</option></select></label><label>Order <select id="bpOrder"><option value="permute" selected>Permute every loop</option><option value="original">Original</option><option value="reverse">Reverse slice order</option></select></label><label>Cycle <select id="bpBars"><option value="auto" selected>Auto whole bars</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="native">Original duration</option></select></label><label>Switch source <select id="bpSwitch"><option value="1" selected>Every cycle</option><option value="2">Every 2 cycles</option><option value="4">Every 4 cycles</option><option value="0">Manual only</option></select></label><label>Source order <select id="bpSourceOrder"><option value="sequential">Next in pool</option><option value="random">Random other</option></select></label></div><p class="tiny muted">Sync uses Studio BPM ('+getMasterBpm()+'), with repitch for timing. Original duration keeps the source speed. Changes apply at the next unscheduled loop boundary.</p><div class="row" style="flex-wrap:wrap"><button id="bpPlay" class="primary" type="button">▶ Play auto</button><button id="bpStop" type="button" disabled>■ Stop</button><button id="bpNext" type="button" disabled>Next break ↻</button><label>Volume <input type="range" min="0" max="100" value="65" id="bpGain"></label></div><section style="border:1px solid #444;padding:12px;margin:12px 0"><div class="tiny muted">CURRENT BREAK / SLICE ORDER</div><strong id="bpCurrent" style="display:block;font-size:1.2em;margin:4px 0">Stopped</strong><progress id="bpProgress" style="width:100%" value="0" max="1"></progress><div class="row"><label for="bpMeter">Signal</label><meter id="bpMeter" min="0" max="1" value="0" style="flex:1"></meter><span id="bpDb" class="tiny muted">−∞ dB</span></div><div id="bpOrderView" style="display:flex;flex-wrap:wrap;gap:4px;margin:7px 0"></div><p id="bpStatus" class="tiny muted" aria-live="polite">Local-only. Select the sources you want to hear.</p></section><div class="row"><button id="bpBack" type="button">Back to Sample Bank</button><button id="bpChopper" type="button">Loop Chopper</button><button id="bpEditCurrent" type="button" disabled>Edit current chops</button><button id="bpSendSeq" type="button" disabled>Send current to Pattern</button><button id="bpDone" type="button">Done</button></div>');
  const root=$('bpPool'),status=$('bpStatus'),panel=$('dialog'),rows=[],picked=new Set(),nodes=new Set(),updates=[];
  let busy=false,running=false,revision=0,timer=null,output=null,meter=null,meterData=null,decoded=[],index=0,cycle=0,forceNext=false,scheduledStart=0,nowCycle=null,observer=null;
  const connected=()=>root.isConnected&&panel.open;
- const controls=()=>{if(!connected())return;$('bpPlay').disabled=running||busy||!picked.size;$('bpStop').disabled=!running&&!busy;$('bpNext').disabled=!running||decoded.length<2;$('bpFiles').disabled=$('bpSelectAll').disabled=$('bpClear').disabled=running||busy;for(const e of root.querySelectorAll('input'))e.disabled=running||busy};
+ const controls=()=>{if(!connected())return;$('bpPlay').disabled=running||busy||!picked.size;$('bpStop').disabled=!running&&!busy;$('bpNext').disabled=!running||decoded.length<2;$('bpEditCurrent').disabled=$('bpSendSeq').disabled=!running||!nowCycle;$('bpFiles').disabled=$('bpSelectAll').disabled=$('bpClear').disabled=running||busy;for(const e of root.querySelectorAll('input'))e.disabled=running||busy};
  const say=t=>{if(connected())status.textContent=t};
  for(const [slot,letter] of Array.from(audioLetters).entries()){
   const item=folderPadEntry('audio',slot);if(!breakPlayerEligible(item,slot))continue;
@@ -3399,14 +3405,14 @@ function openBreakPlayer(initial=6){
    edge.gain.setValueAtTime(0,at);edge.gain.linearRampToValueAtTime(scale,at+fade);edge.gain.setValueAtTime(scale,at+played-fade);edge.gain.linearRampToValueAtTime(0,at+played);
    nodes.add(node);node.onended=()=>{nodes.delete(node);node.disconnect();edge.disconnect()};node.start(at,a/r,sec);at+=played;
   }
-  updates.push({start,end:start+config.seconds,name:entry.label,order,rate:config.rate,bars:config.bars,cycle:++cycle,bpm});scheduledStart=start+config.seconds;
+  updates.push({start,end:start+config.seconds,name:entry.label,entry,order:order.slice(),ranges:ranges.map(r=>r.slice()),rate:config.rate,bars:config.bars,cuts:kind,fit:$('bpBars').value,cycle:++cycle,bpm});scheduledStart=start+config.seconds;
  }
  function tick(){
   if(!running)return;if(!connected()||state.playing||barRun||window.ripperRecorder?.isBusy()){cleanup('Stopped because Studio playback started.');return}
   try{const now=synthContext.currentTime;if(scheduledStart<now-.08)scheduledStart=now+.06;
    for(let i=0;i<4&&scheduledStart<now+.12;i++)schedule(Math.max(scheduledStart,now+.025));
    let update;while(updates.length&&updates[0].start<=now)update=updates.shift();
-   if(update){nowCycle=update;$('bpCurrent').textContent=update.name+' · cycle '+update.cycle;const view=$('bpOrderView');view.replaceChildren(...update.order.map((v)=>{const chip=document.createElement('span');chip.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-width:22px;border:1px solid #c54840;padding:3px;color:#ff665f';chip.textContent=String(v+1);return chip}));say((update.bars?update.bars+' bar'+(update.bars===1?'':'s')+' @ '+update.bpm+' BPM · ':'Original duration · ')+update.rate.toFixed(2)+'× source speed · '+decoded.length+' source'+(decoded.length===1?'':'s'))}
+   if(update){nowCycle=update;controls();$('bpCurrent').textContent=update.name+' · cycle '+update.cycle;const view=$('bpOrderView');view.replaceChildren(...update.order.map((v)=>{const chip=document.createElement('span');chip.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-width:22px;border:1px solid #c54840;padding:3px;color:#ff665f';chip.textContent=String(v+1);return chip}));say((update.bars?update.bars+' bar'+(update.bars===1?'':'s')+' @ '+update.bpm+' BPM · ':'Original duration · ')+update.rate.toFixed(2)+'× source speed · '+decoded.length+' source'+(decoded.length===1?'':'s'))}
    if(nowCycle)$('bpProgress').value=Math.min(1,Math.max(0,(now-nowCycle.start)/(nowCycle.end-nowCycle.start)));if(meter&&meterData){meter.getFloatTimeDomainData(meterData);const peak=meterData.reduce((p,v)=>Math.max(p,Math.abs(v)),0);$('bpMeter').value=Math.min(1,peak);$('bpDb').textContent=peak>1e-5?(20*Math.log10(peak)).toFixed(1)+' dB':'−∞ dB';}
   }catch(e){cleanup(e.message||'Playback stopped.')}
  }
@@ -3414,7 +3420,17 @@ function openBreakPlayer(initial=6){
  $('bpNext').onclick=()=>{if(running&&decoded.length>1){forceNext=true;say('Next break queued for the next unscheduled cycle.')}};
  $('bpStop').onclick=()=>cleanup();
  $('bpBack').onclick=()=>{finish();showSampleBank(initial)};
- $('bpDone').onclick=()=>{finish();close()};
+ $('bpChopper').onclick=()=>{finish();openLoopChopper(initial)};
+ function currentSeed(){
+  const c=nowCycle;if(!c)return null;const p=chopperCyclePattern(c.order,c.ranges,c.end-c.start,c.bpm,c.entry.buffer.sampleRate*c.rate);
+  if(!p){say('Use a 1, 2 or 4-bar cycle with at least as many steps as slices.');return null}
+  return {buffer:c.entry.buffer,name:c.entry.item?.name||c.entry.file?.name||c.name,slot:c.entry.slot,item:c.entry.item,ranges:c.ranges,pattern:p,bpm:c.bpm,rate:c.rate,cuts:c.cuts,fit:c.fit==='auto'?String(c.bars||'native'):c.fit==='native'?'native':String(c.fit)};
+ }
+ $('bpEditCurrent').onclick=()=>{const seed=currentSeed();if(!seed)return;finish();openLoopChopper(seed.slot??initial,seed)};
+ $('bpSendSeq').onclick=async()=>{const seed=currentSeed();if(!seed)return;cleanup('Preparing editable pattern…');busy=true;controls();const turn=++revision;
+  const ok=await sendChopperToSequence(seed.buffer,seed.ranges,seed.pattern,seed.bpm,seed.rate,false,()=>connected()&&revision===turn,say);
+  if(ok){finish();close()}else if(connected()&&revision===turn){busy=false;controls()}
+ };$('bpDone').onclick=()=>{finish();close()};
  $('bpPlay').onclick=async()=>{
   if(running||busy||!picked.size||!connected())return;busy=true;const turn=++revision;controls();say('Decoding selected local breaks…');
   try{if(!wakeSynth())throw Error('Could not start the audio engine.');await synthContext.resume();const selected=rows.filter(r=>picked.has(r.id)),ready=[];let total=0;
@@ -3433,14 +3449,211 @@ function openBreakPlayer(initial=6){
  paintPool();
 }
 
+// Loop Chopper shares the existing local break decoder and master audio graph.
+// Pattern preview is a single, exclusive transport at the current Studio BPM.
+const chopperKeys=[...'1234567890QWERTYUIOPASDFGHJKLZXC'];
+const chopperKeyCode=k=>/^[0-9]$/.test(k)?'Digit'+k:'Key'+k;
+function chopperPreset(count,steps,kind,random=Math.random){
+ const p=Array(steps).fill(-1);
+ for(let i=0;i<steps;i++){
+  const beat=i%16;
+  if(kind==='blank')continue;
+  if(kind==='step')p[i]=i%count;
+  else if(kind==='reverse')p[i]=count-1-i%count;
+  else if(kind==='syncopate'){if([0,3,6,8,11,14,15].includes(beat))p[i]=(i*3+Math.floor(i/16))%count}
+  else if(kind==='repeat'){if(beat<12)p[i]=Math.floor(i/2)%count;else if(beat!==14)p[i]=Math.max(0,count-1-(i%4));}
+  else if(kind==='shuffle'&&random()>.22)p[i]=Math.min(count-1,Math.floor(random()*count));
+ }
+ return p;
+}
+function chopperValidData(d){
+ return d?.version===1&&typeof d.name==='string'&&d.name.length<=180&&Number.isFinite(d.duration)&&d.duration>0&&d.duration<=90&&[4,8,16,32].includes(d.count)&&['equal','attacks'].includes(d.cuts)&&[16,32,64].includes(d.steps)&&Array.isArray(d.pattern)&&d.pattern.length===d.steps&&d.pattern.every(x=>Number.isInteger(x)&&x>=-1&&x<d.count)&&Array.isArray(d.keys)&&d.keys.length===d.count&&new Set(d.keys).size===d.count&&d.keys.every(k=>chopperKeys.includes(k))&&Array.isArray(d.ranges)&&d.ranges.length===d.count&&d.ranges.every((r,i)=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[0]>=0&&r[1]>r[0]&&r[1]<=d.duration+.002&&(i===0||r[0]>=d.ranges[i-1][1]-.001))&&['native','auto','1','2','4','8'].includes(d.fit)&&typeof d.choke==='boolean';
+}
+function chopperAvailablePad(slot){
+ if(stutterItem(slot)||state.letterYoutube[slot]||synthSourceOn(slot)||slotBankId(slot)||(slot<factoryPadCount?needsAudioRelink(slot):missingLoops.has(slot-factoryPadCount)))return false;
+ const letter=audioLetters[slot];return ![state.grid,...arrangement.sets.map(p=>p.grid)].some(g=>g.some(r=>r.some(v=>soundBrush(v)===letter)))&&!state.lanePaints.some(v=>soundBrush(v)===letter)&&!(state.linearTimeline?.clips||[]).some(c=>c.source===letter||c.cells?.some(v=>soundBrush(v)===letter));
+}
+function chopperVoice(ctx,output,buffer,range,at,rate,gate,scale=1){
+ const start=range[0]/buffer.sampleRate,duration=(range[1]-range[0])/buffer.sampleRate;
+ const played=Math.min(duration/rate,gate??Infinity);if(!(played>0))return null;
+ const n=ctx.createBufferSource(),edge=ctx.createGain(),fade=Math.min(.002,played/4);n.buffer=buffer;n.playbackRate.value=rate;
+ edge.gain.setValueAtTime(0,at);edge.gain.linearRampToValueAtTime(scale,at+fade);edge.gain.setValueAtTime(scale,at+played-fade);edge.gain.linearRampToValueAtTime(0,at+played);
+ n.connect(edge).connect(output);n.start(at,start,played*rate);return {n,edge};
+}
+function chopperSequencePlan(pattern,grid,start,length){
+ if(!Array.isArray(pattern)||!pattern.some(i=>i>=0)||pattern.length>length||start<0)return null;
+ const lane=grid.findIndex(r=>r.length>=start+pattern.length&&r.every(v=>!v));if(lane<0)return null;
+ const ids=[...new Set(pattern.filter(i=>i>=0))],slots=[...audioLetters].map((_,i)=>i).filter(chopperAvailablePad).slice(0,ids.length);
+ return slots.length===ids.length?{lane,ids,slots,start}:null;
+}
+function chopperCyclePattern(order,ranges,seconds,bpm,frameRate){
+ const steps=Math.round(seconds*bpm/15),size=[16,32,64].find(n=>Math.abs(n-steps)<=1);
+ if(!size||order.length>size)return null;
+ const out=Array(size).fill(-1);let at=0,prev=-1;
+ for(let i=0;i<order.length;i++){
+  const id=order[i],r=ranges[id];if(!r)return null;
+  const pos=Math.max(prev+1,Math.min(size-(order.length-i),Math.round(at*bpm/15)));out[pos]=id;prev=pos;at+=(r[1]-r[0])/frameRate;
+ }
+ return out;
+}
+async function sendChopperToSequence(buffer,ranges,pattern,bpm,rate,gate,alive=()=>true,say=toast){
+ if(!alive()||state.playing||barRun||window.ripperClipScope||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()){say('Stop playback and leave clip editing before sending to Pattern.');return false}
+ const grid=state.grid,start=state.rangeStart??0,range=state.range,plan=chopperSequencePlan(pattern,grid,start,range);
+ if(!plan){say('Need an empty Pattern lane, sufficient play range, and '+new Set(pattern.filter(i=>i>=0)).size+' unused sound pads. Use fewer distinct chops or render to one pad.');return false}
+ const {lane,ids,slots}=plan,prior=JSON.stringify(grid),row=grid[lane],tokens=slots.map(i=>mediaSourceGeneration(i));
+ if(!confirmInEditor('Send editable chops to Pattern lane '+(lane+1)+', steps '+(start+1)+'–'+(start+pattern.length)+'?\n'+ids.map((id,i)=>'Slice '+(id+1)+' → '+audioLetters[slots[i]]).join(', ')+'\nExisting notes and sources will not be replaced.'))return false;
+ const ready=[],step=15/bpm;
+ const current=()=>alive()&&!state.playing&&!barRun&&!window.ripperClipScope&&!window.ripperRecorder?.isBusy()&&state.grid===grid&&state.grid[lane]===row&&state.range===range&&(state.rangeStart??0)===start&&JSON.stringify(grid)===prior&&slots.every((i,n)=>mediaSourceGeneration(i)===tokens[n]&&chopperAvailablePad(i));
+ try{
+  say('Preparing '+ids.length+' editable slice sounds…');
+  for(let n=0;n<ids.length;n++){
+   if(!current())throw Error('Project changed; nothing was replaced.');
+   const id=ids[n],r=ranges[id];if(!r)throw Error('Missing slice boundary.');
+   const duration=(r[1]-r[0])/buffer.sampleRate/rate,len=Math.min(duration,gate?step:duration),sr=Math.min(buffer.sampleRate,48000);
+   if(!(len>0))throw Error('Empty slice.');
+   const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!C)throw Error('This browser cannot render slices.');
+   const ctx=new C(Math.min(2,buffer.numberOfChannels),Math.max(1,Math.ceil(len*sr)),sr);
+   chopperVoice(ctx,ctx.destination,buffer,r,0,rate,gate?step:null,1);
+   const rendered=await ctx.startRendering();if(!current())throw Error('Project changed; nothing was replaced.');
+   const wav=sliceBreakWav(rendered,0,rendered.duration),name='Chop '+(id+1)+' · '+bpm+' BPM.wav',file=new File([wav],name,{type:'audio/wav'});
+   ready.push(await window.ripperSoundDrop.open({kind:'file',media:'audio',name,bytes:file},audioLetters[slots[n]]));
+  }
+  if(!current())throw Error('Project changed; nothing was replaced.');
+  checkpoint();window.ripperSoundDrop.install(ready);
+  slots.forEach(i=>{state.audioCues[i].fill(0);state.soundModes[i]={bpm,loop:false,stretch:false};if(i>=factoryPadCount)state.loopMix[i-factoryPadCount].bpm=bpm});
+  const lookup=new Map(ids.map((id,n)=>[id,audioLetters[slots[n]]+'1']));
+  const next=row.slice();pattern.forEach((id,pos)=>{if(id>=0)next[start+pos]=lookup.get(id)});state.grid[lane]=next;state.lanePaints[lane]=lookup.get(ids[0]);state.lane=lane;state.step=start;state.segment=1;state.paint=state.lanePaints[lane];state.ins='lane';
+  syncLoopMix();syncAudioBank();window.ripperLinearChooseOwner?.('pattern');switchView('sequence',true);renderAll();window.ripperDraft?.changed();
+  say('Editable chops copied to Pattern lane '+(lane+1)+' · '+ids.length+' local pads.');toast('Chops → Pattern lane '+(lane+1)+' · '+ids.length+' editable sources');return true;
+ }catch(e){for(const item of ready)if(![...audioLetters].some((_,i)=>stutterItem(i)?.url===item.url))disposeMedia(item);say(e.message||'Could not send chops.');return false}
+}
+
+function openLoopChopper(initial=6,seed=null){
+ if(state.playing||barRun||window.ripperRecorder?.isBusy()){toast('Stop Studio playback / recording before opening Loop Chopper.');return}
+ stopAudioPeek();
+ const sources=[];for(let i=0;i<audioLetters.length;i++){const item=folderPadEntry('audio',i);if(breakPlayerEligible(item,i))sources.push({slot:i,item,name:item.name||item.sourceFile?.name||(i<6?samples[i]:null)||'Local audio'});}
+ dialog('LOOP CHOPPER','<p class="tiny muted">Chop your own loop, play it with pads or an armed keyboard, and build a 16th-note pattern at Studio tempo. Original source and existing pattern are untouched.</p><div class="cue-detail-row"><label>Loaded sound <select id="lcSource"><option value="">Choose…</option>'+sources.map((r,i)=>'<option value="'+i+'">'+audioLetters[r.slot]+' · '+catalogEscape(r.name)+'</option>').join('')+'</select></label><button id="lcLoad">Load selected</button><label>Or local file <input id="lcFile" type="file" accept="audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff"></label></div><p id="lcStatus" role="status">Choose a local loop.</p><canvas id="lcWave" width="640" height="80" style="width:100%;height:80px;background:#101719;border:1px solid #394244" aria-label="Waveform and slice edges"></canvas><div class="cue-detail-row"><label>Trim start s <input type="number" id="lcStart" min="0" step=".001" value="0"></label><label>End s <input type="number" id="lcEnd" min="0" step=".001" value="0"></label><label>Chops <select id="lcCount"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label><label>Cut points <select id="lcCuts"><option value="equal">Equal</option><option value="attacks">Near attacks</option></select></label><button id="lcRecut">Re-cut</button></div><div class="cue-detail-row"><label><input id="lcKeys" type="checkbox"> Arm keyboard</label><label><input id="lcChoke" type="checkbox" checked> Choke / step gate</label><label>Source fit <select id="lcFit"><option value="native">Original speed</option><option value="auto" selected>Auto whole bars</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></label></div><div id="lcPads" class="lc-pads" tabindex="0" aria-label="Playable slice pads and keyboard focus"></div><div class="cue-detail-row"><strong id="lcSelected">Slice 1</strong><label>Start s <input type="number" id="lcSliceStart" min="0" step=".001"></label><label>End s <input type="number" id="lcSliceEnd" min="0" step=".001"></label><label>Key <select id="lcKeyMap">'+chopperKeys.map(k=>'<option>'+k+'</option>').join('')+'</select></label><button id="lcSaveEdge">Apply bounds</button></div><div class="cue-detail-row"><label>Pattern <select id="lcSteps"><option value="16">1 bar</option><option value="32">2 bars</option><option value="64">4 bars</option></select></label><label>Generate <select id="lcPreset"><option value="step">Forward</option><option value="reverse">Reverse</option><option value="syncopate">Syncopated</option><option value="repeat">Repeats / fills</option><option value="shuffle">Random chop</option><option value="blank">Clear</option></select></label><button id="lcGenerate">Apply</button><label><input id="lcErase" type="checkbox"> Erase steps</label><button id="lcPlay" class="primary">▶ Pattern</button><button id="lcStop">■ Stop</button><strong id="lcTempo"></strong></div><p class="tiny muted">Select a slice above, then tap steps below to paint. Tap that same slice’s step again to erase. Keyboard plays only while armed and focused on the pads.</p><div id="lcGrid" class="lc-grid" aria-label="Chop pattern"></div><div class="cue-detail-row"><button id="lcSave">Save pattern JSON</button><label>Open JSON <input type="file" id="lcOpen" accept=".json,application/json"></label><button id="lcExport">Render WAV</button><button id="lcSeq" class="primary">Send editable chops to Pattern</button><button id="lcSend">Render to unused pad</button><span id="lcTarget" class="tiny muted"></span></div><p class="tiny muted">JSON saves editable slice ranges, key map and pattern, not audio. Relink the same source to reopen. Render WAV or send to an unused sound pad to use in Studio.</p><div class="cue-detail-row"><button id="lcSlicer">Break slicer</button><button id="lcAuto">Auto Break Player</button><button id="lcDone">Done</button></div>');
+ const panel=$('dialog'),root=$('lcPads'),grid=$('lcGrid'),status=$('lcStatus'),voices=new Set();
+ let buffer=null,attackFrames=[],ranges=[],keys=[],pattern=Array(16).fill(-1),selected=0,name='',sourceSlot=null,sourceItem=null,output=null,manual=null,running=false,busy=false,revision=0,timer=null,nextDue=0,nextStep=0,renderBpm=0,stepSec=0,observer=null,playUpdates=[];
+ const connected=()=>root.isConnected&&panel.open;
+ const studioBusy=()=>state.playing||barRun||window.ripperRecorder?.isBusy();
+ const say=t=>{if(connected())status.textContent=t};
+ function controls(){
+  if(!connected())return;const ready=!!buffer&&!busy;
+  for(const id of ['lcRecat','lcRe-cut','lcRecut','lcSaveEdge','lcPlay','lcSave','lcExport','lcSend','lcGenerate','lcOpen','lcKeys','lcCount','lcCuts','lcSteps','lcStart','lcEnd','lcSliceStart','lcSliceEnd','lcKeyMap','lcFit','lcChoke'])if($(id))$(id).disabled=!ready||running;
+  $('lcStop').disabled=!running&&!busy&&!voices.size;
+  $('lcFile').disabled=$('lcLoad').disabled=$('lcSource').disabled=running||busy;
+  $('lcTempo').textContent=(running?renderBpm:getMasterBpm())+' BPM';
+  const dest=[...audioLetters].findIndex((_,i)=>chopperAvailablePad(i));$('lcTarget').textContent=dest>=0?'Available: '+audioLetters[dest]:'No unused pad; export WAV';
+  $('lcSend').disabled=!ready||running||dest<0;$('lcSeq').disabled=!ready||running||!pattern.some(x=>x>=0);
+ }
+ function stopVoice(v){if(!v)return;try{v.n.stop()}catch{}try{v.n.disconnect()}catch{}try{v.edge.disconnect()}catch{}voices.delete(v)}
+ function stop(message='Stopped.'){revision++;running=false;busy=false;clearInterval(timer);timer=null;for(const v of voices)stopVoice(v);voices.clear();manual=null;playUpdates=[];grid.querySelectorAll('.lc-playing').forEach(e=>e.classList.remove('lc-playing'));say(message);controls()}
+ function cleanup(){stop();if(output){try{output.disconnect()}catch{}output=null;}window.removeEventListener('keydown',keyDown,true);observer?.disconnect()}
+ panel.addEventListener('close',cleanup,{once:true});observer=new MutationObserver(()=>{if(!connected())cleanup()});observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+ function fitRate(bpm){if(!buffer||!ranges.length)return 1;const sec=(ranges.at(-1)[1]-ranges[0][0])/buffer.sampleRate,r=breakPlayerCycle(sec,bpm,$('lcFit').value).rate;return r>=.25&&r<=4?r:1}
+ function gainScale(){return sourceSlot==null?1:soundSuppressed(sourceSlot)?0:Math.min(1,soundLevel(sourceSlot)/100)}
+ async function ensureOutput(){
+  if(studioBusy()||!connected())return false;
+  if(!wakeSynth())throw Error('Could not start audio engine.');await synthContext.resume();if(!connected()||studioBusy())return false;
+  if(!output){output=synthContext.createGain();output.gain.value=groupGain('backing');output.connect(masterFx?.input||synthAnalyser)}
+  return true;
+ }
+ function drawWave(){
+  const c=$('lcWave'),g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);if(!buffer)return;
+  const a=buffer.getChannelData(0),stride=Math.max(1,Math.ceil(a.length/w));g.fillStyle='#748b93';
+  for(let x=0;x<w;x++){let peak=0;for(let i=x*stride;i<Math.min(a.length,(x+1)*stride);i+=Math.max(1,Math.floor(stride/48)))peak=Math.max(peak,Math.abs(a[i]));g.fillRect(x,h/2-peak*h*.46,1,Math.max(1,peak*h*.92))}
+  ranges.forEach((r,i)=>{g.fillStyle=i===selected?'#ff3c32':'#738188';g.fillRect(r[0]/buffer.length*w,0,i===selected?2:1,h);if(i===selected){g.fillStyle='#ff3c3230';g.fillRect(r[0]/buffer.length*w,0,(r[1]-r[0])/buffer.length*w,h)}});
+ }
+ function selection(){
+  const r=ranges[selected];$('lcSelected').textContent='Slice '+(selected+1);if(r&&buffer){$('lcSliceStart').value=(r[0]/buffer.sampleRate).toFixed(3);$('lcSliceEnd').value=(r[1]/buffer.sampleRate).toFixed(3);$('lcKeyMap').value=keys[selected]}
+  root.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===selected));drawWave();
+ }
+ function drawPads(){
+  root.replaceChildren();ranges.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.className='lc-pad';b.textContent=(i+1)+' · '+keys[i];b.title=((r[1]-r[0])/buffer.sampleRate).toFixed(3)+'s';b.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();root.focus({preventScroll:true});choose(i,true)};b.onclick=e=>{if(e.detail===0)choose(i,true)};root.append(b)});selection();
+ }
+ function drawGrid(){
+  grid.replaceChildren();pattern.forEach((v,i)=>{const b=document.createElement('button');b.type='button';b.className='lc-step '+(i%4===0?'beat ':'')+(v>=0?'filled':'');b.dataset.step=i;b.textContent=v>=0?String(v+1):'·';b.title='Bar '+(Math.floor(i/16)+1)+' · step '+(i%16+1)+(v>=0?' · Slice '+(v+1):' · Empty');b.onclick=()=>{if(!buffer||busy)return;pattern[i]=$('lcErase').checked||pattern[i]===selected?-1:selected;drawGrid();controls()};grid.append(b)});
+ }
+ function recut(){
+  if(!buffer||busy||running)return;const rate=buffer.sampleRate,count=+$('lcCount').value,a=Math.max(0,Math.min(buffer.length-1,Math.round(Number($('lcStart').value)*rate))),b=Math.min(buffer.length,Math.round(Number($('lcEnd').value)*rate));if(!Number.isFinite(a)||!Number.isFinite(b)||b-a<Math.max(count,rate*.02)){say('Trim must contain enough audio for every slice.');return}
+  ranges=breakSliceFrames({length:b-a},count,$('lcCuts').value,attackFrames.filter(x=>x>a&&x<b).map(x=>x-a)).map(r=>r.map(x=>x+a));
+  keys=chopperKeys.slice(0,count);selected=Math.min(selected,count-1);pattern=pattern.map(v=>v>=count?-1:v);$('lcStart').value=(a/rate).toFixed(3);$('lcEnd').value=(b/rate).toFixed(3);drawPads();drawGrid();controls();say(count+' slices · '+name);
+ }
+ async function load(entry){
+  if(busy||running||studioBusy()||!entry)return;stop();busy=true;const turn=++revision;controls();say('Decoding local audio…');
+  try{const blob=entry.file||await localBreakBytes(entry.item,entry.slot);if(blob.size>64*1024*1024)throw Error('Choose a local break below 64 MB.');if(!await ensureOutput()||turn!==revision)return;
+   const decoded=await synthContext.decodeAudioData(await blob.arrayBuffer());if(!connected()||turn!==revision||studioBusy())return;
+   if(entry.item&&folderPadEntry('audio',entry.slot)!==entry.item)throw Error('The selected pad changed. Reload it.');
+   if(decoded.duration<.08||decoded.duration>90||decoded.length*decoded.numberOfChannels*4>64*1024*1024)throw Error('Choose 0.08–90 seconds below 64 MB decoded.');
+   buffer=decoded;name=String(entry.name||entry.file?.name||'Local loop').slice(0,180);sourceSlot=entry.slot??null;sourceItem=entry.item??null;attackFrames=breakAttackFrames(buffer);$('lcStart').value='0';$('lcEnd').value=buffer.duration.toFixed(3);selected=0;busy=false;recut();pattern=chopperPreset(ranges.length,pattern.length,'step');drawGrid();
+  }catch(e){if(turn===revision)say(e.message||'Could not decode local audio.')}finally{if(turn===revision){busy=false;controls()}}
+ }
+ async function choose(i,audition){
+  if(!buffer||!ranges[i]||busy||studioBusy())return;selected=i;selection();if(!audition)return;
+  const turn=revision;try{if(!await ensureOutput()||turn!==revision)return;if($('lcChoke').checked&&manual)stopVoice(manual);const v=chopperVoice(synthContext,output,buffer,ranges[i],synthContext.currentTime+.004,fitRate(getMasterBpm()),null,gainScale());if(v){manual=v;voices.add(v);v.n.onended=()=>{voices.delete(v);v.n.disconnect();v.edge.disconnect();if(manual===v)manual=null;controls()};controls()}}catch(e){say(e.message)}
+ }
+ function keyDown(e){
+  if(!connected()||!$('lcKeys').checked||!root.contains(root.ownerDocument.activeElement)||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+  const i=keys.findIndex(k=>chopperKeyCode(k)===e.code);if(i<0)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)void choose(i,true);
+ }
+ window.addEventListener('keydown',keyDown,true);
+ $('lcKeys').onchange=()=>{if($('lcKeys').checked)root.focus({preventScroll:true})};
+ $('lcSource').value=String(Math.max(0,sources.findIndex(r=>r.slot===initial)));if(!sources.length)$('lcSource').value='';
+ $('lcLoad').onclick=()=>{if($('lcSource').value!=='')void load(sources[+$('lcSource').value])};
+ $('lcFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||nativeMediaType(f)!=='audio'){say('Choose a local audio file.');return}void load({file:f,name:f.name})};
+ $('lcCount').onchange=$('lcCuts').onchange=$('lcRecut').onclick=recut;
+ $('lcSaveEdge').onclick=()=>{if(!buffer||!ranges[selected])return;const r=buffer.sampleRate,a=Math.round(+$('lcSliceStart').value*r),b=Math.round(+$('lcSliceEnd').value*r),lo=selected?ranges[selected-1][1]:0,hi=ranges[selected+1]?.[0]??buffer.length;if(!Number.isFinite(a)||!Number.isFinite(b)||a<lo||b>hi||b<=a){say('Bounds must remain between adjacent slices.');return}ranges[selected]=[a,b];drawPads();say('Slice bounds updated.')};
+ $('lcKeyMap').onchange=()=>{const key=$('lcKeyMap').value,j=keys.indexOf(key),old=keys[selected];if(j>=0)keys[j]=old;keys[selected]=key;drawPads()};
+ $('lcSteps').onchange=()=>{const n=+$('lcSteps').value;pattern=Array.from({length:n},(_,i)=>pattern[i]??-1);drawGrid()};
+ $('lcGenerate').onclick=()=>{if(buffer){pattern=chopperPreset(ranges.length,pattern.length,$('lcPreset').value);drawGrid();controls()}};
+ function tick(){
+  if(!running)return;if(!connected()||studioBusy()||sourceItem&&folderPadEntry('audio',sourceSlot)!==sourceItem){stop('Stopped because Studio/source changed.');return}
+  const now=synthContext.currentTime;if(nextDue<now-.015){const skip=Math.ceil((now-nextDue)/stepSec);nextStep=(nextStep+skip)%pattern.length;nextDue+=skip*stepSec}
+  for(let j=0;j<8&&nextDue<now+.10;j++){const pos=nextStep,id=pattern[pos],at=Math.max(now+.004,nextDue);if(id>=0&&ranges[id]){const v=chopperVoice(synthContext,output,buffer,ranges[id],at,fitRate(renderBpm),$('lcChoke').checked?stepSec:null,gainScale());if(v){voices.add(v);v.n.onended=()=>{voices.delete(v);v.n.disconnect();v.edge.disconnect()}}}playUpdates.push({at,pos});nextStep=(nextStep+1)%pattern.length;nextDue+=stepSec}
+  let mark;while(playUpdates.length&&playUpdates[0].at<=now)mark=playUpdates.shift();if(mark){grid.querySelectorAll('.lc-playing').forEach(e=>e.classList.remove('lc-playing'));grid.querySelector('[data-step="'+mark.pos+'"]')?.classList.add('lc-playing')}
+ }
+ $('lcPlay').onclick=async()=>{if(!buffer||running||busy||!pattern.some(x=>x>=0))return;stop();const turn=revision;try{if(!await ensureOutput()||turn!==revision)return;renderBpm=getMasterBpm();stepSec=15/renderBpm;running=true;nextDue=synthContext.currentTime+.07;nextStep=0;say('Pattern · '+renderBpm+' BPM · press Stop to return to Studio');controls();tick();timer=setInterval(tick,25)}catch(e){stop(e.message)}};
+ $('lcStop').onclick=()=>stop();
+ function saveFile(blob,filename){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),15000)}
+ function model(){return {version:1,name,duration:buffer.duration,count:ranges.length,cuts:$('lcCuts').value,steps:pattern.length,pattern:pattern.slice(),keys:keys.slice(),ranges:ranges.map(r=>r.map(x=>x/buffer.sampleRate)),fit:$('lcFit').value,choke:$('lcChoke').checked}}
+ $('lcSave').onclick=()=>{if(buffer)saveFile(new Blob([JSON.stringify(model(),null,2)],{type:'application/json'}),'ripper-loop-chopper.json')};
+ $('lcOpen').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!buffer||!f||f.size>32768)return;const turn=revision;try{const d=JSON.parse(await f.text());if(!connected()||turn!==revision||busy||running)return;if(!chopperValidData(d)||Math.abs(d.duration-buffer.duration)>.01||d.name!==name)throw Error('Choose the exact source first, then its valid Loop Chopper JSON.');const r=buffer.sampleRate;const next=d.ranges.map(x=>[Math.round(x[0]*r),Math.min(buffer.length,Math.round(x[1]*r))]);if(next.some(x=>x[1]<=x[0]))throw Error('Invalid slice lengths.');ranges=next;pattern=d.pattern.slice();keys=d.keys.slice();selected=0;$('lcCount').value=d.count;$('lcCuts').value=d.cuts;$('lcSteps').value=d.steps;$('lcStart').value=d.ranges[0][0];$('lcEnd').value=d.ranges.at(-1)[1];$('lcFit').value=d.fit;$('lcChoke').checked=d.choke;drawPads();drawGrid();say('Editable pattern restored.')}catch(err){say(err.message)}};
+ async function renderPattern(send){
+  if(!buffer||busy||running||studioBusy()||!pattern.some(x=>x>=0))return;
+  const slot=send?[...audioLetters].findIndex((_,i)=>chopperAvailablePad(i)):-1;if(send&&slot<0){say('No unused pad. Render WAV instead.');return}
+  busy=true;const turn=++revision,bpm=getMasterBpm(),step=15/bpm,rate=Math.min(48000,buffer.sampleRate),seconds=step*pattern.length;controls();say('Rendering pattern locally…');
+  try{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext,ctx=new C(Math.min(2,buffer.numberOfChannels),Math.ceil(seconds*rate),rate),r=fitRate(bpm);
+   pattern.forEach((id,pos)=>{if(id>=0&&ranges[id])chopperVoice(ctx,ctx.destination,buffer,ranges[id],pos*step,r,$('lcChoke').checked?step:null,Math.min(1,1/Math.sqrt(Math.max(1,Math.ceil((ranges[id][1]-ranges[id][0])/buffer.sampleRate/r/step)))))});
+   const rendered=await ctx.startRendering();if(!connected()||turn!==revision||studioBusy())return;
+   const wav=sliceBreakWav(rendered,0,rendered.duration),fileName='Chopper Pattern '+bpm+' BPM.wav';
+   if(!send){saveFile(wav,fileName);say('Rendered WAV. Original source unchanged.');return}
+   if(!chopperAvailablePad(slot)){say('Destination changed. Render WAV or try again.');return}
+   const file=new File([wav],fileName,{type:'audio/wav'}),item=await window.ripperSoundDrop.open({kind:'file',media:'audio',name:fileName,bytes:file},audioLetters[slot]);
+   if(!connected()||turn!==revision||studioBusy()||!chopperAvailablePad(slot)){disposeMedia(item);return}
+   checkpoint();window.ripperSoundDrop.install([item]);state.audioCues[slot].fill(0);state.soundModes[slot]={bpm,loop:false,stretch:true};if(slot>=factoryPadCount)state.loopMix[slot-factoryPadCount].bpm=bpm;syncLoopMix();syncAudioBank();renderAll();window.ripperDraft?.changed();say('Rendered pattern → '+audioLetters[slot]+' · '+pattern.length/16+' bars. Paint '+audioLetters[slot]+'1 in Studio. Existing notes unchanged.');toast('Chopper pattern loaded into '+audioLetters[slot]);
+  }catch(e){say(e.message||'Render failed.')}finally{if(connected()&&turn===revision){busy=false;controls()}}
+ }
+ $('lcExport').onclick=()=>void renderPattern(false);$('lcSend').onclick=()=>void renderPattern(true);
+ $('lcSeq').onclick=async()=>{if(!buffer||busy||running)return;busy=true;const turn=++revision,bpm=getMasterBpm(),p=pattern.slice(),r=ranges.map(x=>x.slice()),rate=fitRate(bpm);controls();
+ const ok=await sendChopperToSequence(buffer,r,p,bpm,rate,$('lcChoke').checked,()=>connected()&&turn===revision,say);
+ if(ok){cleanup();close()}else if(connected()&&turn===revision){busy=false;controls()}};
+
+ $('lcSlicer').onclick=()=>{const i=sourceSlot??initial;cleanup();openBreakAnalysis(i)};
+ $('lcAuto').onclick=()=>{cleanup();openBreakPlayer(sourceSlot??initial)};
+ $('lcDone').onclick=()=>{cleanup();close()};
+ if(seed){buffer=seed.buffer;name=seed.name;sourceSlot=seed.slot??null;sourceItem=seed.item??null;ranges=seed.ranges.map(r=>r.slice());keys=chopperKeys.slice(0,ranges.length);pattern=seed.pattern.slice();attackFrames=breakAttackFrames(buffer);$('lcCount').value=ranges.length;$('lcSteps').value=pattern.length;$('lcCuts').value=seed.cuts;$('lcStart').value=(ranges[0][0]/buffer.sampleRate).toFixed(3);$('lcEnd').value=(ranges.at(-1)[1]/buffer.sampleRate).toFixed(3);$('lcFit').value=seed.fit;drawPads();say('Current Auto Break permutation loaded · edit then Send to Pattern.');}
+ drawGrid();controls();
+}
+
 function audioSetup(initial=0,initialCue=1){
  if(instrumentOn(initial)){openInstruments(initial,initialCue);return;}
  if(hardDrumOn(initial)){openHardDrums(initial);return;}
  if(state.letterYoutube[initial]){openLetterYTCues(initial,initialCue);return;}
  const selection=[...audioLetters].map((a,i)=>'<option value="'+i+'">'+'Sound '+a+'</option>').join('');
  dialog('Sound Cue Map',
-  '<div class="cue-detail-row"><label for="ralSlot">Sound</label><select id="ralSlot">'+selection+'</select><button id="ralBack" type="button">Sample Bank</button><button id="ralBreakLab" type="button">Break slicer</button><button id="ralAutoBreak" type="button">Auto Break Player</button><button id="ralClose" type="button">Done</button></div><div id="ralFields"></div>');
- const slot=$('ralSlot');slot.value=String(initial);$('ralBreakLab').onclick=()=>openBreakAnalysis(+slot.value);$('ralAutoBreak').onclick=()=>openBreakPlayer(+slot.value);
+  '<div class="cue-detail-row"><label for="ralSlot">Sound</label><select id="ralSlot">'+selection+'</select><button id="ralBack" type="button">Sample Bank</button><button id="ralBreakLab" type="button">Break slicer</button><button id="ralAutoBreak" type="button">Auto Break Player</button><button id="ralChopper" type="button">Loop Chopper</button><button id="ralClose" type="button">Done</button></div><div id="ralFields"></div>');
+ const slot=$('ralSlot');slot.value=String(initial);$('ralBreakLab').onclick=()=>openBreakAnalysis(+slot.value);$('ralAutoBreak').onclick=()=>openBreakPlayer(+slot.value);$('ralChopper').onclick=()=>openLoopChopper(+slot.value);
  let selected=Math.max(1,Math.min(visibleCueCount,initialCue)), zoom=1, center=null, previewOnPick=true,copyMarkers=false;
  const render=()=>{
   const n=+slot.value,i=n-6,letter=audioLetters[n],isLoop=i>=0;
@@ -3810,7 +4023,7 @@ function renderAudioLaneCue(letter){
  $('cueTitle').textContent=soundMixerName(slot)+' · pad '+laneKeys[state.lane];
  panel.innerHTML='<div class="cue-points">'+Array.from({length:visibleCueCount},(_,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(state.audioCues[slot][i]?'marked':'')+'" data-lac="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+
  '<div class="timeline" id="laneAudioTimeline" title="Click to set the current sound cue" '+(!duration?'aria-disabled="true"':'')+'><div class="time-marker" style="left:'+(duration?100*value/duration:0)+'%"></div>'+state.audioCues[slot].slice(0,visibleCueCount).map((t,i)=>t&&duration?'<span class="lane-audio-tick" style="left:'+(100*t/duration)+'%" title="Cue '+(i+1)+'"></span>':'').join('')+'</div>'+
- '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneBreakLab">Break slicer</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
+ '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneBreakLab">Break slicer</button><button type="button" class="small" id="laneChopper">Chopper</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
  ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-lac',n=>ripperCueTimeTile(state.audioCues[slot][n-1]||0,Boolean(duration)));
  const tempo=document.createElement('p');tempo.className='tiny muted';tempo.dataset.localTempoStatus=slot;tempo.textContent=localTempoStatus(slot);panel.append(tempo);
  const autoPreview=target=>{if($('cuePreviewEnabled').checked)previewAudio(slot,target);};
@@ -3821,7 +4034,7 @@ function renderAudioLaneCue(letter){
  $('laneAudioTimeline').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect();set(duration*(e.clientX-rect.left)/rect.width)};
  $('laneAudioSeconds').onchange=e=>set(e.target.valueAsNumber);
  $('laneAudioPreview').onclick=()=>previewAudio(slot,cue);
- $('laneAudioEdit').onclick=()=>audioSetup(slot,cue);$('laneBreakLab').onclick=()=>openBreakAnalysis(slot);
+ $('laneAudioEdit').onclick=()=>audioSetup(slot,cue);$('laneBreakLab').onclick=()=>openBreakAnalysis(slot);$('laneChopper').onclick=()=>openLoopChopper(slot);
  const fxButton=document.createElement('button');fxButton.type='button';fxButton.className='small';fxButton.textContent='Channel FX';fxButton.onclick=()=>openSynthChannelFx(slot);panel.querySelector('.cue-detail-row').append(fxButton);renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel);panel.insertAdjacentHTML('beforeend',cueVolumeField('audio',slot,cue));bindCueVolume(panel,'audio',slot,cue,()=>syncAudioPeekMute());
 }
 // Video editing follows the actual selected source, not its historical pad type.
