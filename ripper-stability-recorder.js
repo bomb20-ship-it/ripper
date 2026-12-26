@@ -128,7 +128,7 @@
   const phase=task?.phase;
   if(task?.frameCancel)task.frameCancel.disabled=phase==='saving';
   for(const b of controls){
-   b.textContent=phase==='permission'?'Choose Ripper tab…':phase==='armed'?'Cancel armed recording':phase==='recording'?'Cancel recording':phase==='saving'?'Saving '+(task?.mode==='song'?'song':'clip')+'…':songControls.has(b)?'● Export song':'● Export clip';
+   b.textContent=phase==='permission'?'Choose Ripper tab…':phase==='preparing'?'Cancel capture preparation':phase==='armed'?'Cancel armed recording':phase==='recording'?'Cancel recording':phase==='saving'?'Saving '+(task?.mode==='song'?'song':'clip')+'…':songControls.has(b)?'● Export song':'● Export clip';
    b.disabled=phase==='permission'||phase==='saving';
    b.classList.toggle('rec-active',phase==='recording');
    b.title=songControls.has(b)?'Record the full arrangement once, including repeats':'Record the selected sequence, clip or arrangement range once';
@@ -141,14 +141,15 @@
  function cancel(text){
   const t=task;
   if(t){
-   task=null;t.discard=true;clearTimers(t);
-   stopEncoders(t);closeCapture(t);if(t.entries&&barRun?.entries===t.entries&&state.playing)stop();
+   task=null;t.discard=true;t.controller?.abort();clearTimers(t);
+   stopEncoders(t);closeCapture(t);if(t.ownsTransport&&state.playing&&((t.entries&&barRun?.entries===t.entries)||(!t.entries&&!barRun)))stop();
   }
   buttons();if(text)say(text);
  }
  function normalFinish(t){
   if(task!==t||t.phase!=='recording')return;
   if(t.startedAt)t.recordedDuration=performance.now()-t.startedAt;
+  t.fallbackHits=Math.max(0,(timedWav.diagnostics?.().fallback??0)-(t.fallbackStart??0));
   clearTimers(t);t.phase='saving';buttons();say('Saving this '+(t.mode==='song'?'song':'clip')+'…');
   stopEncoders(t);
   t.finalize=setTimeout(()=>{if(task===t)cancel('Your browser did not finish saving the recording. Try again.');},10000);
@@ -265,7 +266,7 @@
   download.textContent='Save '+ext.toUpperCase()+' again';
   const take=t.mode==='song'?'Full song':'Clip';
   const note=t.light&&ext==='webm'?take+' ready as low-load WebM.':ext==='mp4'?take+' ready as MP4.':fallback?'The MP4 did not pass the video check. Saved a WebM backup instead.':take+' ready as WebM. MP4 recording is unavailable in this browser.';
-  say(note+(t.audioPrep?.stretched?' '+t.audioPrep.stretched+' stretched local sound(s) used native pitch-preserving playback.':'')+(t.audioPrep?.native?' '+t.audioPrep.native+' local sound(s) could not be decoded ahead of time.':'')+(t.captureChannels===1?' The browser provided mono tab audio.':'')+(t.lateTicks?' All steps included, but browser load delayed '+t.lateTicks+' tick'+(t.lateTicks===1?'':'s')+' (take '+((t.recordedDuration-t.duration)/1000).toFixed(1)+'s longer than planned). For tight timing, retry with low-load recording or fewer running tabs.':''));
+  say(note+' Realtime tab capture; leading preroll about '+Math.round(t.preRollMs||0)+' ms. Maximum transport callback lag '+Math.round(t.maxLateMs||0)+' ms.'+(t.lateTicks?' '+t.lateTicks+' callbacks exceeded 6 ms.':'')+(t.fallbackHits?' '+t.fallbackHits+' decoded hit(s) used immediate fallback.':'')+(t.audioPrep?.native?' '+t.audioPrep.native+' sound(s) used native browser playback.':'')+(t.audioPrep?.stretched?' '+t.audioPrep.stretched+' stretched sound(s) use native pitch preservation.':'')+(t.nativeSources?' External or native media timing is best-effort.':'')+(t.masterFxUsed?' Repeat/reverse FX need recent history; the first cold hit may not repeat.':'')+(t.captureChannels===1?' The browser provided mono tab audio.':'')+' No sample-perfect A/V or hardware latency guarantee.');
   download.click();
  }
  function install(t){
@@ -282,59 +283,71 @@
  function outputVisible(element){
   return !!element&&element.ownerDocument===document&&element.isConnected&&getComputedStyle(element).visibility==='visible'&&element.getBoundingClientRect().height>35;
  }
- function tick(position,missed=0){
-  const t=task;if(!t||t.mode!=='clip'||t.entries||!['armed','recording'].includes(t.phase))return;
-  if(!rangeMatches(t)){cancel('Recording cancelled because the play range, BPM or output changed.');return;}
-  if(t.phase==='armed'){
-   if(position!==t.start)return;
-   if(!t.videoPainted&&!state.blackout){say('Waiting for playable picture. The recorder will start at the next loop.');return;}
-   clearTimeout(t.arm);
-   t.beganOnPicture=t.videoPainted;
-   for(const x of t.encoders){try{x.rec.start();}catch{x.done=true;}}
-   if(t.encoders.every(x=>x.done)){cancel('Your browser could not start this recording.');return;}
-   t.phase='recording';t.steps=0;t.startedAt=performance.now();t.lateTicks=0;
-   // A stalled tab must not silently save a partial take.
-   clipWatchdog(t);
-   buttons();say('Recording steps '+(t.start+1)+'–'+(t.start+t.count)+'…');
-   return;
-  }
-  if(missed){cancel('Playback skipped steps during recording. Retry with Low-load WebM. No partial take saved.');return;}
-  clipWatchdog(t);t.steps+=1;
-  if(t.steps>=t.count)normalFinish(t);
+
+ function captureOwns(t,run){
+  return !!t&&(t.entries?!!run&&run.entries===t.entries&&!run.loop&&!run.audition&&run.total===t.count&&run.pendingSlot==null&&run.pendingInlineSlot==null:!run);
  }
- function clipWatchdog(t){clearTimeout(t.end);t.end=setTimeout(()=>{if(task===t&&t.phase==='recording')cancel('Clip playback stopped advancing. No partial take saved.');},15000);}
- function clipCapturing(){return task?.mode==='clip'&&!task.entries&&task.phase==='recording';}
- function clipLate(missed,lateMs){if(clipCapturing()){task.lateTicks=(task.lateTicks||0)+1;task.lateMs=(task.lateMs||0)+lateMs;}}
- function songArmed(entries){return !!task&&!!task.entries&&task.phase==='armed'&&task.entries===entries&&!state.playing;}
- function songStarting(run){return !!task?.entries&&task.phase==='armed'&&task.entries===run.entries&&run.step===0;}
- function songCapturing(run){return !!task?.entries&&task.phase==='recording'&&task.entries===run.entries;}
- function songLate(missed,lateMs){if(task?.entries&&task.phase==='recording'){task.lateTicks=(task.lateTicks||0)+1;task.lateMs=(task.lateMs||0)+lateMs;}}
- function songWatchdog(t){clearTimeout(t.end);t.end=setTimeout(()=>{if(task===t&&t.phase==='recording')cancel('Arrangement stopped advancing. No partial take saved.');},15000);}
- function songTick(run,missed=0){
-  const t=task;if(!t?.entries||!['armed','recording'].includes(t.phase))return true;
-  if(run.entries!==t.entries||run.loop||run.audition||run.pendingSlot!=null||run.pendingInlineSlot!=null||run.total!==t.count||!rangeMatches(t)){
-   cancel('Export cancelled because the playback target, tempo or output changed. No partial take saved.');return false;
+ function allowsPlay(run){
+  return !task||task.phase==='armed'&&captureOwns(task,run);
+ }
+ function canReserve(run,serial,epoch){
+  const t=task;
+  return !t||t.phase==='recording'&&t.transportEpoch===epoch&&captureOwns(t,run)&&Number.isSafeInteger(serial)&&serial>=0&&serial<t.count;
+ }
+ function beginTransport(run,epoch){
+  const t=task;if(!t)return 0;
+  if(t.phase!=='armed'||!captureOwns(t,run)||t.encoders.some(x=>x.done||x.failed||x.rec.state!=='recording')||
+     (!run&&state.playhead!==t.start)||!rangeMatches(t))return -1;
+  clearTimeout(t.arm);t.phase='recording';t.ownsTransport=true;t.transportEpoch=epoch;
+  t.steps=0;t.lateTicks=0;t.maxLateMs=0;t.fallbackStart=timedWav.diagnostics?.().fallback??0;
+  t.beganOnPicture=t.videoPainted;captureWatchdog(t);buttons();say('Recording one pass · '+t.count+' steps…');
+  // Prearmed encoder and audio context have a shared transport epoch. Give
+  // the existing PCM planner a first deadline inside its reservation horizon.
+  return 90;
+ }
+ function captureWatchdog(t){
+  clearTimeout(t.end);t.end=setTimeout(()=>{if(task===t&&t.phase==='recording')cancel('Capture stopped advancing. No partial take saved.');},15000);
+ }
+ function boundary(run,cursor,missed,now,epoch){
+  const t=task;if(!t)return true;
+  if(t.phase!=='recording')return false;
+  const abort=text=>{cancel(text+' No partial take saved.');return false;};
+  if(t.encoders.some(x=>x.done||x.failed||x.rec.state!=='recording'))return abort('A recording encoder stopped unexpectedly.');
+  if(!captureOwns(t,run)||t.transportEpoch!==epoch||!rangeMatches(t))return abort('The playback target, tempo or output changed.');
+  if(missed||cursor.serial!==t.steps)return abort('A playback step was missed. Retry in Low-load recording.');
+  const late=Math.max(0,now-cursor.due),cap=Math.min(25,Math.max(8,(cursor.duration||15000/t.bpm)/2));
+  if(!Number.isFinite(late)||late>cap)return abort('Playback command arrived too late ('+Math.round(late)+' ms). Retry in Low-load recording.');
+  t.maxLateMs=Math.max(t.maxLateMs,late);if(late>6)t.lateTicks++;
+  if(cursor.serial===t.count){
+   if(groovePending.size||[...timedWav.meterVoices()].some(v=>v.when>synthContext?.currentTime+.003))return abort('A delayed cue extends past the export boundary. Expand the range or reduce lane offsets.');
+   if(!captureSourceRefsMatch(t.playbackTarget))return abort('A source or Sequence pattern changed during capture.');
+   t.musicDuration=cursor.due-t.firstDue;
+   normalFinish(t);
+   // No next-loop hit can be reserved (canReserve) or dispatched (false).
+   // Enter saving before Stop so transport(false) does not discard the file.
+   if(state.playing)stop();
+   return false;
   }
-  if(t.phase==='armed'){
-   if(run.step!==0){cancel('Could not start at the first arrangement step. Try again.');return false;}
-   clearTimeout(t.arm);t.beganOnPicture=t.videoPainted;
-   for(const x of t.encoders){try{x.rec.start();}catch{x.done=true;}}
-   if(t.encoders.every(x=>x.done)){cancel('Your browser could not start this recording.');return false;}
-   t.phase='recording';t.steps=0;t.startedAt=performance.now();t.lateTicks=0;
-   // A real arrangement end boundary stops the encoders; inactivity never saves a partial song.
-   songWatchdog(t);
-   buttons();say('Recording '+t.mode+' · 0 / '+t.count+' steps…');return true;
+  if(cursor.serial>t.count||!cursor.target||cursor.pos!==(run?cursor.serial:t.start+cursor.serial))return abort('The capture left its selected range.');
+  if(!t.steps){
+   t.firstDue=cursor.due;t.firstBoundaryAt=now;t.preRollMs=Math.max(0,now-t.startedAt);
   }
-  if(missed>0){cancel('Unexpected skipped arrangement steps. No partial take saved.');return false;}
-  songWatchdog(t);t.steps=Math.min(run.step,t.count);
-  if(run.step>=run.total){normalFinish(t);return true;}
-  if(t.lastSlot!==run.step&&run.step%4===0){
-   t.lastSlot=run.step;
-   say('Recording '+t.mode+' · '+run.step+' / '+t.count+' steps · '+Math.round(100*run.step/t.count)+'%…'+(t.lateTicks?' Browser is lagging; preserving every step.':''));
-  }
+  t.steps++;
+  captureWatchdog(t);
+  if(t.steps===1||t.steps%4===0)say('Recording · '+t.steps+' / '+t.count+' steps…');
   return true;
  }
- function cancelPending(){if(['permission','armed','recording'].includes(task?.phase))cancel('Recording cancelled when playback stopped.');}
+ // Legacy tick notifications remain read-only observers. boundary owns the
+ // entire one-pass capture before any media/audio step is dispatched.
+ function tick(){return true;}
+ function songTick(){return true;}
+ function clipCapturing(){return task?.mode==='clip'&&!task.entries&&task.phase==='recording';}
+ function songArmed(entries){return !!task&&!!task.entries&&task.phase==='armed'&&task.entries===entries&&!state.playing;}
+ function songStarting(){return false;} // already anchored by beginTransport()
+ function songCapturing(run){return !!task?.entries&&task.phase==='recording'&&task.entries===run?.entries;}
+ function clipLate(){if(clipCapturing())cancel('Clip timing slipped. No partial take saved.');}
+ function songLate(){if(task?.entries&&task.phase==='recording')cancel('Song timing slipped. No partial take saved.');}
+ function cancelPending(){if(['permission','preparing','armed','recording'].includes(task?.phase))cancel('Recording cancelled when playback stopped.');}
  function transport(on){if(!on)cancelPending();}
  // Read a restricted frame before handing the track to MediaRecorder.
  // This video uses the same track (not a clone) and never connects tab audio.
@@ -374,6 +387,92 @@
     size.width>Math.ceil(maxW*1.05+9)||size.height>Math.ceil(maxH*1.05+9))throw Error('Cropping did not remove the rest of the tab.');
   return false;
  }
+
+ function captureGrids(t){
+  return t.entries?t.entries.map(e=>e.set.grid):[state.grid.map(row=>row.slice(t.start,t.start+t.count))];
+ }
+ function audibleCaptureSlots(grids){
+  const out=new Set();
+  for(const grid of grids)for(const [lane,row] of grid.entries()){
+   if(laneSilent(lane))continue;
+   for(const v of row){
+    const note=dryStep(v);
+    if(typeof note!=='string'||!(/^[A-X](?:10|[1-9])?$/.test(note)))continue;
+    const slot=audioLetters.indexOf(note[0]);
+    if(slot>=0&&!soundSuppressed(slot)&&!window.ripperBeatLab?.isGroupMuted?.('backing'))out.add(slot);
+   }
+  }
+  return [...out];
+ }
+ function captureNeedsMasterFx(t,grids){
+  return grids.some(hasFxCues)||(t.entries?t.entries.some(e=>e.set.masterSteps?.some(Boolean)):state.masterSteps.slice(t.start,t.start+t.count).some(Boolean));
+ }
+ function boundedCaptureJob(t,job,ms,label){
+  return new Promise((resolve,reject)=>{
+   let finished=false,timer;
+   const signal=t.controller.signal;
+   function done(ok,value){
+    if(finished)return;finished=true;clearTimeout(timer);signal.removeEventListener('abort',aborted);
+    if(ok)resolve(value);else reject(value instanceof Error?value:Error(label));
+   }
+   function aborted(){done(false,Error('Capture cancelled.'));}
+   if(signal.aborted){aborted();return;}
+   signal.addEventListener('abort',aborted,{once:true});
+   timer=setTimeout(()=>done(false,Error(label)),ms);
+   Promise.resolve(job).then(value=>done(true,value),e=>done(false,e));
+  });
+ }
+ async function prepareCaptureAudio(t){
+  const grids=captureGrids(t),slots=audibleCaptureSlots(grids);
+  const report=await prepareTimedMediaStart(grids,4500,t.controller.signal);
+  if(report.cancelled||t.controller.signal.aborted)throw Error('Capture cancelled.');
+  const issue=report.issues?.find(i=>['failed','pending','stale'].includes(i.status));
+  if(report.failed||report.pending||report.stale)throw Error((issue?'Pad '+issue.slot+': ':'')+(issue?.reason||'A selected sound is not ready.'));
+  t.audioPrep=report;
+  const problems=[];let needsContext=false,nativeCount=0;
+  for(const slot of slots){
+   const label=audioLetters[slot];
+   if(instrumentOn(slot)){
+    needsContext=true;if(!window.Tone)problems.push('Pad '+label+' synth library is not ready.');continue;
+   }
+   if(hardDrumOn(slot)){needsContext=true;continue;}
+   if(state.letterYoutube[slot]){nativeCount++;continue;}
+   const item=stutterItem(slot);
+   if(!item){
+    if(slot<factoryPadCount&&!needsAudioRelink(slot)){needsContext=true;continue;}
+    problems.push('Pad '+label+' is empty or needs its local file relinked.');continue;
+   }
+   if(item.cloudPending||item.el?.error){problems.push('Pad '+label+' media is unavailable.');continue;}
+   if(!stutterBuffer(slot)&&!item.el&&item.labKit==null){problems.push('Pad '+label+' has no playable media.');continue;}
+   if(!stutterBuffer(slot)||state.soundModes[slot]?.stretch)nativeCount++;
+   needsContext=true;
+  }
+  t.nativeSources=nativeCount+(t.playbackTarget.sourceRefs?.video?.length||0);
+  t.masterFxUsed=captureNeedsMasterFx(t,grids);
+  if(t.masterFxUsed)needsContext=true;
+  if(needsContext&&synthContext?.state!=='running') {
+   if(synthContext?.resume)await boundedCaptureJob(t,synthContext.resume(),1800,'Audio engine could not resume.');
+   if(synthContext?.state!=='running')throw Error('Audio engine is not ready. Retry capture.');
+  }
+  if(problems.length)throw Error(problems[0]);
+  if(t.masterFxUsed){
+   loadMasterBuffer();
+   if(!masterBuffer)await boundedCaptureJob(t,masterBufferJob,2500,'Master FX did not initialize in time.');
+   if(!masterBuffer)throw Error('Master FX are unavailable in this browser.');
+  }
+ }
+ async function armCaptureEncoders(t){
+  // Wait for the browser to acknowledge start, not merely rec.state.
+  const encoder=t.encoders[0],rec=encoder.rec;
+  let resolveStart,rejectStart;
+  const started=new Promise((resolve,reject)=>{resolveStart=resolve;rejectStart=reject;});
+  const ready=()=>resolveStart(performance.now()),failed=()=>rejectStart(Error('The browser recorder could not start.'));
+  rec.addEventListener('start',ready,{once:true});rec.addEventListener('error',failed,{once:true});
+  try{
+   rec.start();
+   t.startedAt=await boundedCaptureJob(t,started,3000,'The browser recorder did not acknowledge start.');
+  }finally{rec.removeEventListener('start',ready);rec.removeEventListener('error',failed);}
+ }
  async function askForCapture(mode='clip'){
   if(task){if(task.phase!=='permission'&&task.phase!=='saving')cancel('Recording cancelled.');return;}
   if(!navigator.mediaDevices?.getDisplayMedia||(!window.RestrictionTarget&&!window.CropTarget)||typeof MediaRecorder!=='function'){
@@ -382,19 +481,20 @@
   if(window.ripperPopout?.active()){
    say('Select Return to Ripper in the pop-out before recording so picture and sound are in the same tab.');return;
   }
+  if(transportPreparation)cancelPreparingTransport('');
   const playbackTarget=capturePlaybackTarget(mode);
   if(!playbackTarget){say('Select a playable '+mode+' range before exporting.');return;}
   const entries=playbackTarget.entries;
   if(!entries&&barRun){say('Stop arrangement playback before exporting the Sequence range.');return;}
   const previousView=state.view;
-  if(entries&&state.playing)stop();
+  if(state.playing)stop();
   if(!activeMonitor()||!outputVisible(activeMonitor()))switchView(app.classList.contains('ripper-quick')?'perform':'sequence',true);
   const target=activeMonitor();
   if(!outputVisible(target)){if(state.view!==previousView)switchView(previousView,true);say('Show the Output panel in Layout before recording.');return;}
   if(!videoDecks.some(Boolean)&&![...audioBank,...loopDecks].some(x=>x?.el?.tagName==='VIDEO')&&!(entries?entries.map(e=>e.set.grid):[state.grid]).some(grid=>grid.some(row=>row.some(v=>typeof visualCue==='function'&&visualCue(v))))){if(state.view!==previousView)switchView(previousView,true);say('Load a video into the Output before recording.');return;}
   const [outW,outH]=formats[prefs.format];
   const t={...prefs,outW,outH,phase:'permission',output:target,stream:null,bridge:null,encoders:[],inputGreen:0,videoPainted:false,playableFrames:0,lastSeek:Array(4).fill(-Infinity),pattern:state.pattern,
-   mode,entries,playbackTarget,restoreView:state.view!==previousView?previousView:null,
+   mode,entries,playbackTarget,controller:new AbortController(),restoreView:state.view!==previousView?previousView:null,
    start:playbackTarget.start,count:playbackTarget.count,bpm:getMasterBpm()};
   t.duration=15000/t.bpm*t.count;
   task=t;frameForExport(t);buttons();say('Choose this Ripper tab and turn on tab audio. The picker previews the tab; the saved video includes only Output.');
@@ -419,23 +519,28 @@
    try{t.bridge=await stableStream(t,video);}
    catch{cancel('Could not prepare a stable recording frame. No file was saved.');return;}
    if(task!==t){closeCapture(t);return;}
-   // Prime local decoded audio before arming, not during the captured take.
-   say('Preparing local sounds for recording…');
-   t.audioPrep=await primeLocalRecordingSounds(entries?entries.map(e=>e.set.grid):[state.grid.map(row=>row.slice(t.start,t.start+t.count))]);
-   if(task!==t){closeCapture(t);return;}
-   if(!rangeMatches(t)){cancel('The play range or layout changed while preparing sounds. Start recording again.');return;}
+   // Use the SAME bounded readiness policy as an ordinary Play. A pending
+   // cloud pad is not an empty slot and must not silently disappear in a take.
+   t.phase='preparing';buttons();say('Preparing selected sounds for recording…');
+   try{await prepareCaptureAudio(t);}catch(e){if(task===t)cancel(e.message+' No take saved.');return;}
+   if(task!==t)return;
+   if(!rangeMatches(t)||state.playing||transportPreparation){cancel('Playback target changed while preparing sounds. Start recording again.');return;}
    const primary=t.light?(createEncoder(t,webm)||createEncoder(t,mp4)):(createEncoder(t,mp4)||createEncoder(t,webm));
    if(!primary){cancel('This browser does not support a suitable video encoder.');return;}
    t.encoders=[primary];
    install(t);
    t.stream.getTracks().forEach(track=>track.addEventListener('ended',()=>{if(task===t&&t.phase!=='saving')cancel('Tab sharing ended before the loop finished. No file was saved.');},{once:true}));
-   t.phase='armed';buttons();say(entries?'Starting the selected '+mode+'…':'Waiting for the start of steps '+(t.start+1)+'–'+(t.start+t.count)+'…');
-   t.arm=setTimeout(()=>{if(task===t&&t.phase==='armed')cancel('No playable Output arrived. Start the mix, let the videos load, and try again.');},entries?6500:Math.max(6500,t.duration*2+2200));
+   say('Arming the tab encoder before playback…');
+   try{await armCaptureEncoders(t);}catch(e){if(task===t)cancel(e.message+' No take saved.');return;}
+   if(task!==t)return;
+   if(!rangeMatches(t)||state.playing||transportPreparation){cancel('Playback target changed before capture could begin. No take saved.');return;}
+   t.phase='armed';buttons();
+   t.arm=setTimeout(()=>{if(task===t&&t.phase==='armed')cancel('Capture transport did not start. No take saved.');},3000);
    if(entries){startBarPlayback(t.entries,false,null,true);if(!state.playing||barRun?.entries!==t.entries)cancel('Could not start the selected playback target. No file was saved.');else if(playbackTarget.kind.startsWith('linear'))barRun.linear=true;}
-   else if(!state.playing){state.playhead=t.start;setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();togglePlay(true);}
+   else if(!state.playing){state.playhead=t.start;setStartupMuted(false);liveVfx.armed=true;applyLiveVfx();togglePlay(true);if(!state.playing||t.phase!=='recording')cancel('Could not start the selected playback range. No take saved.');}
   }catch(e){if(task===t)cancel(e.name==='NotAllowedError'?'Tab capture cancelled. Nothing was recorded.':'Could not start tab capture. Try selecting the current Ripper tab with tab audio.');}
  }
  controls.forEach(b=>b.onclick=()=>configure(songControls.has(b)?'song':'clip'));buttons();
- window.ripperRecorder={configure,tick,clipCapturing,clipLate,isCapturing:()=>task?.phase==='recording',songTick,songArmed,songStarting,songCapturing,songLate,transport,cancelPending,isBusy:()=>!!task,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
+ window.ripperRecorder={configure,allowsPlay,beginTransport,canReserve,boundary,tick,clipCapturing,clipLate,isCapturing:()=>task?.phase==='recording',songTick,songArmed,songStarting,songCapturing,songLate,transport,cancelPending,isBusy:()=>!!task,markSeek(index){if(task)task.lastSeek[index]=performance.now();}};
  window.addEventListener('pagehide',()=>{cancel();if(lastURL)URL.revokeObjectURL(lastURL);});
 })();
