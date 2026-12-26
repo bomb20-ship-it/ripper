@@ -631,7 +631,7 @@ dialog:has(#b20Library) .dialog-body{padding:10px 12px}
  </div>
  </div>
 
- <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="alignLanes" title="Per-lane millisecond timing compensation">Align</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
+ <section class="seq"><div class="seq-top"><h2>Step sequencer</h2><button id="ripperCompactToggle" type="button" class="small" aria-pressed="false" title="Compact desktop layout. Click again to restore Normal.">Compact</button><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="alignLanes" title="Per-lane millisecond timing compensation">Align</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
  <section id="inlineSong" aria-label="Song order" class="inline-song">
  <div class="inline-song-tools"><strong>SONG ORDER</strong><button type="button" id="inlinePlaySong">▶ Play song</button><button type="button" id="inlineLoopPattern">Loop pattern</button><button type="button" id="inlineAddPattern" class="primary" title="Add a snapshot of the current play range to the song">+ Current pattern</button><button type="button" id="inlineAddPreset">+ Preset / saved</button><button type="button" id="inlineUpdate" hidden>Update part</button><button type="button" id="inlineCopy" aria-pressed="false" title="Drag to duplicate a pattern as an independent variation without Alt">Drag Copy</button><button type="button" id="inlineBank" aria-expanded="false">Pattern bank</button><button type="button" id="inlineExpand" aria-expanded="false" aria-controls="inlineSongSettings">Song settings ▾</button></div>
  <div id="inlineSongSlots" class="inline-song-slots" role="group" aria-label="Song positions"></div><div id="inlineSongStatus" class="inline-song-status" role="status"></div><div id="inlineSongSettings" hidden>
@@ -645,7 +645,7 @@ dialog:has(#b20Library) .dialog-body{padding:10px 12px}
  <div class="tools"><span class="label" id="videoPaletteLabel">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move or swap a step; Alt still copies">Move</button><button type="button" class="small drag-copy-toggle" id="stepDragCopy" aria-pressed="false" title="Drag a step, selected block, ruler column or loop middle to copy it without Alt. Ctrl-drag moves.">Drag Copy</button><div class="range-edit-controls" role="group" aria-label="Edit selected steps"><button type="button" class="small" id="stepBoxMode" aria-pressed="false" title="Select Range (or Shift-drag): cyan cells show the selected edit block. Drag the ruler to select all lanes in those columns. Does not change the playback loop.">Select Range</button><button type="button" class="small" id="stepCopy" disabled title="Copy selected cells, including empty cells">Copy</button><button type="button" class="small" id="stepPaste" disabled title="Replace destination cells, including empty cells, starting from the selected top-left step">Paste</button><button type="button" class="small danger" id="stepDelete" disabled title="Delete notes in the selected cells only; master FX unchanged · Undo available">Delete</button><span class="range-edit-divider" aria-hidden="true"></span><button type="button" class="small" id="selectWholeLane" title="Select every step in the active lane">Select lane</button><button type="button" class="small danger" id="clearWholeLane" title="Clear every step of the named lane only; retain source, cues, mixer, other lanes and master FX · Undo available">Clear lane</button><span id="stepSelectionStatus" class="tiny muted" aria-live="polite"></span></div><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div id="ripperEditContext" role="status" aria-live="polite" class="ripper-edit-context"></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="64 step sequencer"></div></div>
- <div class="grid-bottom"><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–64</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 64 steps · 4 bars</span></div>
+ <div class="grid-bottom"><div id="ripperCompactTools" role="group" aria-label="Compact grid controls"><label>View <select id="ripperCompactFit" aria-label="Bars visible in sequencer"><option value="1">Fit 1 bar</option><option value="2">Fit 2 bars</option><option value="4">Fit 4 bars</option></select></label><span id="ripperCompactHint" class="tiny muted" aria-live="polite"></span><button type="button" id="ripperCompactDiagnostics" class="small" aria-expanded="false" aria-controls="precisionTimingControls audioTimingCaptureControls">Timing tests ▸</button></div><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–64</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 64 steps · 4 bars</span></div>
  </section></div>
  <div id="performView" class="other-view hidden"><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><section class="card live-note-card" id="liveNoteRecord" aria-label="Live sequencer recording"><div class="live-note-top"><button type="button" class="primary" id="liveNoteRecordButton" aria-pressed="false" title="Restart the active loop with four metronome clicks, then overdub hits">● Record hits</button><div class="live-note-count" id="liveNoteCount" aria-label="Count-in" hidden><span data-beat="1">1</span><span data-beat="2">2</span><span data-beat="3">3</span><span data-beat="4">4</span></div><label>Cue <select id="liveNoteCue" aria-label="Video cue to play"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><span id="liveNoteRecordStatus" role="status" class="muted" aria-live="polite">Record the active loop · 1 bar count-in · existing hits are kept.</span></div><div class="live-note-sounds" id="liveNoteSounds" aria-label="Video, sound and loop performance pads"></div></section><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card"><div class="spread"><h3>Lane pads</h3><span class="muted tiny">Use Shift on marked shortcuts · lane routes in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(64)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
@@ -16115,4 +16115,148 @@ document.addEventListener('DOMContentLoaded',()=>{
 #linearTimeline:has(.lt-layer-grip) .lt-track,#linearTimeline:has(.lt-layer-grip) .lt-rulerlabel{flex-basis:212px;width:212px}
 #linearTimeline:has(.lt-layer-grip) .lt-track{grid-template-columns:12px minmax(0,1fr) 22px 22px 32px 28px}
 #linearTimeline .lt-track .lt-layer-grip{grid-column:6!important;grid-row:1/3}
-</style></body></html>
+</style><style id="ripper-compact-layout">
+#ripperCompactToggle,#ripperCompactTools{display:none}
+@media (min-width:761px) and (hover:hover) and (pointer:fine) {
+ #app.studio-redesign #ripperCompactToggle{display:inline-flex;align-items:center;white-space:nowrap;min-height:26px}
+ #ripperCompactToggle[aria-pressed=true]{border-color:var(--focus);color:var(--focus-ink,var(--focus));background:color-mix(in srgb,var(--focus) 18%,var(--panel))}
+ #app[data-ripper-compact=on]:not([data-clip-scope=on]) #ripperCompactTools{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+ #ripperCompactTools label{display:flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap}
+ #ripperCompactFit{width:auto;padding:3px 4px;min-height:26px;font-size:11px}
+ #ripperCompactHint{white-space:nowrap}
+ /* Preserve existing row height, button hit areas, the real lane width and manual panel dimensions. */
+ #app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]):not(.ripper-practice-simple) #sequenceView #matrix{min-width:var(--ripper-fit-matrix,1100px)!important;width:var(--ripper-fit-matrix,1100px)!important;column-gap:4px;row-gap:2px}
+ #app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #matrix .steps,#app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #matrix .steps-head{column-gap:1px}
+ #app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #matrix .lane{position:sticky;left:0;z-index:10;background:#181c1f;border-right-color:var(--line)}
+ #app.studio-redesign[data-ripper-compact=on] #matrix .lane.selected{background:#323a3f}
+ #app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #matrix .ripper-sticky-ruler>.matrix-heading,#app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #matrix .ripper-sticky-ruler>.rl-loop-caption{position:sticky;left:0;z-index:24;background:var(--panel)}
+ #app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #sequenceView>.seq>.seq-top,#app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #sequenceView>.seq>.tools,#app.studio-redesign[data-ripper-compact=on]:not([data-clip-scope=on]) #sequenceView>.seq>.grid-bottom {padding:3px 5px;gap:4px}
+ #app.studio-redesign[data-ripper-compact=on] #sequenceView>.seq>.seq-top .bar-workflow{padding:2px 3px;gap:3px;flex:1 1 415px}
+ #app.studio-redesign[data-ripper-compact=on] #sequenceView>.seq>.seq-top .pattern-name{margin-left:2px}
+ #app.studio-redesign[data-ripper-compact=on] #sequenceView>.seq>.inline-song{padding:3px 5px;gap:2px}
+ #app.studio-redesign[data-ripper-compact=on] #sequenceView>.seq>.ripper-edit-context{padding:3px 5px}
+ #app.studio-redesign[data-ripper-compact=on] #sequenceView>.seq>.grid-wrap{padding:3px 4px 3px}
+ #app.studio-redesign[data-ripper-compact=on] #matrix .ripper-sticky-ruler{padding-block:1px 2px}
+ #app.studio-redesign[data-ripper-compact=on] #matrix .matrix-heading{height:20px}
+ #app.studio-redesign[data-ripper-compact=on] #matrix .rl-loop-rail.steps-head{height:26px}
+ /* Diagnostics are not part of the production workspace. Don't hide armed captures
+    or completed downloads, even if they are armed via an existing direct workflow. */
+ #app.studio-redesign[data-ripper-compact=on]:not([data-ripper-compact-diagnostics=open]) #precisionTimingControls:not(:has(#armTimingCapture[aria-pressed=true],#saveTimingWav:not([hidden]),#saveTimingJson:not([hidden]))),
+ #app.studio-redesign[data-ripper-compact=on]:not([data-ripper-compact-diagnostics=open]) #audioTimingCaptureControls:not(:has([aria-pressed=true],#saveAudioTimingWav:not([hidden]),#saveAudioTimingJson:not([hidden]))){display:none}
+ #app.studio-redesign[data-ripper-compact=on][data-ripper-compact-overview=on]:not([data-clip-scope=on]) #matrix :is(.step,.step-label,.rseq-bars>div){cursor:zoom-in}
+ #app.studio-redesign[data-ripper-compact=on][data-ripper-compact-overview=on]:not([data-clip-scope=on]) #matrix :is(.step,.step-label){font-size:0!important}
+ #app.studio-redesign[data-ripper-compact=on][data-ripper-compact-overview=on]:not([data-clip-scope=on]) #matrix .step-label[data-label]:nth-child(16n+1){font-size:9px!important}
+}
+@media (min-width:761px) and (max-width:1000px) and (max-height:520px) {
+ #ripperCompactToggle,#ripperCompactTools{display:none!important}
+}
+</style>
+<script id="ripper-compact-navigation">
+(() => {
+ 'use strict';
+ document.addEventListener('DOMContentLoaded',()=>{
+  const by=id=>document.getElementById(id);
+  const app=by('app'),matrix=by('matrix'),wrap=matrix?.closest('.grid-wrap');
+  const toggle=by('ripperCompactToggle'),fit=by('ripperCompactFit'),hint=by('ripperCompactHint'),diagnostics=by('ripperCompactDiagnostics');
+  if(!app||!wrap||!toggle||!fit||!hint||!diagnostics)return;
+  // Exclude the existing touch/landscape renderer, even for a Bluetooth mouse.
+  const touch=matchMedia('(max-width:760px), (max-width:1000px) and (pointer:coarse), (max-width:1000px) and (max-height:520px)');
+  const desktop=matchMedia('(hover:hover) and (pointer:fine)');
+  const storage='ripper.desktop.compact.v1', allowed=new Set(['1','2','4']);
+  let enabled=false,zoom='4',open=false,raf=0,pendingBar=null;
+  try {const saved=JSON.parse(localStorage.getItem(storage)||'{}');enabled=saved.enabled===true;if(allowed.has(saved.zoom))zoom=saved.zoom;open=saved.open===true;} catch {}
+  // Pop-out adopts the original sequencer DOM into another document. Never
+  // apply our compact grid or overview guards to the detached editor.
+  const active=()=>enabled&&matrix.ownerDocument===document&&desktop.matches&&!touch.matches&&app.dataset.clipScope!=='on'&&!app.classList.contains('ripper-practice-simple');
+  const overview=()=>active()&&app.dataset.ripperCompactOverview==='on';
+  // Existing diagnostic fixture URLs use v=audio-calibration-v2. Keep the tests
+  // expanded on those links; a generic Precision link still has the explicit toggle.
+  const params=new URLSearchParams(location.search);
+  if(params.get('timing')==='1'||/(calibrat|diagnostic|timing)/i.test(params.get('v')||''))open=true;
+  const save=()=>{try{localStorage.setItem(storage,JSON.stringify({enabled,zoom,open}));}catch{}};
+  const cellUnit=()=>{const a=matrix.querySelector('[data-label="0"]'),b=matrix.querySelector('[data-label="1"]');return a&&b?b.getBoundingClientRect().left-a.getBoundingClientRect().left:0};
+  const visibleBar=()=>{const unit=cellUnit();return unit>0?Math.max(0,Math.min(3,Math.floor((wrap.scrollLeft+unit*.25)/(unit*16)))):0};
+  const sync=()=>{
+   toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=enabled?'Normal':'Compact';
+   fit.value=zoom;
+   diagnostics.setAttribute('aria-expanded',String(open));diagnostics.textContent=open?'Timing tests ▾':'Timing tests ▸';
+  };
+  function apply(){
+   raf=0;
+   const on=active();
+   if(on){app.dataset.ripperCompact='on';app.dataset.ripperCompactDiagnostics=open?'open':'closed';}
+   else{delete app.dataset.ripperCompact;delete app.dataset.ripperCompactDiagnostics;delete app.dataset.ripperCompactOverview;app.style.removeProperty('--ripper-fit-matrix');}
+   sync();
+   // A compact toggle while hidden is a preference only, never touches the project.
+   if(!wrap.clientWidth||!matrix.offsetWidth)return;
+   if(on){
+    const row=matrix.querySelector('.lane');if(!row)return;
+    const cs=getComputedStyle(wrap),mc=getComputedStyle(matrix);
+    const available=Math.max(1,wrap.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0));
+    const lane=row.offsetWidth, gap=parseFloat(mc.columnGap)||4;
+    const count=16*Number(zoom);
+    const idealPitch=(available-lane-gap+1)/count;let pitch=idealPitch;
+    // At 1 bar, retain click targets. If the panel is too narrow, it scrolls rather than collapsing.
+    if(zoom==='1')pitch=Math.max(16,pitch);
+    else pitch=Math.max(5,pitch);
+    const sized=Math.ceil(lane+gap+64*pitch-1);
+    const next=sized+'px';
+    if(app.style.getPropertyValue('--ripper-fit-matrix')!==next)app.style.setProperty('--ripper-fit-matrix',next);
+    const tiny=zoom!=='1'&&pitch<15;
+    app.dataset.ripperCompactOverview=tiny?'on':'off';
+    const msg=tiny?(idealPitch<5?'Overview · scroll for more, click to edit bar':'Overview · click a step to edit its bar'):zoom==='1'&&available-lane-gap<16*16?'Scroll to edit this bar':'';
+    if(hint.textContent!==msg)hint.textContent=msg;
+   }
+   if(pendingBar!==null){
+    const unit=cellUnit();if(unit>0){wrap.scrollLeft=pendingBar*16*unit;pendingBar=null;}
+   }
+  }
+  function schedule(){if(!raf)raf=requestAnimationFrame(apply)}
+  function setZoom(next,bar=visibleBar()){
+   if(!allowed.has(next))return;
+   pendingBar=bar;zoom=next;save();apply();
+  }
+  toggle.addEventListener('click',()=>{pendingBar=visibleBar();enabled=!enabled;save();apply()});
+  fit.addEventListener('change',()=>setZoom(fit.value));
+  diagnostics.addEventListener('click',()=>{open=!open;save();apply()});
+  // Input guards operate only on tiny overview cells, not the transport, lane M/S, choke, or editor.
+  const target=e=>e.target.closest?.('.step,.step-label,.rl-loop-rail,.rseq-bars>div');
+  const jump=el=>{
+   let col=Number(el.dataset.c??el.dataset.label);
+   if(el.matches('.rseq-bars>div'))col=[...el.parentElement.children].indexOf(el)*16;
+   if(Number.isFinite(col))setZoom('1',Math.min(3,Math.max(0,Math.floor(col/16))));
+  };
+  const consume=e=>{e.preventDefault();e.stopImmediatePropagation()};
+  for(const kind of ['pointerdown','pointermove','pointerup','contextmenu','dblclick']){
+   matrix.addEventListener(kind,e=>{if(overview()&&target(e))consume(e)},true);
+  }
+  matrix.addEventListener('click',e=>{const el=target(e);if(!overview()||!el)return;consume(e);jump(el)},true);
+  matrix.addEventListener('keydown',e=>{const el=target(e);if(!overview()||!el)return;
+   if(e.key===' '||e.key==='Enter'){consume(e);jump(el)}
+   else if(e.key!=='Tab'&&e.key!=='Escape'){consume(e)}
+  },true);
+  // Only watch actual layout changes, not note/playhead styles on each tick.
+  new ResizeObserver(schedule).observe(wrap);
+  new MutationObserver(schedule).observe(matrix,{childList:true,attributes:true,attributeFilter:['class']});
+  new MutationObserver(schedule).observe(app,{attributes:true,attributeFilter:['data-clip-scope','data-studio-view','class']});
+  // Reopen on any non-initial diagnostic message, including unsuccessful arms,
+  // aborted/discarded captures and warnings with no downloadable result.
+  // Auto-reveal isn't written to storage; a user can close it afterward.
+  const statusDefaults=new Map([
+   ['timingCaptureStatus','Synthetic TV-test only · optional'],
+   ['audioTimingCaptureStatus','Choose the matching synthetic C timing fixture.']
+  ]);
+  for(const [id,initial] of statusDefaults){
+   const el=by(id);if(!el)continue;
+   let last=initial;
+   const check=()=>{const msg=el.textContent;if(msg===last)return;last=msg;
+    if(msg&&msg!==initial){open=true;schedule()}
+   };
+   new MutationObserver(check).observe(el,{childList:true,subtree:true,characterData:true});check();
+  }
+  touch.addEventListener?.('change',schedule);desktop.addEventListener?.('change',schedule);
+  apply();
+ },{once:true});
+})();
+</script>
+</body></html>
