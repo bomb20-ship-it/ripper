@@ -1480,7 +1480,68 @@ const instrumentOn=i=>!!state.instruments?.[i];
 const instrumentName=i=>'SYNTH · '+synthPatchLabel(state.instruments[i]);
 const synthSourceOn=i=>instrumentOn(i)||hardDrumOn(i);
 function disableInstrument(i){if(instrumentOn(i)){stopSound(i);state.instruments[i]=null;}}
-let instrumentToneContext=null;
+let instrumentToneContext=null;let instrumentToneRawCtx=null;
+// Disconnected, untriggered graph constructors, owned by a single Play
+// preparation. No synthActive / mixer / media / capture side effects.
+const toneWarmVoices=new Map();let toneWarmOwner=null;
+function clearToneWarmVoices(owner=null){
+ if(owner&&toneWarmOwner!==owner)return;
+ for(const leaf of toneWarmVoices.values())try{leaf.voice?.dispose()}catch{}
+ toneWarmVoices.clear();toneWarmOwner=null;
+}
+function createInstrumentToneVoice(p,preset,ctx){
+ if(!instrumentToneContext||instrumentToneRawCtx!==ctx){instrumentToneContext=new Tone.Context({context:ctx,lookAhead:0,clockSource:'timeout',updateInterval:.02});instrumentToneRawCtx=ctx;}
+ const env={attack:p.attack,decay:p.decay,sustain:p.sustain,release:p.release},o={context:instrumentToneContext,volume:0,envelope:env};
+ switch(preset.engine){
+  case 'membrane':return new Tone.MembraneSynth({...o,pitchDecay:.045,octaves:5,oscillator:{type:p.wave}});
+  case 'noise':return new Tone.NoiseSynth({...o,noise:{type:'white'}});
+  case 'fm':return new Tone.FMSynth({...o,harmonicity:p.ratio,modulationIndex:p.mod,oscillator:{type:p.wave},modulation:{type:'sine'},modulationEnvelope:env});
+  case 'pluck':return null;
+  case 'harmonic':return new Tone.Synth({...o,oscillator:{type:'custom',partials:[1,.5,.3,.2,.13,.08]}});
+  default:return new Tone.Synth({...o,oscillator:{type:p.wave}});
+ }
+}
+function instrumentDriveCurve(p){const d=p.drive/100,k=1+d*15;return hardCurve(x=>(1-d)*x+d*Math.tanh(x*k)/Math.tanh(k));}
+function takeToneWarmVoice(i,lane,p,ctx){
+ const key=lane+':'+i,leaf=toneWarmVoices.get(key);if(!leaf)return null;
+ toneWarmVoices.delete(key);
+ if(leaf.ctx===ctx&&leaf.signature===JSON.stringify(p))return leaf;
+ try{leaf.voice?.dispose()}catch{}return null;
+}
+function preparePrecisionToneVoices(owner){
+ clearToneWarmVoices();
+ const scope=precisionToneScopes(owner.run),ctx=synthContext;
+ if(!scope.allowed.size||!ctx||ctx.state!=='running')return {created:0,cold:false};
+ const cold=!instrumentToneContext||instrumentToneRawCtx!==ctx,started=performance.now(),candidates=[];
+ const start=state.rangeStart,length=state.range,head=state.playhead>=start&&state.playhead<start+length?state.playhead-start:0;
+ // Warm one first-occurrence voice per participating audible lane. Order
+ // earliest first; at most 16 graph constructors / 300ms cooperative budget.
+ for(const [lane,slots] of scope.allowed)if(!laneSilent(lane)){
+  for(let distance=0;distance<length;distance++){
+   const event=precisionToneEvent(state.grid[lane]?.[start+(head+distance)%length]);
+   if(event&&slots.has(event.slot)){candidates.push({lane,slot:event.slot,distance});break;}
+  }
+ }
+ candidates.sort((x,y)=>x.distance-y.distance||x.lane-y.lane);
+ const signature=JSON.stringify([...scope.allowed].map(([lane,slots])=>[lane,laneSilent(lane),[...slots].map(slot=>[slot,scope.signatures.get(slot)])]));
+ toneWarmOwner=owner;
+ try{
+  for(const {lane,slot} of candidates.slice(0,16)){
+   if(owner.controller.signal.aborted){clearToneWarmVoices(owner);return {created:0,cold:false,cancelled:true};}
+   if(toneWarmVoices.size&&performance.now()-started>300)break;
+   const p=state.instruments[slot],preset=instrumentPresets[p.preset],signature=JSON.stringify(p),curve=instrumentDriveCurve(p);
+   const voice=createInstrumentToneVoice(p,preset,ctx);
+   toneWarmVoices.set(lane+':'+slot,{ctx,signature,voice,curve});
+  }
+  return {created:toneWarmVoices.size,cold,signature,ctx};
+ }catch(e){clearToneWarmVoices(owner);console.warn('Tone constructor preflight failed',e);return {created:0,cold:false,failed:true};}
+}
+function preparedToneVoicesCurrent(owner,warm){
+ if(!warm.created)return true;
+ if(toneWarmOwner!==owner||synthContext!==warm.ctx||warm.ctx.state!=='running')return false;
+ const scope=precisionToneScopes(owner.run),signature=JSON.stringify([...scope.allowed].map(([lane,slots])=>[lane,laneSilent(lane),[...slots].map(slot=>[slot,scope.signatures.get(slot)])]));
+ return signature===warm.signature;
+}
 let presetAudition=null;
 function stopPresetAudition(){presetAudition?.stop();presetAudition=null;}
 function playInstrument(i,cue=1,lane=null,velocity=1,piano=null,preview=null,schedule=null){
@@ -1495,23 +1556,15 @@ function playInstrument(i,cue=1,lane=null,velocity=1,piano=null,preview=null,sch
  let voice,filter,drive,gain,lfo,lfoGain,timer,token,pluckSource,ended=false,cutoff=Infinity,naturalEnd=Infinity;
  const cleanup=()=>{if(ended)return;ended=true;clearTimeout(timer);if(token){synthActive.delete(token);if(presetAudition===token)presetAudition=null;}try{voice?.dispose()}catch{}try{pluckSource?.stop()}catch{}try{pluckSource?.disconnect()}catch{}try{lfo?.stop()}catch{}for(const n of [filter,drive,gain,lfo,lfoGain])try{n?.disconnect()}catch{}schedule?.onended?.();};
  try{
-  instrumentToneContext??=new Tone.Context({context:ctx,lookAhead:0,clockSource:'timeout',updateInterval:.02});
   // Keep the regular patch DSP. Scheduled mode is only a different clock.
   const gate=Math.max(.035,Math.min(preview?1.7:Infinity,c.gate*60/(schedule?.bpm??getMasterBpm())));
   let t=schedule?.when??(ctx.currentTime+.008);
   naturalEnd=t+gate+p.release+.3;
   if(schedule&&(!Number.isFinite(t)||t<ctx.currentTime+.002))return;
-  const env={attack:p.attack,decay:p.decay,sustain:p.sustain,release:p.release},o={context:instrumentToneContext,volume:0,envelope:env};
-  switch(preset.engine){
-   case 'membrane':voice=new Tone.MembraneSynth({...o,pitchDecay:.045,octaves:5,oscillator:{type:p.wave}});break;
-   case 'noise':voice=new Tone.NoiseSynth({...o,noise:{type:'white'}});break;
-   case 'fm':voice=new Tone.FMSynth({...o,harmonicity:p.ratio,modulationIndex:p.mod,oscillator:{type:p.wave},modulation:{type:'sine'},modulationEnvelope:env});break;
-   case 'pluck':break;
-   case 'harmonic':voice=new Tone.Synth({...o,oscillator:{type:'custom',partials:[1,.5,.3,.2,.13,.08]}});break;
-   default:voice=new Tone.Synth({...o,oscillator:{type:p.wave}});
-  }
+  const prepared=schedule?takeToneWarmVoice(i,lane,p,ctx):null;
+  voice=prepared?prepared.voice:createInstrumentToneVoice(p,preset,ctx);
   filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=Math.min(ctx.sampleRate*.45,c.cutoff);filter.Q.value=p.q;
-  drive=ctx.createWaveShaper();const d=p.drive/100,k=1+d*15;drive.curve=hardCurve(x=>(1-d)*x+d*Math.tanh(x*k)/Math.tanh(k));drive.oversample='2x';
+  drive=ctx.createWaveShaper();drive.curve=prepared?.curve??instrumentDriveCurve(p);drive.oversample='2x';
   gain=ctx.createGain();const baseGain=hardDb(p.out)*.7*Math.min(1,velocity)*(preview?.8:1);gain.gain.value=baseGain;
   if(voice)voice.connect(filter);filter.connect(drive).connect(gain).connect(preview?synthMix:synthChannelFxInput(i));
   if(p.lfo>0&&p.depth>0){lfo=ctx.createOscillator();lfoGain=ctx.createGain();lfo.frequency.value=p.lfo;lfoGain.gain.value=Math.min(c.cutoff-40, c.cutoff*p.depth*.8);lfo.connect(lfoGain).connect(filter.frequency);if(schedule)lfo.start(t);else lfo.start();}
@@ -4943,6 +4996,10 @@ const precisionFactory=(()=>{
   if(curves.size>=96)curves.delete(curves.keys().next().value);
   curves.set(key,c);return c;
  }
+ // Narrow high-frequency fix: sample-aligned starts prevent Chromium's
+ // fractional onset interpolation from inventing periodic velocity changes.
+ // The ideal ledger deadline remains unchanged for transport/receipt logic.
+ function frameTime(ctx,when){return Math.round(when*ctx.sampleRate)/ctx.sampleRate;}
  function build(ctx,hit,when){
   const f=hit.factoryVoice,gain=ctx.createGain(),dest=synthChannelFxInput(hit.slot);
   if(f.kind==='hardDrum'){
@@ -4950,18 +5007,18 @@ const precisionFactory=(()=>{
    // gain; velocity belongs in the hard-drum envelope (before saturation).
    gain.gain.value=1;gain.connect(dest);
    const graph=hardDrumGraph(ctx,f.patch,hit.buffer,gain,hit.velocity,when,curvesFor(f.patch));
-   return {node:graph.src,gain,nodes:graph.nodes,naturalEnd:when+graph.duration+.01,gainInVoice:true};
+   return {node:graph.src,gain,nodes:graph.nodes,naturalEnd:frameTime(ctx,when+graph.duration+.01),gainInVoice:true};
   }
   const node=ctx.createBufferSource();node.buffer=hit.buffer;gain.gain.value=hit.velocity;
   node.connect(gain);gain.connect(dest);
-  return {node,gain,nodes:[],naturalEnd:when+hit.buffer.duration-hit.offset,gainInVoice:false};
+  return {node,gain,nodes:[],naturalEnd:frameTime(ctx,when+hit.buffer.duration-hit.offset),gainInVoice:false};
  }
  function current(hit){
   const f=enabled()?descriptor(hit.slot):null;
   return !!f&&f.kind===hit.factoryVoice.kind&&f.item===hit.factoryVoice.item&&f.buffer===hit.buffer;
  }
  function dispose(v){try{v.node.disconnect();}catch{}try{v.gain.disconnect();}catch{}for(const n of v.nodes||[])try{n.disconnect();}catch{}}
- return {enabled,descriptor,scope,source,build,current,dispose,status};
+ return {enabled,descriptor,scope,source,build,current,dispose,status,frameTime};
 })();
 
 // Tone precision uses the existing deadline ledger — not Tone.Transport.
@@ -5037,9 +5094,9 @@ const timedWav=(()=>{
    const row=byLane.get(v.lane)||[];row.push(v);byLane.set(v.lane,row);
   }
   for(const row of byLane.values()){
-   row.sort((a,b)=>a.when-b.when||a.serial-b.serial);
+   row.sort((a,b)=>a.audioWhen-b.audioWhen||a.serial-b.serial);
    for(let i=0;i<row.length;i++){
-    const v=row[i],next=row[i+1],stop=Math.min(v.naturalEnd,next?.when??Infinity);
+    const v=row[i],next=row[i+1],stop=Math.min(v.naturalEnd,next?.audioWhen??Infinity);
     if(Math.abs(stop-v.cutoff)<.000001||v.cutoff<=horizon()||stop<=now)continue;
     try{v.node.stop(stop);v.cutoff=stop;stats.factoryCutoffs++}catch{}
    }
@@ -5136,7 +5193,7 @@ const timedWav=(()=>{
   const cause=keep&&Number.isInteger(keep.serial)?{serial:keep.serial,epoch:keep.epoch}:causeFor(),cutoff=keep?keep.when:synthContext?.currentTime;
   if(!Number.isFinite(cutoff))return;
   for(const v of [...voices])if(!v.nativeVideo&&!(v.scheduledInstrument&&keep?.scheduledInstrument)&&v!==keep&&v.lane===lane&&(cause?beforeCause(v,cause,!keep):(keep?v.when<cutoff:v.when<=cutoff))){
-   if(keep?.factoryVoice&&v.factoryVoice&&v.cutoff<=keep.when)continue;
+   if(keep?.factoryVoice&&v.factoryVoice&&v.cutoff<=keep.audioWhen)continue;
    stopVoice(v,true);
   }
  }
@@ -5265,17 +5322,19 @@ const timedWav=(()=>{
      Object.assign(v,{node:token,gain:token.gain,naturalEnd:token.naturalEnd});
      voices.add(v);queued.set(key,v);stats.reserved++;stats.toneReserved++;continue;
     }
+    const audioWhen=hit.factoryVoice?precisionFactory.frameTime(c,shifted):shifted;
+    if(hit.factoryVoice&&audioWhen<c.currentTime+.003)continue;
     let node,gain,graph=null;
     if(hit.factoryVoice){
-     try{graph=precisionFactory.build(c,hit,shifted);({node,gain}=graph);}catch(e){stats.factoryBuildFailures++;continue;}
-     if(shifted<c.currentTime+.003){precisionFactory.dispose(graph);stats.factoryBuildFailures++;continue;}
+     try{graph=precisionFactory.build(c,hit,audioWhen);({node,gain}=graph);}catch(e){stats.factoryBuildFailures++;continue;}
+     if(audioWhen<c.currentTime+.003){precisionFactory.dispose(graph);stats.factoryBuildFailures++;continue;}
     }else{
      node=c.createBufferSource();gain=c.createGain();node.buffer=hit.buffer;node.loop=hit.loop;gain.gain.value=hit.vol;
      node.connect(gain);gain.connect(bufferedChannelFxInput(hit.slot,masterFx?.input||synthAnalyser));
     }
-    const v={...hit,...graph,node,gain,pos,due,key,when:shifted,serial,epoch:clockEpoch,status:'reserved'};
+    const v={...hit,...graph,node,gain,pos,due,key,when:shifted,...(hit.factoryVoice?{audioWhen}:{}),serial,epoch:clockEpoch,status:'reserved'};
     node.onended=()=>{voices.delete(v);if(v.factoryVoice)precisionFactory.dispose(v);else{node.disconnect();gain.disconnect();}};
-    node.start(shifted,hit.offset);if(hit.nativeVideo)v.naturalEnd=shifted+Math.max(0,hit.buffer.duration-hit.offset);
+    node.start(audioWhen,hit.offset);if(hit.nativeVideo)v.naturalEnd=shifted+Math.max(0,hit.buffer.duration-hit.offset);
     if(hit.factoryVoice){v.cutoff=v.naturalEnd;if(hit.factoryVoice.kind==='hardDrum')node.stop(v.naturalEnd);stats.factoryReserved++;}
     voices.add(v);queued.set(key,v);stats.reserved++;
    }
@@ -5585,7 +5644,7 @@ function transportPlayGrids(run=barRun){
 }
 function clearTransportPreparation(owner,abort=false){
  if(transportPreparation!==owner)return false;
- transportPreparation=null;if(abort)owner.controller.abort();
+ transportPreparation=null;if(abort){owner.controller.abort();clearToneWarmVoices(owner);}
  $('play').textContent='▶ Play';$('play').removeAttribute('aria-busy');
  return true;
 }
@@ -5618,7 +5677,7 @@ function prepareTransportPlay(){
  $('play').textContent='Loading sounds… Cancel';$('play').setAttribute('aria-busy','true');
  const fail=reason=>{
   if(!clearTransportPreparation(owner))return;
-  if(barRun===owner.run)endBarRun();toast(reason);
+  clearToneWarmVoices(owner);if(barRun===owner.run)endBarRun();toast(reason);
  };
  // A synth-only Pattern has no file decode jobs. Resume its audio clock
  // explicitly before committing the first occurrence, rather than starting
@@ -5638,9 +5697,10 @@ function prepareTransportPlay(){
    return await Promise.race([waking,ended]);
   }catch{return false;}finally{clearTimeout(timeout);if(abort)owner.controller.signal.removeEventListener('abort',abort);}
  };
- Promise.all([prepareTimedMediaStart(grids,2500,owner.controller.signal),typeof precisionAV!=='undefined'?precisionAV.prepare(owner.controller.signal):null,resumeClock()]).then(([report,_av,audioReady])=>{
+ Promise.all([prepareTimedMediaStart(grids,2500,owner.controller.signal),typeof precisionAV!=='undefined'?precisionAV.prepare(owner.controller.signal):null,resumeClock() ]).then(async ([report,_av,audioReady])=>{
   if(transportPreparation!==owner)return;
-  if(report.cancelled||window.ripperRecorder?.isBusy?.()||state.playing||state.grid!==owner.grid||barRun!==owner.run||(barRun?.step??state.playhead)!==owner.position||state.rangeStart!==owner.rangeStart||state.range!==owner.range||JSON.stringify(transportPlayGrids())!==owner.fingerprint||(owner.mediaFingerprint!=null&&typeof timedMediaReadinessFingerprint==='function'&&timedMediaReadinessFingerprint(transportPlayGrids())!==owner.mediaFingerprint)){
+  const targetChanged=()=>report.cancelled||window.ripperRecorder?.isBusy?.()||state.playing||state.grid!==owner.grid||barRun!==owner.run||(barRun?.step??state.playhead)!==owner.position||state.rangeStart!==owner.rangeStart||state.range!==owner.range||JSON.stringify(transportPlayGrids())!==owner.fingerprint||(owner.mediaFingerprint!=null&&typeof timedMediaReadinessFingerprint==='function'&&timedMediaReadinessFingerprint(transportPlayGrids())!==owner.mediaFingerprint);
+  if(targetChanged()){
    fail('Playback target changed while loading. Press Play again.');return;
   }
   if(report.pending||report.failed||report.stale){
@@ -5648,6 +5708,14 @@ function prepareTransportPlay(){
    fail((issue?'Pad '+issue.slot+': ':'')+(issue?.reason||'A sound is not ready. Retry Play.'));return;
   }
   if(audioReady===false||!report.contextReady&&(report.ready||report.native)){fail('Audio engine is not ready. Press Play again.');return;}
+  // Measure no musical time during cold Tone initialization. Prepare the
+  // exact first eligible voices off-route, then permit the audio thread to
+  // initialize before defining clockDue and the occurrence epoch.
+  const warm=preparePrecisionToneVoices(owner);
+  if(warm.failed){fail('Synth preparation failed. Retry Play.');return;}
+  if(warm.created&&warm.cold)await new Promise(resolve=>setTimeout(resolve,20));
+  if(transportPreparation!==owner){clearToneWarmVoices(owner);return;}
+  if(warm.cancelled||targetChanged()||!preparedToneVoicesCurrent(owner,warm)){fail('Playback target changed while loading. Press Play again.');return;}
   if(!clearTransportPreparation(owner))return;
   commitTransportPlay();
   if(report.native)toast(report.native+' sound'+(report.native===1?' uses':'s use')+' browser playback; timing may be less precise.');
@@ -9614,7 +9682,7 @@ function playSynth(i,offset=0,preview=false,lane=null,velocity=1){
  src.start(0,Math.min(offset,Math.max(0,src.buffer.duration-.012)));if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);
 }
 function stopSynth(){
- timedWav.stopScheduledInstruments();
+ clearToneWarmVoices();timedWav.stopScheduledInstruments();
  clearChannelFxGraphs();
  for(const i of stutterActive.keys())cancelStutter(i);
  for(const el of synthSoundFiles)if(el){el.onloadedmetadata=null;el.pause();}
