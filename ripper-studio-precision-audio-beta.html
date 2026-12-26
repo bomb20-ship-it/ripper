@@ -4645,7 +4645,7 @@ if(typeof window!=='undefined')window.ripperTimingCapture=(()=>{
    if(reason||P.signature(snap)!==s.signature||sourceInfo().item!==s.item||!anchor||serial!==0||s.ctx!==synthContext||s.master!==masterOutput){
     abort('Timing capture not started · '+(reason||'unexpected playback start'));return;
    }
-   const rate=s.ctx.sampleRate,start=Math.round((anchor.time+(due-anchor.wall)/1000)*rate),frames=D.expectedFrames(s.bpm,COUNT,rate,start),capStart=start-Math.round(.020*rate),end=frames.at(-1)+Math.round((15/s.bpm*.75+.045)*rate);
+   const rate=s.ctx.sampleRate,start=Math.round((anchor.time+(due-anchor.wall)/1000)*rate),frames=D.expectedFrames(s.bpm,COUNT,rate,start),capStart=start-Math.round(.020*rate),end=frames.at(-1)+Math.floor(Math.min(.080,15/s.bpm*.85)*rate);
    if(capStart<=Math.ceil((s.ctx.currentTime+.008)*rate)){abort('Timing capture not started · reference arm lead expired');return}
    s.phase='capture';s.epoch=epoch;s.firstFrame=start;s.anchor={...anchor};s.firstDue=due;s.capStart=capStart;s.before=timedWav.diagnostics();clearTimeout(s.armTimeout);
    const job=s.probe.record(capStart,end);
@@ -4663,7 +4663,7 @@ if(typeof window!=='undefined')window.ripperTimingCapture=(()=>{
     session=null;cleanup(s);
     // Run the audit after disconnecting; no extra sampling or route changes.
     try{
-     const result=D.analyzeCapture(pcm.left,pcm.right,pcm.rate,{bpm:s.bpm,count:COUNT,firstExpectedFrame:s.firstFrame-pcm.startFrame,latencyHintMs:45,discontinuities:pcm.discontinuities,profile:{actualRipper:true,source:'bundled TV-sync cue 1 ≤1 ms',path:'V1 precise PCM, post master',epoch:s.epoch}});
+     const result=D.analyzeCapture(pcm.left,pcm.right,pcm.rate,{bpm:s.bpm,count:COUNT,firstExpectedFrame:s.firstFrame-pcm.startFrame,latencyHintMs:0,discontinuities:pcm.discontinuities,profile:{actualRipper:true,source:'bundled TV-sync cue 1 ≤1 ms',path:'V1 precise PCM, post master',epoch:s.epoch}});
      completed={pcm,result,metadata:{firstAbsoluteFrame:s.firstFrame,captureStartFrame:s.capStart,anchor:s.anchor,firstDue:s.firstDue,transportCounterDelta:stats,precisionStatus:precisionAV.status(),baseLatency:s.ctx.baseLatency??null,outputLatency:s.ctx.outputLatency??null}};
      exports(true);say('Timing capture complete · '+(result.gate.pass?'meets proposed PCM gate':'review PCM timing metrics')+' · Save WAV / JSON.');
     }catch(e){pcm.left.fill(0);pcm.right.fill(0);completed=null;exports(false);say('Timing capture discarded · analysis failed. No PCM retained.');}
