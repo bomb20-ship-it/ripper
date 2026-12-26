@@ -588,7 +588,19 @@ dialog:has(#b20Library) .dialog-body{padding:10px 12px}
 }
 
 body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on]) #studioScrollRail{display:none!important;pointer-events:none!important}
-</style></head>
+</style><style id="ripper-cue-preview-thumbnails">
+.cue-points.cue-preview-grid,#cues.cue-preview-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.cue-preview-grid button{min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr);justify-items:center;gap:3px;padding:4px 3px!important;overflow:hidden}
+.cue-preview-num{font:700 10px var(--mono);line-height:1;text-align:center;pointer-events:none}
+.cue-preview-tile{width:100%;min-width:0;display:flex;align-items:center;justify-content:center;min-height:18px;padding:2px;overflow:hidden;text-align:center;font:10px/1.1 var(--mono);background:#101416;color:#dce7ea;border:1px solid #ffffff15;border-radius:2px;pointer-events:none}
+.cue-preview-grid.cue-preview-visual .cue-preview-tile{height:clamp(28px,4.4vh,46px)}
+.cue-preview-tile img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.cue-preview-grid button.active .cue-preview-tile{border-color:currentColor}
+.cue-preview-text{white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cue-preview-empty{color:#8c9ca3;font-size:9px}
+.cue-preview-text[hidden]{display:none!important}
+</style>
+</head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -1763,6 +1775,7 @@ function renderInstrumentCue(i){
  const p=state.instruments[i],letter=audioLetters[i],panel=$('laneAudioCuePanel'),cue=Math.max(1,Math.min(8,state.segment||1)),c=p.cues[cue-1];
  $('cueCard').style.setProperty('--deck',soundColor(letter));$('cueSource').textContent=letter;$('cueSource').style.color=soundColor(letter);$('cueTitle').textContent=instrumentName(i);
  panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,n)=>'<button class="'+(cue===n+1?'active':'')+'" data-modcue="'+(n+1)+'">'+(n+1)+'</button>').join('')+'</div><p class="tiny muted">MIDI '+c.note+' · '+c.cutoff+' Hz · '+c.gate+' beats</p><div class="row"><button id="instrumentCuePlay">▶ Audition</button><button class="primary" id="instrumentCueEdit">Edit instrument</button><button id="instrumentCueFx">Channel FX</button></div>'+cueVolumeField('audio',i,cue);
+ ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-modcue',n=>({label:pianoNoteName(p.cues[n-1].note)}));
  panel.querySelectorAll('[data-modcue]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.modcue));
  $('instrumentCuePlay').onclick=()=>previewAudio(i,cue);$('instrumentCueEdit').onclick=()=>openInstruments(i,cue);$('instrumentCueFx').onclick=()=>openSynthChannelFx(i);bindCueVolume(panel,'audio',i,cue,()=>{});
 }
@@ -2517,6 +2530,7 @@ function renderVisualFxLaneCue(){
  const lane=state.lane,cue=editorVisualFx()||1,panel=$('laneAudioCuePanel'),model=geometryDescriptor(cue);
  $('cueCard').style.setProperty('--deck','#d6acf7');$('cueSource').textContent='VFX';$('cueSource').style.color='#d6acf7';$('cueTitle').textContent='2D / 3D FX instrument · pad '+laneKeys[lane];
  panel.innerHTML='<div class="cue-points visual-fx-picks">'+visualFxNames.map((name,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(geometryDescriptor(i+1)?'marked':'')+'" data-visual-fx-paint="'+(i+1)+'" title="'+catalogEscape(visualFxName(i+1))+'">'+(i+1)+' · '+catalogEscape(visualFxName(i+1))+'</button>').join('')+'</div><p class="tiny muted">Each step holds the selected effect. ASCII transforms native video; CRT/VHS and geometry overlay it. Consecutive hits continue the motion.</p><div class="row" style="flex-wrap:wrap"><button type="button" id="visualFxPreview" class="small">▶ Preview cue '+cue+'</button><button type="button" id="visualFxImport" class="small">Import SVG / OBJ…</button><input id="visualFxFile" type="file" accept=".svg,.obj,image/svg+xml,text/plain" hidden>'+ (model?'<button type="button" id="visualFxRevert" class="small">Restore '+catalogEscape(visualFxNames[cue-1])+'</button>':'')+'</div>'+(model?'<div class="cue-detail-row"><span class="tiny muted">'+model.kind.toUpperCase()+' · '+model.vertices.length+' vertices / '+model.edges.length+' edges</span><label>Motion <select id="visualFxMotion"><option value="rotate">Rotate</option><option value="pulse">Pulse</option><option value="orbit">Orbit</option></select></label></div>':'')+'<p class="tiny muted">Local vector outlines and wireframe models only. SVG paths/shapes and OBJ vertices/faces/lines; no images, fonts, materials or embedded code. 64 KB file, 128 vertices / 192 edges per cue. Geometry is saved in songs and share links.</p>';
+ ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-visual-fx-paint',n=>({label:visualFxName(n)}),true);
  panel.querySelectorAll('[data-visual-fx-paint]').forEach(b=>b.onclick=()=>setPaint('VX'+b.dataset.visualFxPaint));
  $('visualFxPreview').onclick=()=>previewVisualFx(lane,cue);
  const asciiToggle=document.createElement('button');asciiToggle.type='button';asciiToggle.textContent=state.asciiCues[cue-1]?'Use geometric effect for cue '+cue:'Use ASCII video for cue '+cue;asciiToggle.setAttribute('aria-pressed',String(state.asciiCues[cue-1]));asciiToggle.onclick=()=>{checkpoint();state.asciiCues[cue-1]=!state.asciiCues[cue-1];if(state.asciiCues[cue-1])state.retroCues[cue-1]='none';renderAll();window.ripperDraft?.changed();};panel.append(asciiToggle);
@@ -2610,10 +2624,39 @@ function attachLocalCueImage(n,file,fit='contain'){
  if(localCueImages.size>32){const first=localCueImages.keys().next().value;URL.revokeObjectURL(localCueImages.get(first).url);localCueImages.delete(first)}
  putImageCue(n,{kind:'file',id,name:file.name.slice(0,180),fit});return true;
 }
+// Cue cards are display-only: do not seek, create media players or call preview playback.
+function ripperCuePreviewTiles(root,attribute,describe,visual=false){
+ if(!root)return;
+ root.classList.add('cue-preview-grid');root.classList.toggle('cue-preview-visual',visual);
+ root.querySelectorAll('['+attribute+']').forEach(button=>{
+  const n=Number(button.getAttribute(attribute)),d=describe(n)||{},label=d.label??'Empty';
+  const num=document.createElement('span');num.className='cue-preview-num';num.textContent=String(n).padStart(2,'0');
+  const tile=document.createElement('span');tile.className='cue-preview-tile';
+  const caption=document.createElement('span');caption.className='cue-preview-text'+(d.empty?' cue-preview-empty':'');caption.textContent=label;
+  tile.append(caption);
+  if(d.src){
+   const img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+   img.style.objectFit=d.fit==='cover'?'cover':'contain';caption.hidden=true;
+   img.onerror=()=>{img.remove();caption.hidden=false;caption.textContent='Unavailable';caption.classList.add('cue-preview-empty');};
+   img.src=d.src;tile.append(img);
+  }
+  button.replaceChildren(num,tile);button.setAttribute('aria-label','Cue '+n+' · '+label);
+ });
+}
+function ripperCueImageTile(n){
+ const d=imageDescriptor(n),src=imageSrc(d),animal=animalCueIndex(d);
+ return {src:src||null,fit:d?.fit,label:!d?'Empty':d.kind==='file'&&!src?'Relink':animal>=0?animalCueNames[animal]:d.kind==='file'?d.name:'Image '+n,empty:!src};
+}
+function ripperCueTimeTile(t,known=true){
+ return {label:known&&Number.isFinite(t)?(t<60?t.toFixed(2)+'s':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')):'—',empty:!known};
+}
+function ripperCueTextTile(n){const val=state.textCues[n-1]||'';return {label:val||'Empty',empty:!val};}
+
 function renderImageLaneCue(){
  const lane=state.lane,n=editorImage()||1,panel=$('laneAudioCuePanel'),d=imageDescriptor(n),fit=d?.fit||'contain';
  $('cueCard').style.setProperty('--deck','#bce9ff');$('cueSource').textContent='IMG';$('cueSource').style.color='#bce9ff';$('cueTitle').textContent='Image instrument · pad '+laneKeys[lane];
  panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(n===i+1?'active ':'')+(state.imageCues[i]?'marked':'')+'" data-image-paint="'+(i+1)+'" title="Drop a local image here · '+catalogEscape(animalCueIndex(state.imageCues[i])>=0?animalCueNames[animalCueIndex(state.imageCues[i])]:'Image cue '+(i+1))+'">'+(i+1)+'</button>').join('')+'</div><p class="tiny muted">8 image cues. Drop a local image on cue 1–8, the box below, or the IMG lane. Paint consecutive steps to hold it.</p>'+ (animalCueIndex(d)>=0?'<p><strong>'+animalCueNames[animalCueIndex(d)]+'</strong> · reusable example</p>':'')+'<div class="cue-detail-row"><button type="button" id="animalCueLoad">Load 8 animal examples</button><button type="button" id="tvCardLoad">TV test card</button><a href="ripper-beta-image-credits.txt" target="_blank" rel="noopener">Photo credits</a></div><label>Image URL <input id="imageCueURL" maxlength="2048" placeholder="https://…" value="'+catalogEscape(d?.kind==='url'?d.url:'')+'"></label><div class="cue-detail-row"><button type="button" id="imageCueSet">Set URL</button><button type="button" id="imageCuePreview">▷ Preview cue '+n+'</button><button type="button" id="imageCueClear">Clear</button></div><div id="imageCueDrop" tabindex="0" role="button" title="Drop a file, or click to choose" style="border:1px dashed #7ab8ca;padding:10px;margin:6px 0;cursor:pointer">'+(d?.kind==='file'?catalogEscape(d.name)+(imageSrc(d)?' · local':' · relink required'):'Drop JPG, PNG, GIF or WebP here · or click to choose')+'</div><input hidden type="file" id="imageCueFile" accept="image/*"><label>Scale <select id="imageCueFit"><option value="contain">Fit whole image</option><option value="cover">Fill / crop</option></select></label><p class="tiny muted">Public URL cues travel with shared remixes; don’t paste private or signed links. Local images need relinking after reload. Some sites block direct display or canvas export.</p>';
+ ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-image-paint',ripperCueImageTile,true);
  panel.querySelectorAll('[data-image-paint]').forEach(b=>b.onclick=()=>setPaint('IM'+b.dataset.imagePaint));
  const url=$('imageCueURL'),select=$('imageCueFit'),drop=$('imageCueDrop'),file=$('imageCueFile');select.value=fit;
  $('animalCueLoad').onclick=()=>{if(state.imageCues.some((x,i)=>x&&animalCueIndex(x)!==i)&&!confirmInEditor('Replace all eight image cues with animal examples?'))return;checkpoint();state.imageCues=defaultAnimalCues();prepareImageCues();refreshImageCue();renderCue();renderInspector();window.ripperDraft?.changed();};
@@ -2745,12 +2788,13 @@ function renderTextLaneCue(){
  const lane=state.lane, cue=editorText()||1,panel=$('laneAudioCuePanel');
  $('cueCard').style.setProperty('--deck','#e8f5a1');$('cueSource').textContent='TXT';$('cueSource').style.color='#e8f5a1';$('cueTitle').textContent='Text instrument · pad '+laneKeys[lane];
  panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+'" data-text-paint="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div><p class="tiny muted">8 text cues · 48 characters each · up to 2 lines. Paint consecutive steps to hold a title.</p><div class="text-cue-list">'+Array.from({length:8},(_,i)=>textCueInput(i+1)).join('')+'</div><button type="button" id="textCuePreview" class="small">▶ Preview cue '+cue+'</button>';
+ ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-text-paint',ripperCueTextTile,true);
  panel.querySelectorAll('[data-text-paint]').forEach(b=>b.onclick=()=>setPaint('TX'+b.dataset.textPaint));
  panel.querySelectorAll('[data-text-cue]').forEach(b=>{
   let began=false;
   const saveText=()=>{const v=b.value.replace(/[\r\t]/g,' ').split('\n').slice(0,2).join('\n').slice(0,TEXT_LIMIT);if(b.value!==v)b.value=v;
    const i=+b.dataset.textCue-1;if(state.textCues[i]===v)return;if(!began){checkpoint();began=true;}
-   state.textCues[i]=v;refreshTextCue();window.ripperDraft?.changed();updateUndo();};
+   state.textCues[i]=v;ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-text-paint',ripperCueTextTile,true);refreshTextCue();window.ripperDraft?.changed();updateUndo();};
   b.oninput=saveText;b.onchange=saveText;b.onblur=()=>{began=false;};
  });
  panel.querySelectorAll('[data-text-alpha]').forEach(b=>{b.onpointerdown=()=>checkpoint();b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))checkpoint()};b.oninput=()=>{const i=+b.dataset.textAlpha-1;state.textOpacity[i]=+b.value;panel.querySelector('[data-text-alpha-value="'+(i+1)+'"]').textContent=b.value+'%';refreshTextCue();window.ripperDraft?.changed();};});
@@ -3643,6 +3687,7 @@ function renderAudioLaneCue(letter){
  panel.innerHTML='<div class="cue-points">'+Array.from({length:visibleCueCount},(_,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(state.audioCues[slot][i]?'marked':'')+'" data-lac="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+
  '<div class="timeline" id="laneAudioTimeline" title="Click to set the current sound cue" '+(!duration?'aria-disabled="true"':'')+'><div class="time-marker" style="left:'+(duration?100*value/duration:0)+'%"></div>'+state.audioCues[slot].slice(0,visibleCueCount).map((t,i)=>t&&duration?'<span class="lane-audio-tick" style="left:'+(100*t/duration)+'%" title="Cue '+(i+1)+'"></span>':'').join('')+'</div>'+
  '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneBreakLab">Break slicer</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
+ ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-lac',n=>ripperCueTimeTile(state.audioCues[slot][n-1]||0,Boolean(duration)));
  const autoPreview=target=>{if($('cuePreviewEnabled').checked)previewAudio(slot,target);};
  const set=v=>{if(!duration||!Number.isFinite(v))return;checkpoint();state.audioCues[slot][cue-1]=clampAudioCue(v,duration);renderAudioLaneCue(letter);autoPreview(cue);};
  const copyButton=document.createElement('button');copyButton.type='button';copyButton.className='small drag-copy-toggle';copyButton.textContent='Drag Copy';copyButton.title='Copy a numbered sound cue onto another cue';copyButton.setAttribute('aria-pressed',String(inlineSoundCueCopy));panel.querySelector('.cue-detail-row').append(copyButton);bindDragCopyToggle(copyButton,on=>inlineSoundCueCopy=on);
@@ -3700,6 +3745,7 @@ function renderCue(){
    const sourceStart=duration&&editorCueIsPlaceholder(lane,n,c,entry,letter);
    return '<button '+(!duration?'disabled ':'')+'class="'+(custom?'marked ':'')+(state.segment===n?'active':'')+'" data-cue="'+n+'" aria-label="'+(sourceStart?'Source start, no saved cue':'Cue '+n+(duration?' at '+c.toFixed(3)+' seconds':''))+'" title="'+(duration?(sourceStart?'Source start. Click the timeline to save a cue.':c.toFixed(3)+' seconds'):'No video loaded')+'">'+String(n).padStart(2,'0')+'</button>';
  }).join('');
+ ripperCuePreviewTiles($('cues'),'data-cue',n=>ripperCueTimeTile(editorCuePosition(lane,n,duration,entry,letter),Boolean(duration)));
  $('cues').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.segment=+b.dataset.cue;setPaint(letter?letter.letter+state.segment:String(state.segment),!letter);renderCue();previewSelectedCue();});
  bindCueSlotCopy($('cues'),'data-cue',()=>$('cueDragCopy'),(from,to)=>{if(state.lane!==lane||state.assign[lane]!==index||editorLetterVideo()?.slot!==letter?.slot)return;if(!(letter?copySoundCue(letter.slot,from,to):copyVideoCue(lane,from,to,duration,entry?.start||0)))return;setPaint(letter?letter.letter+to:String(to),!letter);previewSelectedCue();toast('Copied video cue '+from+' to '+to);});
  const ticks=Array.from({length:visibleCueCount},(_,i)=>{
@@ -9551,6 +9597,7 @@ function renderLetterYTCues(slot){
  const cue=Math.max(1,Math.min(8,state.segment||1)),panel=$('laneAudioCuePanel'),letter=audioLetters[slot],ref=state.letterYoutube[slot];
  $('cueCard').style.setProperty('--deck',soundColor(letter));$('cueSource').textContent=letter;$('cueSource').style.color=soundColor(letter);$('cueTitle').textContent='YouTube · '+ref.id;
  panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(cue===i+1?'active':'')+'" data-lyt-cue="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div><label>Cue '+cue+' seconds <input id="lytTime" type="number" min="0" max="43200" step=".001" value="'+letterYTCueSeconds(slot,cue)+'"></label> <button type="button" id="lytPreview">▶ Preview cue</button> <button type="button" id="lytDetail">All 8 cues</button><p class="tiny muted">YouTube seek timing depends on the stream. Native buffer FX and canvas export are unavailable for embeds.</p>'+cueVolumeField('audio',slot,cue);
+ ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-lyt-cue',n=>ripperCueTimeTile(letterYTCueSeconds(slot,n)));
  panel.querySelectorAll('[data-lyt-cue]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.lytCue));
  $('lytTime').onchange=e=>{const t=e.target.valueAsNumber;if(Number.isFinite(t)&&t>=0&&t<=43200){checkpoint();state.audioCues[slot][cue-1]=t;window.ripperDraft?.changed();}};
  $('lytPreview').onclick=()=>hitLetterYT(slot,cue,null,true,1);$('lytDetail').onclick=()=>openLetterYTCues(slot,cue);bindCueVolume(panel,'audio',slot,cue,syncLetterYT);
@@ -9959,6 +10006,7 @@ function renderHardDrumCue(i){
  const p=state.hardDrums[i],letter=audioLetters[i],panel=$('laneAudioCuePanel'),cue=Math.max(1,Math.min(8,state.segment||1));
  $('cueCard').style.setProperty('--deck',soundColor(letter));$('cueSource').textContent=letter;$('cueSource').style.color=soundColor(letter);$('cueTitle').textContent=hardDrumName(i)+' · pad '+laneKeys[state.lane];
  panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,n)=>'<button type="button" class="'+(n+1===cue?'active':'')+'" data-hdc="'+(n+1)+'">'+(n+1)+'</button>').join('')+'</div><p class="tiny muted">One-shot drum synth · cues share the voice; individual cue levels still apply.</p><div class="row"><button id="hardCueAudition">▶ Audition</button><button id="hardCueEdit" class="primary">Edit drum synth</button><button id="hardCueFx">Channel FX</button></div>'+cueVolumeField('audio',i,cue);
+ ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-hdc',n=>({label:'Hit'}));
  panel.querySelectorAll('[data-hdc]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.hdc));
  $('hardCueAudition').onclick=()=>previewAudio(i,cue);$('hardCueEdit').onclick=()=>openHardDrums(i);$('hardCueFx').onclick=()=>openSynthChannelFx(i);
  bindCueVolume(panel,'audio',i,cue,()=>{});
