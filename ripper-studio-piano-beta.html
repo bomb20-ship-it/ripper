@@ -453,7 +453,21 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
  .preset-actions{grid-column:1/-1;grid-row:7;grid-template-columns:44px 44px minmax(0,1fr) 44px minmax(0,1fr) 70px;padding:2px 0}
  #patchLoad,#patchCloseMobile{grid-column:auto}
 }
-</style></head>
+</style><style>
+.channel-fx-head{display:grid;grid-template-columns: minmax(100px,160px) 1fr;gap:12px;align-items:end}
+.channel-fx-head select{width:100%;min-height:44px}
+.channel-fx-head strong{overflow-wrap:anywhere}
+.channel-fx-actions{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:var(--panel,#151515);padding:10px 0;z-index:4;border-bottom:1px solid var(--line,#444)}
+.channel-fx-actions button,.channel-fx-title button{min-height:44px}
+.channel-fx-module{padding:9px 0;border-bottom:1px solid var(--line,#444)}
+.channel-fx-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.channel-fx-title label{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:650}
+.channel-fx-fields:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;padding:3px 0 8px}
+.channel-fx-fields select{width:100%;min-height:44px}
+.channel-fx-fields input[type=range]{width:100%;min-width:0}
+@media(max-width:500px){.channel-fx-head{grid-template-columns:1fr}.channel-fx-actions{gap:4px}.channel-fx-actions button{flex:1 1 auto}}
+</style>
+</head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
 .inline-song-tools{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -1196,6 +1210,109 @@ function findGenrePatch(p){
 function loadedSynthPatch(p){return p?synthPatchBySignature.get(synthPatchKey(p))||findGenrePatch(p)||null:null;}
 function synthPatchLabel(p){return loadedSynthPatch(p)?.name||instrumentPresets[p.preset].name;}
 
+// Independent post-voice/pre-fader synth inserts. Patches and existing mixer/master
+// routing stay untouched. No graph/oscillator is allocated until a configured pad plays.
+const channelFxModules=[
+ {key:'filter',label:'Filter',fields:[['filterMode','Mode',['lowpass','highpass','bandpass']],['filterHz','Frequency (Hz)',[80,16000,20,6000]],['filterQ','Resonance',[.1,12,.1,.7]]]},
+ {key:'eq',label:'Three-band EQ',fields:[['eqLow','Low shelf (dB)',[-12,12,1,0]],['eqMid','Mid (dB)',[-12,12,1,0]],['eqHigh','High shelf (dB)',[-12,12,1,0]]]},
+ {key:'comp',label:'Compressor',fields:[['compThreshold','Threshold (dB)',[-48,0,1,-24]],['compRatio','Ratio',[1,12,.5,4]],['compAttack','Attack (ms)',[1,100,1,10]],['compRelease','Release (ms)',[30,500,10,120]]]},
+ {key:'drive',label:'Overdrive / saturation',fields:[['driveAmount','Drive (%)',[0,100,1,35]],['driveMix','Mix (%)',[0,100,1,50]]]},
+ {key:'mod',label:'Modulation',fields:[['modMode','Mode',['chorus','flanger','phaser']],['modRate','Rate (Hz)',[.1,5,.1,.7]],['modDepth','Depth (%)',[0,100,1,50]],['modMix','Mix (%)',[0,100,1,35]]]},
+ {key:'trem',label:'Tremolo',fields:[['tremRate','Rate (Hz)',[.2,15,.1,4]],['tremDepth','Depth (%)',[0,100,1,45]]]},
+ {key:'delay',label:'Tempo delay',fields:[['delayBeats','Note division',['0.25','0.333','0.5','0.75','1','1.5','2']],['delayFeedback','Feedback (%)',[0,75,1,30]],['delayMix','Mix (%)',[0,100,1,28]]]},
+ {key:'verb',label:'Reverb',fields:[['verbTime','Decay (s)',[.3,3,.1,1.4]],['verbMix','Mix (%)',[0,100,1,25]]]}
+];
+const channelFxDefaults=()=>{
+ const d={bypass:false};
+ for(const m of channelFxModules){d[m.key]=false;for(const [k,,spec] of m.fields)d[k]=typeof spec[0]==='string'?(k==='delayBeats'?'0.75':spec[0]):spec[3];}
+ return d;
+};
+function validChannelFx(row){
+ if(row===null)return true;
+ if(!row||typeof row!=='object'||Array.isArray(row)||typeof row.bypass!=='boolean'||Object.keys(row).length!==Object.keys(channelFxDefaults()).length)return false;
+ return channelFxModules.every(m=>typeof row[m.key]==='boolean'&&m.fields.every(([k,,spec])=>typeof spec[0]==='string'?spec.includes(row[k]):Number.isFinite(row[k])&&row[k]>=spec[0]&&row[k]<=spec[1]));
+}
+const validChannelFxRows=r=>Array.isArray(r)&&r.length===24&&r.every(validChannelFx);
+const normalizeChannelFx=r=>Array.from({length:24},(_,i)=>validChannelFx(r?.[i])&&r[i]?{...r[i]}:null);
+state.channelFx=normalizeChannelFx();
+const channelFxCount=r=>r?channelFxModules.filter(m=>r[m.key]).length:0;
+const channelFxActive=r=>channelFxCount(r)>0&&!r.bypass;
+const channelFxGraphCache=new Map(),channelFxIRCache=new WeakMap();
+function fxImpulse(ctx,seconds){
+ let cache=channelFxIRCache.get(ctx);if(!cache){cache=new Map();channelFxIRCache.set(ctx,cache);}
+ const key=Number(seconds.toFixed(1));if(cache.has(key))return cache.get(key);
+ const n=Math.ceil(ctx.sampleRate*key),ir=ctx.createBuffer(2,n,ctx.sampleRate);
+ // Deterministic decaying noise impulse, original procedural DSP (not a recording).
+ for(let c=0;c<2;c++){let a=ir.getChannelData(c),seed=73471+c*9329;for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;a[i]=(seed/2147483648-1)*Math.pow(1-i/n,2.7);}}
+ if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(key,ir);return ir;
+}
+function buildSynthChannelFx(ctx,cfg,dest,bpm){
+ const nodes=[],osc=[],make=(v)=>{nodes.push(v);return v;},g=(v=1)=>{const a=make(ctx.createGain());a.gain.value=v;return a;};
+ const input=g(),output=g(),chain={input,output,delay:null,beats:null,dispose(){for(const o of osc)try{o.stop()}catch{}for(const n of nodes)try{n.disconnect()}catch{}}};let last=input;
+ const serial=n=>{last.connect(n);last=n;};
+ const bi=(type,f,q=.7,db=0)=>{const n=make(ctx.createBiquadFilter());n.type=type;n.frequency.value=Math.min(ctx.sampleRate*.45,f);n.Q.value=q;n.gain.value=db;return n;};
+ // Dry/wet utility: parallel wet branch inside the current serial insert.
+ const wet=(fraction,connect)=>{const start=last,end=g(),dry=g(1-fraction),wetGain=g(fraction);start.connect(dry).connect(end);connect(start,wetGain);wetGain.connect(end);last=end;};
+ const lfo=(rate,depth,target)=>{const o=make(ctx.createOscillator()),a=g(depth);o.frequency.value=rate;o.connect(a).connect(target);o.start();osc.push(o);};
+ try{
+ if(cfg.filter)serial(bi(cfg.filterMode,cfg.filterHz,cfg.filterQ));
+ if(cfg.eq){serial(bi('lowshelf',180,.7,cfg.eqLow));serial(bi('peaking',1200,1,cfg.eqMid));serial(bi('highshelf',4800,.7,cfg.eqHigh));}
+ if(cfg.comp){const n=make(ctx.createDynamicsCompressor());n.threshold.value=cfg.compThreshold;n.ratio.value=cfg.compRatio;n.knee.value=12;n.attack.value=cfg.compAttack/1000;n.release.value=cfg.compRelease/1000;serial(n);}
+ if(cfg.drive&&cfg.driveMix&&cfg.driveAmount){wet(cfg.driveMix/100,(src,dst)=>{const n=make(ctx.createWaveShaper()),k=1+cfg.driveAmount*.16,curve=new Float32Array(4097);for(let z=0;z<curve.length;z++){const x=2*z/(curve.length-1)-1;curve[z]=Math.tanh(k*x)/Math.tanh(k);}n.curve=curve;n.oversample='2x';src.connect(n).connect(dst);});}
+ if(cfg.mod&&cfg.modMix){wet(cfg.modMix/100,(src,dst)=>{
+  if(cfg.modMode==='phaser'){let p=src;for(let i=0;i<4;i++){const n=bi('allpass',[300,550,1000,1800][i],.6);lfo(cfg.modRate,n.frequency.value*.65*cfg.modDepth/100,n.frequency);p.connect(n);p=n;}p.connect(dst);}
+  else{const n=make(ctx.createDelay(.1)),base=cfg.modMode==='flanger'?.003:.019,depth=(cfg.modMode==='flanger'?.0025:.008)*cfg.modDepth/100;n.delayTime.value=base;lfo(cfg.modRate,depth,n.delayTime);src.connect(n).connect(dst);if(cfg.modMode==='flanger'){const feedback=g(.24);n.connect(feedback).connect(n);}}
+ });}
+ if(cfg.trem&&cfg.tremDepth){const depth=cfg.tremDepth/100/2,n=g(1-depth);lfo(cfg.tremRate,depth,n.gain);serial(n);}
+ if(cfg.delay&&cfg.delayMix){wet(cfg.delayMix/100,(src,dst)=>{const n=make(ctx.createDelay(4.1)),fb=g(cfg.delayFeedback/100),damp=bi('lowpass',5500,.7);n.delayTime.value=Math.min(4,60/bpm*Number(cfg.delayBeats));chain.delay=n;chain.beats=Number(cfg.delayBeats);src.connect(n).connect(dst);n.connect(damp).connect(fb).connect(n);});}
+ if(cfg.verb&&cfg.verbMix){wet(cfg.verbMix/100,(src,dst)=>{const n=make(ctx.createConvolver());n.buffer=fxImpulse(ctx,cfg.verbTime);n.normalize=true;src.connect(n).connect(dst);});}
+ last.connect(output).connect(dest);return chain;
+ }catch(e){chain.dispose();throw e;}
+}
+function disposeChannelFx(i){const old=channelFxGraphCache.get(i);if(old){clearTimeout(old.idleTimer);old.graph.dispose();channelFxGraphCache.delete(i);}}
+function channelFxIdle(i,row){clearTimeout(row.idleTimer);row.idleTimer=setTimeout(()=>{if(!state.playing&&channelFxGraphCache.get(i)===row)disposeChannelFx(i);},32000);}
+function clearChannelFxGraphs(){for(const i of [...channelFxGraphCache.keys()])disposeChannelFx(i);}
+function synthChannelFxInput(i){
+ const cfg=state.channelFx?.[i],dest=synthChannels[i];
+ if(!synthSourceOn(i)||!channelFxActive(cfg)){disposeChannelFx(i);return dest;}
+ const key=JSON.stringify(cfg),old=channelFxGraphCache.get(i);
+ if(old?.key===key&&old.ctx===synthContext){channelFxIdle(i,old);return old.graph.input;}
+ disposeChannelFx(i);
+ try{const graph=buildSynthChannelFx(synthContext,cfg,dest,getMasterBpm());const row={key,ctx:synthContext,graph,idleTimer:null};channelFxGraphCache.set(i,row);channelFxIdle(i,row);return graph.input;}
+ catch(e){console.warn('Channel FX failed, using dry synth',e);toast('Pad '+audioLetters[i]+' FX unavailable; playing dry');return dest;}
+}
+function retimeChannelFx(){for(const {graph,ctx} of channelFxGraphCache.values())if(graph.delay){const t=ctx.currentTime,param=graph.delay.delayTime;param.cancelScheduledValues(t);param.setTargetAtTime(Math.min(4,60/getMasterBpm()*graph.beats),t,.015);}}
+function updateChannelFx(slot,next){
+ if(!validChannelFx(next))throw Error('Invalid channel FX setting.');
+ checkpoint();stopSound(slot);state.channelFx[slot]=next?{...next}:null;window.ripperDraft?.changed();updateUndo();refreshSoundStrips();
+}
+function openSynthChannelFx(initial=0,back=null){
+ if(hardDrumGuard()){toast('Stop Song / recording before editing channel FX.');return;}
+ let slot=Math.max(0,Math.min(23,initial|0)),expanded=new Set();
+ stopPresetAudition();
+ dialog('SYNTH CHANNEL FX','<div id="channelFxRack"></div>');
+ const box=$('channelFxRack');
+ function render(){
+  const cfg=state.channelFx[slot]||channelFxDefaults(),active=synthSourceOn(slot);
+  const esc=typeof catalogEscape==='function'?catalogEscape:(x=>String(x));
+  box.innerHTML='<div class="channel-fx-head"><label>Pad <select id="cfxSlot" aria-label="FX channel">'+Array.from(audioLetters,(letter,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+letter+(synthSourceOn(i)?' · SYN':' · '+(state.channelFx[i]?'FX saved':'no synth'))+'</option>').join('')+'</select></label><div><strong id="cfxName">'+esc(soundMixerName(slot))+'</strong><p id="cfxStatus" class="tiny muted">'+(active?(cfg.bypass?'Bypassed':channelFxCount(cfg)+' active effects'):'FX saved for synths only · load or enable a synth on this pad')+'</p></div></div><div class="channel-fx-actions"><button id="cfxBypass" aria-pressed="'+cfg.bypass+'" class="'+(cfg.bypass?'active':'')+'">Bypass all</button><button id="cfxReset">Reset FX</button><button id="cfxAudition" '+(!active?'disabled':'')+'>▶ Audition</button><button id="cfxStop">■ Stop</button><button id="cfxDone" class="primary">'+(back?'Back':'Done')+'</button></div><p class="tiny muted">Signal: synth → Filter → EQ → Compressor → Drive → Modulation → Tremolo → Delay → Reverb → pad mixer → master. Each effect is independently enabled. FX follow the pad when you change sounds.</p><div class="channel-fx-modules">'+channelFxModules.map(m=>'<section class="channel-fx-module"><div class="channel-fx-title"><label><input type="checkbox" data-cfx-enable="'+m.key+'" '+(cfg[m.key]?'checked':'')+'> '+m.label+'</label><button data-cfx-expand="'+m.key+'" aria-expanded="'+expanded.has(m.key)+'">'+(expanded.has(m.key)?'−':'+')+' Controls</button></div><div class="channel-fx-fields" '+(expanded.has(m.key)?'':'hidden')+'>'+m.fields.map(([k,label,spec])=>{
+  if(typeof spec[0]==='string')return '<label>'+label+'<select data-cfx-param="'+k+'" aria-label="'+label+'">'+spec.map(v=>'<option value="'+v+'" '+(cfg[k]===v?'selected':'')+'>'+(k==='delayBeats'?({'0.25':'1/16','0.333':'1/8 triplet','0.5':'1/8','0.75':'Dotted 1/8','1':'1/4','1.5':'Dotted 1/4','2':'1/2'}[v]):v)+'</option>').join('')+'</select></label>';
+  return '<label class="hard-drum-field"><span>'+label+' <output>'+cfg[k]+'</output></span><input type="range" aria-label="'+label+'" data-cfx-param="'+k+'" min="'+spec[0]+'" max="'+spec[1]+'" step="'+spec[2]+'" value="'+cfg[k]+'"></label>';
+ }).join('')+'</div></section>').join('')+'</div>';
+  $('cfxSlot').onchange=e=>{stopSound(slot);slot=+e.target.value;expanded=new Set();render();};
+  const save=(k,v,redraw=false)=>{const next={...(state.channelFx[slot]||channelFxDefaults()),[k]:v};updateChannelFx(slot,next);if(redraw)render();else $('cfxStatus').textContent=next.bypass?'Bypassed':channelFxCount(next)+' active effects';};
+  $('cfxBypass').onclick=()=>save('bypass',!cfg.bypass,true);
+  $('cfxReset').onclick=()=>{updateChannelFx(slot,null);render();};
+  $('cfxAudition').onclick=()=>previewAudio(slot,1);
+  $('cfxStop').onclick=()=>stopSound(slot);
+  $('cfxDone').onclick=()=>{stopSound(slot);if(back)back(slot);else close();};
+  box.querySelectorAll('[data-cfx-enable]').forEach(x=>x.onchange=()=>{if(x.checked)expanded.add(x.dataset.cfxEnable);save(x.dataset.cfxEnable,x.checked,true);});
+  box.querySelectorAll('[data-cfx-expand]').forEach(x=>x.onclick=()=>{const k=x.dataset.cfxExpand;if(expanded.has(k))expanded.delete(k);else expanded.add(k);render();});
+  box.querySelectorAll('[data-cfx-param]').forEach(x=>{if(x.type==='range')x.oninput=()=>x.parentElement.querySelector('output').value=x.value;x.onchange=()=>save(x.dataset.cfxParam,x.type==='range'?+x.value:x.value);});
+ }
+ render();
+}
+
 function validInstrument(p){
  return p===null||p&&Object.hasOwn(instrumentPresets,p.preset)&&['sine','triangle','sawtooth','square'].includes(p.wave)&&Object.entries(instrumentFields).every(([k,[lo,hi]])=>Number.isFinite(p[k])&&p[k]>=lo&&p[k]<=hi)&&Array.isArray(p.cues)&&p.cues.length===8&&p.cues.every(c=>c&&Number.isInteger(c.note)&&c.note>=12&&c.note<=108&&Number.isFinite(c.cutoff)&&c.cutoff>=50&&c.cutoff<=16000&&Number.isFinite(c.gate)&&c.gate>=.125&&c.gate<=8);
 }
@@ -1232,7 +1349,7 @@ function playInstrument(i,cue=1,lane=null,velocity=1,piano=null,preview=null){
   filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=Math.min(ctx.sampleRate*.45,c.cutoff);filter.Q.value=p.q;
   drive=ctx.createWaveShaper();const d=p.drive/100,k=1+d*15;drive.curve=hardCurve(x=>(1-d)*x+d*Math.tanh(x*k)/Math.tanh(k));drive.oversample='2x';
   gain=ctx.createGain();gain.gain.value=hardDb(p.out)*.7*Math.min(1,velocity)*(preview?.8:1);
-  if(voice)voice.connect(filter);filter.connect(drive).connect(gain).connect(preview?synthMix:synthChannels[i]);
+  if(voice)voice.connect(filter);filter.connect(drive).connect(gain).connect(preview?synthMix:synthChannelFxInput(i));
   if(p.lfo>0&&p.depth>0){lfo=ctx.createOscillator();lfoGain=ctx.createGain();lfo.frequency.value=p.lfo;lfoGain.gain.value=Math.min(c.cutoff-40, c.cutoff*p.depth*.8);lfo.connect(lfoGain).connect(filter.frequency);lfo.start();}
   const gate=Math.max(.035,Math.min(preview?1.7:Infinity,c.gate*60/getMasterBpm())),t=ctx.currentTime+.008;
   token={instrument:true,preview:!!preview,ripperSlot:i,ripperLane:lane,stop:cleanup};synthActive.add(token);if(preview)presetAudition=token;
@@ -1284,7 +1401,7 @@ function openInstruments(initial=0,initialCue=1){
  const change=(fn,redraw=true)=>{stopPresetAudition();checkpoint();fn();save();if(redraw)render();else if($('presetLoaded'))$('presetLoaded').textContent='PAD '+audioLetters[slot]+' · Loaded: '+synthPatchLabel(state.instruments[slot]);};
  function render(){
   const active=state.instruments[slot],p=active||instrumentDefault(),c=p.cues[cue-1],kind=instrumentPresets[p.preset].engine;
-  panel.innerHTML='<div class="ripper-preset-browser"><div class="preset-head"><strong>26,800 SOUNDS</strong><label class="preset-pad-label">Pad <select id="instrumentSlot" aria-label="Destination pad">'+Array.from(audioLetters,(l,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+l+(instrumentOn(i)?' · SYN':'')+'</option>').join('')+'</select></label><div class="preset-loaded" id="presetLoaded"></div></div><label>Style family<select id="patchFamily" aria-label="Sound family"></select></label><label>Genre<select id="patchGenre" aria-label="Sound genre"></select></label><label>Category<select id="patchCategory" aria-label="Sound category"></select></label><div class="preset-search"><label><input id="patchSearch" type="search" placeholder="Search all sounds…" aria-label="Search sound presets"></label><button id="patchClearSearch" type="button" aria-label="Clear search">×</button></div><div class="preset-list-meta"><strong id="patchCount"></strong><label title="Search across every genre and category"><input id="patchAllBanks" type="checkbox" '+(allBanks?'checked':'')+'> All banks</label><label><input id="patchAuto" type="checkbox" '+(patchAutoPreview?'checked':'')+'> Tap to preview</label></div><div id="patchSelect" role="listbox" aria-label="Sound patches" tabindex="0"></div><p class="preset-detail" id="patchDetail" aria-live="polite"></p><div class="preset-actions"><button id="patchPrev" aria-label="Previous patch">‹</button><button id="patchNext" aria-label="Next patch">›</button><button id="patchAudition">▶ Preview</button><button id="patchStop" aria-label="Stop preview">■</button><button class="primary" id="patchLoad">Load to '+audioLetters[slot]+'</button></div></div><div class="preset-footer"><button id="instrumentPiano">Piano roll ↗</button><button id="instrumentPaint" '+(!active?'disabled':'')+'>Draw '+audioLetters[slot]+cue+'</button><button id="instrumentDone">Done</button></div><details id="instrumentSettings" '+(settingsOpen?'open':'')+'><summary>Instrument settings · cues, engine, advanced</summary><div class="row"><label>Engine <select id="instrumentPreset">'+Object.entries(instrumentPresets).map(([id,v])=>'<option value="'+id+'" '+(p.preset===id?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="instrumentUse" class="primary">'+(active?'Return to previous source':'Use instrument')+'</button><button id="instrumentPlay" '+(!active?'disabled':'')+'>▶ Audition</button></div><div class="cue-points">'+Array.from({length:8},(_,n)=>'<button data-icue="'+(n+1)+'" class="'+(cue===n+1?'active':'')+'">'+(n+1)+'</button>').join('')+'</div><div class="hard-drum-fields">'+[['note',12,108,1,'MIDI note'],['cutoff',50,16000,50,'Filter Hz'],['gate',.125,8,.125,'Gate (beats)']].map(([key,min,max,step,label])=>'<label class="hard-drum-field"><span>'+label+' <output>'+c[key]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+c[key]+'" data-ipcue="'+key+'" '+(!active?'disabled':'')+'></label>').join('')+'</div><div class="row"><button id="instrumentAdvanced">'+(advanced?'Hide':'Show')+' advanced controls</button>'+(slot<6?'<button id="instrumentDrum">Hard Drum Synth…</button>':'')+'</div>'+
+  panel.innerHTML='<div class="ripper-preset-browser"><div class="preset-head"><strong>26,800 SOUNDS</strong><label class="preset-pad-label">Pad <select id="instrumentSlot" aria-label="Destination pad">'+Array.from(audioLetters,(l,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+l+(instrumentOn(i)?' · SYN':'')+'</option>').join('')+'</select></label><div class="preset-loaded" id="presetLoaded"></div></div><label>Style family<select id="patchFamily" aria-label="Sound family"></select></label><label>Genre<select id="patchGenre" aria-label="Sound genre"></select></label><label>Category<select id="patchCategory" aria-label="Sound category"></select></label><div class="preset-search"><label><input id="patchSearch" type="search" placeholder="Search all sounds…" aria-label="Search sound presets"></label><button id="patchClearSearch" type="button" aria-label="Clear search">×</button></div><div class="preset-list-meta"><strong id="patchCount"></strong><label title="Search across every genre and category"><input id="patchAllBanks" type="checkbox" '+(allBanks?'checked':'')+'> All banks</label><label><input id="patchAuto" type="checkbox" '+(patchAutoPreview?'checked':'')+'> Tap to preview</label></div><div id="patchSelect" role="listbox" aria-label="Sound patches" tabindex="0"></div><p class="preset-detail" id="patchDetail" aria-live="polite"></p><div class="preset-actions"><button id="patchPrev" aria-label="Previous patch">‹</button><button id="patchNext" aria-label="Next patch">›</button><button id="patchAudition">▶ Preview</button><button id="patchStop" aria-label="Stop preview">■</button><button class="primary" id="patchLoad">Load to '+audioLetters[slot]+'</button></div></div><div class="preset-footer"><button id="instrumentChannelFx">FX · '+channelFxCount(state.channelFx[slot])+'</button><button id="instrumentPiano">Piano roll ↗</button><button id="instrumentPaint" '+(!active?'disabled':'')+'>Draw '+audioLetters[slot]+cue+'</button><button id="instrumentDone">Done</button></div><details id="instrumentSettings" '+(settingsOpen?'open':'')+'><summary>Instrument settings · cues, engine, advanced</summary><div class="row"><label>Engine <select id="instrumentPreset">'+Object.entries(instrumentPresets).map(([id,v])=>'<option value="'+id+'" '+(p.preset===id?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="instrumentUse" class="primary">'+(active?'Return to previous source':'Use instrument')+'</button><button id="instrumentPlay" '+(!active?'disabled':'')+'>▶ Audition</button></div><div class="cue-points">'+Array.from({length:8},(_,n)=>'<button data-icue="'+(n+1)+'" class="'+(cue===n+1?'active':'')+'">'+(n+1)+'</button>').join('')+'</div><div class="hard-drum-fields">'+[['note',12,108,1,'MIDI note'],['cutoff',50,16000,50,'Filter Hz'],['gate',.125,8,.125,'Gate (beats)']].map(([key,min,max,step,label])=>'<label class="hard-drum-field"><span>'+label+' <output>'+c[key]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+c[key]+'" data-ipcue="'+key+'" '+(!active?'disabled':'')+'></label>').join('')+'</div><div class="row"><button id="instrumentAdvanced">'+(advanced?'Hide':'Show')+' advanced controls</button>'+(slot<6?'<button id="instrumentDrum">Hard Drum Synth…</button>':'')+'</div>'+
   (advanced?'<div class="row"><label>Oscillator <select id="instrumentWave">'+['sine','triangle','sawtooth','square'].map(w=>'<option '+(p.wave===w?'selected':'')+'>'+w+'</option>').join('')+'</select></label><span class="tiny muted">FM controls apply to FM; pluck uses its own resonator.</span></div><div class="hard-drum-fields">'+Object.entries(instrumentFields).map(([key,[min,max,step,label]])=>'<label class="hard-drum-field"><span>'+label+' <output>'+p[key]+'</output></span><input aria-label="'+label+'" data-ip="'+key+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[key]+'" '+(!active?'disabled':'')+'></label>').join('')+'</div>':'')+'</details>';
   const mobileDone=document.createElement('button');mobileDone.id='patchCloseMobile';mobileDone.type='button';mobileDone.textContent='Close';mobileDone.onclick=()=>{stopPresetAudition();close();};panel.querySelector('.preset-actions').append(mobileDone);
   const gens=$('patchGenre'),cats=$('patchCategory'),search=$('patchSearch'),list=$('patchSelect');const fam=$('patchFamily'),familyFor=g=>g.id==='industrial-hard-electronic'?rhythmFamilyByGenre.get('industrial'):rhythmFamilyByGenre.get(g.id);
@@ -1359,6 +1476,7 @@ function openInstruments(initial=0,initialCue=1){
   $('instrumentPaint').onclick=()=>{const target=slot,n=cue;stopPresetAudition();chooseInstrumentLane(target,lane=>{const assigned=soundBrush(savedLaneBrush(lane))===audioLetters[target];if(!assigned&&!emptyInstrumentLane(lane)){toast('Lane is no longer empty; choose another.');return;}close();if(!assigned)checkpoint();focusPaintLane(lane);state.source=state.assign[lane];state.ins='lane';setPaint(audioLetters[target]+n);renderAll();const mode=$('rmDraw');if(mode?.getClientRects().length&&mode.getAttribute('aria-pressed')!=='true')mode.click();if(!assigned)window.ripperDraft?.changed();$('matrix').querySelector('[data-lane="'+lane+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});toast('Pad '+audioLetters[target]+' → Lane '+(lane+1)+' · Tap an empty square in Draw mode');});};
   if($('instrumentDrum'))$('instrumentDrum').onclick=()=>openHardDrums(slot);
   $('instrumentPiano').onclick=()=>{const target=slot;stopPresetAudition();chooseInstrumentLane(target,lane=>openPianoRoll(target,lane));};
+  $('instrumentChannelFx').onclick=()=>openSynthChannelFx(slot,next=>openInstruments(next,cue));
   $('instrumentDone').onclick=()=>{stopPresetAudition();close();};
  }
  render();
@@ -1366,9 +1484,9 @@ function openInstruments(initial=0,initialCue=1){
 function renderInstrumentCue(i){
  const p=state.instruments[i],letter=audioLetters[i],panel=$('laneAudioCuePanel'),cue=Math.max(1,Math.min(8,state.segment||1)),c=p.cues[cue-1];
  $('cueCard').style.setProperty('--deck',soundColor(letter));$('cueSource').textContent=letter;$('cueSource').style.color=soundColor(letter);$('cueTitle').textContent=instrumentName(i);
- panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,n)=>'<button class="'+(cue===n+1?'active':'')+'" data-modcue="'+(n+1)+'">'+(n+1)+'</button>').join('')+'</div><p class="tiny muted">MIDI '+c.note+' · '+c.cutoff+' Hz · '+c.gate+' beats</p><div class="row"><button id="instrumentCuePlay">▶ Audition</button><button class="primary" id="instrumentCueEdit">Edit instrument</button></div>'+cueVolumeField('audio',i,cue);
+ panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,n)=>'<button class="'+(cue===n+1?'active':'')+'" data-modcue="'+(n+1)+'">'+(n+1)+'</button>').join('')+'</div><p class="tiny muted">MIDI '+c.note+' · '+c.cutoff+' Hz · '+c.gate+' beats</p><div class="row"><button id="instrumentCuePlay">▶ Audition</button><button class="primary" id="instrumentCueEdit">Edit instrument</button><button id="instrumentCueFx">Channel FX</button></div>'+cueVolumeField('audio',i,cue);
  panel.querySelectorAll('[data-modcue]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.modcue));
- $('instrumentCuePlay').onclick=()=>previewAudio(i,cue);$('instrumentCueEdit').onclick=()=>openInstruments(i,cue);bindCueVolume(panel,'audio',i,cue,()=>{});
+ $('instrumentCuePlay').onclick=()=>previewAudio(i,cue);$('instrumentCueEdit').onclick=()=>openInstruments(i,cue);$('instrumentCueFx').onclick=()=>openSynthChannelFx(i);bindCueVolume(panel,'audio',i,cue,()=>{});
 }
 
 const letterYTPlayers=new Map();
@@ -3019,7 +3137,7 @@ function reassignLaneVideo(lane,next,record=true){
  state.cueFractions[lane]=saved?saved[3].slice():Array(10).fill(null);
 }
 // A single edit journal for both Sequence and Arrange; UI focus and transport ticks are not edits.
-const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','hardDrums','instruments','textCues','textOpacity','letterYoutube','imageCues','geometryCues','asciiOptions','asciiCues','retroOptions','retroCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
+const journalFields=['grid','assign','pos','cueOverrides','cueFractions','cueBanks','lanePaints','lanePresetLocks','grooves','groovePhase','alignment','cueVolumes','hardDrums','instruments','channelFx','textCues','textOpacity','letterYoutube','imageCues','geometryCues','asciiOptions','asciiCues','retroOptions','retroCues','range','rangeStart','audioCues','loopMix','soundModes','videoLoopBars','masterSteps','pattern','mutes','laneSolos','videoLayers','sampleMute','sampleSolo','sampleVolume','tempoSource'];
 const journalObjects=new WeakMap();let journalObjectId=0,journalBaseline=null,journalReady=false,journalTimer=0;
 let rhythmPreviewActive=false,finishRhythmPreview=null;
 function journalMediaId(item){if(!item||typeof item!=='object')return 0;if(!journalObjects.has(item))journalObjects.set(item,++journalObjectId);return journalObjects.get(item)}
@@ -3041,7 +3159,7 @@ function checkpoint(){if(!journalReady||barRun)return;journalObserve();journalPu
 function restore(j){
  const d=JSON.parse(j);
  if(barRun)stop();else if(state.playing)stop();
- Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.instruments=normalizeInstruments(d.edit.instruments);state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.edit.asciiOptions)?d.edit.asciiOptions:defaultAsciiOptions();state.asciiCues=d.edit.asciiCues||Array(8).fill(false);state.retroOptions=validRetroOptions(d.edit.retroOptions)?d.edit.retroOptions:defaultRetroOptions();state.retroCues=Array.isArray(d.edit.retroCues)&&d.edit.retroCues.length===8&&d.edit.retroCues.every(validRetroCue)?d.edit.retroCues:Array(8).fill('none');state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
+ Object.assign(state,d.edit);state.hardDrums=normalizeHardDrums(d.edit.hardDrums);state.instruments=normalizeInstruments(d.edit.instruments);state.channelFx=normalizeChannelFx(d.edit.channelFx);clearChannelFxGraphs();state.letterYoutube??=Array(24).fill(null);pruneLetterYT();state.textOpacity??=Array(8).fill(100);state.videoLayers=normalizeVideoLayers(state.videoLayers);state.geometryCues=d.edit.geometryCues||Array(8).fill(null);state.asciiOptions=validAsciiOptions(d.edit.asciiOptions)?d.edit.asciiOptions:defaultAsciiOptions();state.asciiCues=d.edit.asciiCues||Array(8).fill(false);state.retroOptions=validRetroOptions(d.edit.retroOptions)?d.edit.retroOptions:defaultRetroOptions();state.retroCues=Array.isArray(d.edit.retroCues)&&d.edit.retroCues.length===8&&d.edit.retroCues.every(validRetroCue)?d.edit.retroCues:Array(8).fill('none');state.alignment=validAlignment(state.alignment)?state.alignment:defaultAlignment();state.cueVolumes=state.cueVolumes||defaultCueVolumes();state.grooves=normalizeGrooves(state.grooves);state.groovePhase=Number.isInteger(state.groovePhase)?state.groovePhase%16:0;prepareImageCues();arrangement=d.arrangement;seqJumpTarget=null;
  try{if(!location.hash&&!window.ripperPractice)localStorage.setItem(barSetsKey,JSON.stringify(arrangement));}catch{}
  d.mix.forEach((v,i)=>{Object.assign(sources[i],{bpm:v.bpm,volume:v.volume,mute:v.mute,solo:v.solo});if(videoDecks[i])videoDecks[i].manualTempo=v.manual});
  const route=state.tempoSource;setMasterBpm(d.bpm,-1);state.tempoSource=route;
@@ -3494,12 +3612,13 @@ let soundMixerTimer=null,soundMeterSamples=null;
 function refreshSoundStrips(){
  if(state.view!=='mixer')return;
  for(const channel of soundMixerChannels){
-  const {slot,name,strip,fader,level,mute,solo}=channel;
+  const {slot,name,strip,fader,level,mute,solo,fx}=channel;
   const title=soundMixerName(slot),volume=String(soundLevel(slot));
   if(name.textContent!==title){name.textContent=title;name.title=title;}
    const type=slotMediaType(slot),lanes=mixerLaneNames('letter',slot);
    strip.querySelector('.mix-source-type').textContent=type+' · '+(lanes?'Lane '+lanes:'Unassigned');
    strip.dataset.meterUnavailable=String(type==='YouTube');
+   fx.hidden=!synthSourceOn(slot);fx.textContent='FX '+channelFxCount(state.channelFx[slot]);fx.classList.toggle('active',channelFxActive(state.channelFx[slot]));
   if(fader.value!==volume)fader.value=volume;
   if(level.value!==volume)level.value=volume;
   strip.classList.toggle('sound-silenced',soundSuppressed(slot));
@@ -3515,10 +3634,10 @@ function renderSoundMixer(){
    '<div class="label">PAD '+letter+'</div><div class="name"></div><div class="mix-source-type tiny muted"></div>'+
    '<div class="sound-level" aria-hidden="true" title="Post-fader signal, before master effects"><i></i></div><div class="meter-embed-note">YouTube · meter unavailable</div>'+
    '<div class="sound-fader-row"><input type="range" min="0" max="100" aria-label="Sound '+letter+' volume"><output></output></div>'+
-   '<div class="controls"><button type="button" class="small" aria-label="Mute sound '+letter+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" aria-label="Solo sound '+letter+'" title="Solo sound '+letter+'">S</button></div></div>').join('');
+   '<div class="controls"><button type="button" class="small" aria-label="Mute sound '+letter+'" title="Mute sound '+letter+'">M</button><button type="button" class="small" aria-label="Solo sound '+letter+'" title="Solo sound '+letter+'">S</button><button type="button" class="small" aria-label="Channel FX '+letter+'">FX</button></div></div>').join('');
   Array.from(grid.children).forEach((strip,slot)=>{
-   const [mute,solo]=strip.querySelectorAll('button'),fader=strip.querySelector('input'),level=strip.querySelector('output');
-   soundMixerChannels.push({slot,strip,mute,solo,fader,level,name:strip.querySelector('.name'),bar:strip.querySelector('i'),value:0,taps:new Set()});
+   const [mute,solo,fx]=strip.querySelectorAll('button'),fader=strip.querySelector('input'),level=strip.querySelector('output');
+   fx.onclick=()=>openSynthChannelFx(slot);soundMixerChannels.push({slot,strip,mute,solo,fx,fader,level,name:strip.querySelector('.name'),bar:strip.querySelector('i'),value:0,taps:new Set()});
    const sync=()=>{syncAudioBank();syncLoopMix();refreshSoundStrips();};
    fader.oninput=()=>{
     if(slot<factoryPadCount)state.sampleVolume[slot]=+fader.value;
@@ -3758,7 +3877,7 @@ function setMasterBpm(bpm,source=-1){
    clockDue=now+Math.max(0,clockDue-now)*previous/next;retimeClipClock(now);
    timedWav.timelineChanged();scheduleClock();
  }
- syncVideoTempo();syncLoopMix();syncAudioBank();setMasterDelayTempo();renderTempoRates();
+ syncVideoTempo();syncLoopMix();syncAudioBank();setMasterDelayTempo();retimeChannelFx();renderTempoRates();
  return next;
 }
 function checkedSourceTempo(v,prev){
@@ -4194,6 +4313,7 @@ function check(d,kind){
  (d.videoLoopBars!=null&&!list(d.videoLoopBars,4,v=>videoFitLengths.includes(v)))||
  (d.ytTempoManual!=null&&!list(d.ytTempoManual,4,bool))||
  (d.beatLab!=null&&(!num(d.beatLab.swing,50,66)||!list(d.beatLab.pads,6,v=>v===null||int(v,0,5))||['cut','length','motion'].some(k=>d.beatLab[k]!=null&&!int(d.beatLab[k],0,2))||(d.beatLab.manualVideo!=null&&!list(d.beatLab.manualVideo,4,bool)))))throw Error('Invalid Ripper '+kind+' data.');
+ if(d.channelFx!=null&&!validChannelFxRows(d.channelFx))throw Error('Invalid channel FX settings.');
  if(d.instruments!=null&&!list(d.instruments,24,validInstrument))throw Error('Invalid modular synth settings.');
  if(d.hardDrums!=null&&!list(d.hardDrums,6,validHardDrum))throw Error('Invalid drum synth settings.');
  if(d.letterYoutube!=null&&!list(d.letterYoutube,24,v=>v===null||v&&/^[a-zA-Z0-9_-]{11}$/.test(v.id)&&num(v.start,0,43200)&&(v.previous==null||list(v.previous.cues,10,n=>num(n,0,43200))&&v.previous.mode&&bool(v.previous.mode.loop)&&bool(v.previous.mode.stretch)&&num(v.previous.mode.bpm,30,300))))throw Error('Invalid letter YouTube assignments.');
@@ -4229,6 +4349,7 @@ function capture(type='session'){
  if(state.loopMix.some(changedMix))d.loopMix=state.loopMix.slice(0,state.loopMix.slice(2).some((m,i)=>changedMix(m,i+2))?loopLetters.length:2);
  if(type==='session'){
   if(state.instruments.some(Boolean))d.instruments=state.instruments;
+  if(state.channelFx.some(Boolean))d.channelFx=state.channelFx;
   if(state.hardDrums.some((v,i)=>JSON.stringify(v)!==JSON.stringify(hardDrumDefaults(i))))d.hardDrums=state.hardDrums.map(v=>({...v}));
   if(state.letterYoutube.some(Boolean))d.letterYoutube=state.letterYoutube.map(v=>v?{...v}:null);
   if(groupVolumeKeys.some(group=>getGroupVolume(group)!==100))d.groupVolumes={...groupVolumes};
@@ -4332,7 +4453,7 @@ function apply(d,label){
    Object.assign(s,{bpm:m.bpm,mute:m.mute,solo:m.solo,volume:d.videoVolume?.[i]??DEFAULT_VIDEO_VOLUME});
   });
   restoreSessionPads(d,missing);
-  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);state.instruments=normalizeInstruments(d.instruments);
+  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);state.instruments=normalizeInstruments(d.instruments);state.channelFx=normalizeChannelFx(d.channelFx);clearChannelFxGraphs();
   legacyChains=d.chains.map(r=>r.slice());
   arrangement=d.arrangement||emptyArrangement();
   const selected=typeof d.selectedBarSet==='string'&&/^(?:slot|set):[0-9]{1,2}$/.test(d.selectedBarSet)?d.selectedBarSet:'';
@@ -4572,10 +4693,11 @@ async function shareRemix(){
  button.disabled=false;status.textContent='';
  const token=new URL(url).hash.slice(fragment.length);
  const hasPianoNotes=state.grid.some(r=>r.some(readPianoNote))||arrangement.sets.some(s=>s.grid.some(r=>r.some(readPianoNote)));
- const shortAvailable=!hasPianoNotes&&token.startsWith(compactMarker)&&token.length<=8192;
+ const hasChannelFx=state.channelFx.some(Boolean);
+ const shortAvailable=!hasPianoNotes&&!hasChannelFx&&token.startsWith(compactMarker)&&token.length<=8192;
  short.disabled=!shortAvailable;
  short.title=shortAvailable?'Copy a short GitHub link':'Use the full link for this session';
- if(hasPianoNotes)status.textContent='Piano note links require this experimental beta. Use Copy full link or Download song with samples; short links do not yet support piano notes.';else if(!shortAvailable)status.textContent='This remix is too large for a short link, or this browser cannot compress it. You can still copy the full link.';
+ if(hasChannelFx)status.textContent='Channel FX require the full Piano beta link or .ripper archive; short links do not yet support channel FX.';else if(hasPianoNotes)status.textContent='Piano note links require this experimental beta. Use Copy full link or Download song with samples; short links do not yet support piano notes.';else if(!shortAvailable)status.textContent='This remix is too large for a short link, or this browser cannot compress it. You can still copy the full link.';
  field.onclick=()=>field.select();
  let savedShort=null;
  const copyValue=async(value,label)=>{
@@ -4869,7 +4991,7 @@ function showMediaRack(){
 window.addEventListener('ripper:open-media-rack',showMediaRack);
 
 const archiveMax=256*1024*1024,archiveHeaderMax=512*1024,archiveMagic='RIPPER1\n';
-const archiveKitKeys=['instruments','hardDrums','letterYoutube','audio','classicPads','cloudPads','amenBuiltIn','breakcorePads','loopFiles','loopMix','audioCues','soundModes','sampleVolume','sampleSolo','sampleMute'];
+const archiveKitKeys=['instruments','channelFx','hardDrums','letterYoutube','audio','classicPads','cloudPads','amenBuiltIn','breakcorePads','loopFiles','loopMix','audioCues','soundModes','sampleVolume','sampleSolo','sampleMute'];
 const archiveSlots=audioLetters,archiveVideoSlots=['V1','V2','V3','V4'];
 const archiveVideo=slot=>archiveVideoSlots.includes(slot);
 const archiveType=(media,type)=>typeof type==='string'&&type.length<=100&&(!type||type==='application/octet-stream'||/^(audio|video)\/[\w.+-]+$/.test(type));
@@ -5050,7 +5172,7 @@ async function installArchive(data,includeSong,guard){
   state.sampleVolume=d.sampleVolume;state.sampleSolo=d.sampleSolo;state.sampleMute=d.sampleMute;
   state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes,d.loopFiles);state.audioCues=normalizeAudioCues(d.audioCues);
   restoreSessionPads(d,[]);
-  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);state.instruments=normalizeInstruments(d.instruments);
+  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);state.instruments=normalizeInstruments(d.instruments);state.channelFx=normalizeChannelFx(d.channelFx);clearChannelFxGraphs();
   syncAudioBank();syncLoopMix();syncRelinkSlots();renderAll();
   if(state.view==='mixer')renderMix();
   close();toast('Kit imported · song unchanged'+(data.missing.some(slot=>!archiveVideo(slot))?' · Relink '+data.missing.filter(slot=>!archiveVideo(slot)).join(', '):''));
@@ -7615,7 +7737,7 @@ function playHardDrum(i,lane=null,velocity=1){
  // A bounded one-shot voice with shared lane choke, mixer, master effects and export route.
  const p=state.hardDrums[i],buffer=synthSamples[hardDrumVoices[p.voice].source];if(!buffer)return;
  for(const n of synthActive)if(n.ripperSlot===i&&n.ripperLane===lane)try{n.stop()}catch{}
- const {src,nodes,duration}=hardDrumGraph(synthContext,p,buffer,synthChannels[i],velocity);
+ const {src,nodes,duration}=hardDrumGraph(synthContext,p,buffer,synthChannelFxInput(i),velocity);
  src.ripperSlot=i;src.ripperLane=lane;synthActive.add(src);
  src.onended=()=>{synthActive.delete(src);try{src.disconnect()}catch{}for(const n of nodes)try{n.disconnect()}catch{}};
  src.start();src.stop(synthContext.currentTime+duration+.01);
@@ -7625,18 +7747,19 @@ function hardDrumGuard(){return barRun||window.ripperRecorder?.isBusy();}
 function renderHardDrumCue(i){
  const p=state.hardDrums[i],letter=audioLetters[i],panel=$('laneAudioCuePanel'),cue=Math.max(1,Math.min(8,state.segment||1));
  $('cueCard').style.setProperty('--deck',soundColor(letter));$('cueSource').textContent=letter;$('cueSource').style.color=soundColor(letter);$('cueTitle').textContent=hardDrumName(i)+' · pad '+laneKeys[state.lane];
- panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,n)=>'<button type="button" class="'+(n+1===cue?'active':'')+'" data-hdc="'+(n+1)+'">'+(n+1)+'</button>').join('')+'</div><p class="tiny muted">One-shot drum synth · cues share the voice; individual cue levels still apply.</p><div class="row"><button id="hardCueAudition">▶ Audition</button><button id="hardCueEdit" class="primary">Edit drum synth</button></div>'+cueVolumeField('audio',i,cue);
+ panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,n)=>'<button type="button" class="'+(n+1===cue?'active':'')+'" data-hdc="'+(n+1)+'">'+(n+1)+'</button>').join('')+'</div><p class="tiny muted">One-shot drum synth · cues share the voice; individual cue levels still apply.</p><div class="row"><button id="hardCueAudition">▶ Audition</button><button id="hardCueEdit" class="primary">Edit drum synth</button><button id="hardCueFx">Channel FX</button></div>'+cueVolumeField('audio',i,cue);
  panel.querySelectorAll('[data-hdc]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.hdc));
- $('hardCueAudition').onclick=()=>previewAudio(i,cue);$('hardCueEdit').onclick=()=>openHardDrums(i);
+ $('hardCueAudition').onclick=()=>previewAudio(i,cue);$('hardCueEdit').onclick=()=>openHardDrums(i);$('hardCueFx').onclick=()=>openSynthChannelFx(i);
  bindCueVolume(panel,'audio',i,cue,()=>{});
 }
 function openHardDrums(initial=0){
  if(hardDrumGuard()){toast('Stop Song / recording before editing drum synth.');return;}
  let slot=Math.max(0,Math.min(5,initial|0));
- dialog('HARD DRUM SYNTH · A–F','<p class="tiny muted">The existing built-in drum voice engine, with per-pad tuning, envelopes and a serial drive → saturation → hard clip → limiter → output chain. Activate each pad independently. Original media stays loaded behind it. No pattern is written.</p><div class="row" id="hardDrumPads"></div><div id="hardDrumControls"></div><div class="row"><button id="hardDrumReset">Reset controls</button><button id="hardDrumDone" class="primary">Done</button></div>');
+ dialog('HARD DRUM SYNTH · A–F','<p class="tiny muted">The existing built-in drum voice engine, with per-pad tuning, envelopes and a serial drive → saturation → hard clip → limiter → output chain. Activate each pad independently. Original media stays loaded behind it. No pattern is written.</p><div class="row" id="hardDrumPads"></div><div id="hardDrumControls"></div><div class="row"><button id="hardDrumFx">Channel FX</button><button id="hardDrumReset">Reset controls</button><button id="hardDrumDone" class="primary">Done</button></div>');
  function render(){
   const p=state.hardDrums[slot];
   $('hardDrumPads').innerHTML=Array.from('ABCDEF',(letter,i)=>'<button data-hdp="'+i+'" class="'+(i===slot?'active':'')+'" style="border-color:'+soundColor(letter)+'">'+letter+(state.hardDrums[i].enabled?' · SYN':' · MEDIA')+'</button>').join('');
+  $('hardDrumFx').onclick=()=>openSynthChannelFx(slot,next=>openHardDrums(next));
   $('hardDrumPads').querySelectorAll('[data-hdp]').forEach(b=>b.onclick=()=>{slot=+b.dataset.hdp;render();});
   $('hardDrumControls').innerHTML='<div class="row"><label><input id="hardDrumEnabled" type="checkbox" '+(p.enabled?'checked':'')+'> Use synth for '+audioLetters[slot]+'</label><label>Voice <select id="hardDrumVoice">'+hardDrumVoices.map((v,i)=>'<option value="'+i+'" '+(i===p.voice?'selected':'')+'>'+v.name+'</option>').join('')+'</select></label><button id="hardDrumAudition" '+(!p.enabled?'disabled':'')+'>▶ Audition</button></div><div class="hard-drum-fields">'+Object.entries(hardDrumFields).map(([k,[min,max,step,label]])=>'<label class="hard-drum-field"><span>'+label+' <output id="hardDrumVal'+k+'">'+p[k]+'</output></span><input aria-label="'+label+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'" data-hard-param="'+k+'"></label>').join('')+'</div><p class="tiny muted">Start with low output trim. Per-step local buffer stutter is bypassed for these one-shot synth voices; master FX still use the common bus.</p>';
   $('hardDrumEnabled').onchange=e=>{checkpoint();stopSound(slot);if(e.target.checked)disableInstrument(slot);state.hardDrums[slot].enabled=e.target.checked;renderAll();window.ripperDraft?.changed();render();};
@@ -7651,6 +7774,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-instrume
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-hard-drum]');if(!b)return;e.preventDefault();openHardDrums(+b.dataset.hardDrum);},true);
 
 function stopSound(slot){
+ disposeChannelFx(slot);
  stopLetterYT(slot);
  timedWav.stopSlot(slot);cancelStutter(slot);
  for(const n of [...synthActive])if(n.instrument&&n.ripperSlot===slot)n.stop();
@@ -7749,6 +7873,7 @@ function playSynth(i,offset=0,preview=false,lane=null,velocity=1){
  src.start(0,Math.min(offset,Math.max(0,src.buffer.duration-.012)));if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);
 }
 function stopSynth(){
+ clearChannelFxGraphs();
  for(const i of stutterActive.keys())cancelStutter(i);
  for(const el of synthSoundFiles)if(el){el.onloadedmetadata=null;el.pause();}
  for(const n of synthActive){try{n.stop()}catch{}}
@@ -12530,6 +12655,12 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
       clearInterval(timer);openInstruments(index);
     };
     const timer=setInterval(openFromLink,100);openFromLink();
+  }
+  const fxSlot=new URLSearchParams(location.search).get('channel-fx')?.trim().toUpperCase();
+  if(!linkSlot&&!new URLSearchParams(location.search).has('piano')&&fxSlot&&/^[A-X]$/.test(fxSlot)){
+    const index=fxSlot.charCodeAt(0)-65,started=Date.now();
+    const openFxFromLink=()=>{if(Date.now()-started>30000){clearInterval(fxTimer);return;}if(typeof journalReady==='undefined'||!journalReady||by('dialog')?.open)return;clearInterval(fxTimer);openSynthChannelFx(index);};
+    const fxTimer=setInterval(openFxFromLink,100);openFxFromLink();
   }
   sync();layout();
  },{once:true});
