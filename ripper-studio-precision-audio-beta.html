@@ -650,7 +650,7 @@ dialog:has(#b20Library) .dialog-body{padding:10px 12px}
  <div id="performView" class="other-view hidden"><div id="perfToolbar" aria-label="Performance workspace"><strong>PERFORM</strong><span id="perfPosition" aria-label="Play position">01.01</span><button type="button" id="perfExit">← Sequence</button><button type="button" id="perfMixer">Mixer</button><button type="button" id="perfFocusToggle" aria-pressed="false">More controls</button></div><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><section class="card live-note-card" id="liveNoteRecord" aria-label="Live sequencer recording"><div id="performBankSelect" role="group" aria-label="Performance pad bank"><button type="button" data-pf-bank="sources" aria-pressed="true" aria-controls="liveNoteSounds">Video / audio</button><button type="button" data-pf-bank="lanes" aria-pressed="false" aria-controls="performLaneBank">Mapped lanes</button></div><div class="live-note-top"><button type="button" class="primary" id="liveNoteRecordButton" aria-pressed="false" title="Restart the active loop with four metronome clicks, then overdub hits">● Record hits</button><div class="live-note-count" id="liveNoteCount" aria-label="Count-in" hidden><span data-beat="1">1</span><span data-beat="2">2</span><span data-beat="3">3</span><span data-beat="4">4</span></div><label>Cue <select id="liveNoteCue" aria-label="Video cue to play"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><span id="liveNoteRecordStatus" role="status" class="muted" aria-live="polite">Record the active loop · 1 bar count-in · existing hits are kept.</span></div><div class="live-note-sounds" id="liveNoteSounds" aria-label="Video, sound and loop performance pads"></div></section><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card" id="performLaneBank"><div class="spread"><h3>Lane pads</h3><span class="muted tiny">Use Shift on marked shortcuts · lane routes in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(64)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
-<aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–8</span> select the assigned source’s cue<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
+<aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–8</span> select the assigned source’s cue<br><span class="key">0</span> select Stop cue<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
 </div>
 <div class="bottom-dock" id="liveVfxStrip"><span class="live">LIVE FX</span><button class="fx-button" data-fx="Strobe" aria-pressed="false" title="Soft dim pulse on the video output · motion preference respected">Strobe</button><button class="fx-button" data-fx="Blur" aria-pressed="false">Blur</button><button class="fx-button" data-fx="Ascii" aria-pressed="false">ASCII</button><button class="small" id="asciiSettings">ASCII settings…</button><button class="fx-button" data-fx="Crt" aria-pressed="false">CRT</button><button class="fx-button" data-fx="Vhs" aria-pressed="false">VHS</button><button class="small" id="retroSettings">CRT / VHS settings…</button><div class="divider"></div><span class="label gate">Strobe timing</span><select class="gate" style="width:90px" aria-label="Strobe timing"><option>On-beat</option><option>Continuous</option></select><select class="gate" style="width:112px" aria-label="Strobe rate"><option>Every beat</option><option>Every 2 beats</option><option>Every 4 beats</option></select><span class="spacer"></span><button class="small" id="allFx" aria-pressed="false">VFX Off</button><button class="small" id="fxSettings">Audio FX ↗</button></div>
 <footer class="status"><span><i class="dot"></i>Music presets ready</span><span>·</span><span>MIDI: simulated</span><span>·</span><meter id="kitMeter" aria-label="Synthesized audio level" min="0" max="1" value="0" title="Synthesized audio level"></meter><span id="statusText">Lane Q · Source 01 · Segment 1</span><div class="spacer"></div><span>Local files and YouTube · recording, MIDI and chains are previews</span></footer>
@@ -3971,7 +3971,23 @@ if(state.ins==='step'){if(!masterFxCue(state.grid[r][c])&&!masterFxCue(savedLane
 document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{if(soundBrush(savedLaneBrush(r))&&state.assign[r]===+b.dataset.assign)checkpoint();reassignLaneVideo(r,+b.dataset.assign);if(soundBrush(savedLaneBrush(r))){state.lanePaints[r]=String(Math.min(visibleCueCount,state.segment));state.paint=state.lanePaints[r];}state.source=state.assign[r];renderAll()});$('cuePos').oninput=e=>{state.pos[r]=+e.target.value;if($('posRead'))$('posRead').textContent=state.pos[r].toFixed(2)+'%';if($('timeRead'))$('timeRead').textContent=fmt(state.pos[r]/100*sources[state.assign[r]].duration);renderCue()}}
 function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32,64].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===64?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){if(window.ripperClipScope&&(state.playing||hardDrumGuard())){toast('Stop clip playback or export before changing its loop size.');return;}state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,SEQUENCE_STEPS-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
-function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+(visualFxCue(savedLaneBrush(i))?'#d6acf7':imageCue(savedLaneBrush(i))?'#bce9ff':textCue(savedLaneBrush(i))?'#e8f5a1':color(state.assign[i]))+'" data-pad="'+i+'" aria-keyshortcuts="'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'Shift+':'')+k+'">'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'⇧':'')+k+' <small style="opacity:.6;font-size:10px">'+(visualFxCue(savedLaneBrush(i))?'VFX':imageCue(savedLaneBrush(i))?'IMG':textCue(savedLaneBrush(i))?'TXT':('0'+(state.assign[i]+1)))+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>b.onclick=()=>playRipperPad(+b.dataset.pad));}
+// Perform pads trigger at first touch, not finger release; normal mouse and
+// accessible keyboard activation still use click. Compatibility clicks from
+// the touch/pen gesture are suppressed, including multi-finger taps.
+function bindPerformancePad(button,hit){
+ let pending=false;
+ button.onpointerdown=e=>{
+  if(e.pointerType!=='touch'&&e.pointerType!=='pen'){pending=false;return;}
+  if(button.disabled||e.button!==0)return;
+  pending=true;e.preventDefault();hit();
+ };
+ button.onpointercancel=()=>{pending=false;};
+ button.onclick=e=>{
+  if(e.detail!==0&&window.PointerEvent&&(pending||e.pointerType==='touch'||e.pointerType==='pen'||e.sourceCapabilities?.firesTouchEvents)){pending=false;return;}
+  pending=false;hit();
+ };
+}
+function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+(visualFxCue(savedLaneBrush(i))?'#d6acf7':imageCue(savedLaneBrush(i))?'#bce9ff':textCue(savedLaneBrush(i))?'#e8f5a1':color(state.assign[i]))+'" data-pad="'+i+'" aria-keyshortcuts="'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'Shift+':'')+k+'">'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'⇧':'')+k+' <small style="opacity:.6;font-size:10px">'+(visualFxCue(savedLaneBrush(i))?'VFX':imageCue(savedLaneBrush(i))?'IMG':textCue(savedLaneBrush(i))?'TXT':('0'+(state.assign[i]+1)))+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>bindPerformancePad(b,()=>playRipperPad(+b.dataset.pad)));}
 
 function slotMediaType(i){
  if(synthSourceOn(i))return 'Synth';
@@ -7535,7 +7551,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
 })();
 
 
-$('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">1–8</span> Select cue on the assigned sound or video<br><span class="key">Q W E R</span> Beat Lab front page: trigger Video 1–4 with the selected cue<br><span class="key">A S D F G H</span> Trigger sounds A–F<br><span class="key">Z X</span> Start or stop Loops G and H<br><span class="key">Lane letters</span> Full Studio: trigger the assigned lane. Click a grid letter to remap it. A ⇧ label means hold Shift.<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Ctrl / ⌘ + Shift + Z · Ctrl + Y</span> Redo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
+$('help').onclick=()=>dialog('Keyboard shortcuts','<div class="hint" style="font-size:13px;line-height:2"><span class="key">1–8</span> Select cue on the assigned sound or video<br><span class="key">0</span> Select Stop cue in the sequencer (not transport stop)<br><span class="key">Q W E R</span> Beat Lab front page: trigger Video 1–4 with the selected cue<br><span class="key">A S D F G H</span> Trigger sounds A–F<br><span class="key">Z X</span> Start or stop Loops G and H<br><span class="key">Lane letters</span> Full Studio: trigger the assigned lane. Click a grid letter to remap it. A ⇧ label means hold Shift.<br><span class="key">Space</span> Play / pause<br><span class="key">Ctrl / ⌘ + Z</span> Undo<br><span class="key">Ctrl / ⌘ + Shift + Z · Ctrl + Y</span> Redo<br><span class="key">Right click</span> Erase step</div>');$('closeDialog').onclick=close;
 $('mode').onclick=()=>{state.simple=!state.simple;$('app').classList.toggle('simple',state.simple);$('mode').textContent=state.simple?'Quick ▾':'Studio ▾';if(state.simple)switchView('perform');else switchView('sequence')};
 const liveVfx={enabled:false,blur:false,strobe:false,ascii:false,crt:false,vhs:false,armed:false,lastPulse:-Infinity};
 const continuousVfx=new Map(), beatVfx=new Map(), styledVfx=new Set();
@@ -7823,6 +7839,17 @@ function handleRipperKeys(e){
   return;
  }
  const key=e.key.toUpperCase(),lane=laneKeys.indexOf(key);
+ if(!e.shiftKey&&key==='0'&&state.view==='sequence'){
+  e.preventDefault();if(e.repeat)return;
+  // Linked Sequence and Arrangement use the same source-aware Stop brush.
+  if(window.ripperLinkedSequenceActive?.()||(!window.ripperClipScope&&window.ripperLinearActive?.())){
+   window.ripperLinkedSequenceSelectCue?.('stop');toast('Stop cue selected · click a step to place it.');return;
+  }
+  // Pattern or original clip editor: match the existing lane-specific stop button.
+  const brush=savedLaneBrush(state.lane),letter=soundBrush(brush),source=state.ins==='source';
+  if(!source&&(visualCue(brush)||masterFxCue(brush))){toast('Stop cue is available for audio and video lanes.');return;}
+  setPaint(!source&&letter?letter+'0':'0',source);toast('Stop cue selected · click a step to place it.');return;
+ }
  if(!e.shiftKey&&/^[1-8]$/.test(key)){
   e.preventDefault();if(window.ripperLinkedSequenceActive?.()){if(!e.repeat)window.ripperLinkedSequenceSelectCue?.(Number(key));return;}if(!e.repeat){const n=key;if(masterFxCue(savedLaneBrush(state.lane))){if(masterFxCue('FX'+n))setPaint('FX'+n);}else setPaint(n,state.ins==='source');}return;
  }
@@ -14187,8 +14214,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(recordButton)recordButton.onclick=()=>liveNotes.toggle();
  if(recordCue)recordCue.onchange=()=>{state.segment=Number(recordCue.value);renderCue();renderInspector();};
  if(recordSounds){
-  for(let i=0;i<blVideoKeys.length;i++){const b=document.createElement('button');b.type='button';b.className='small';b.setAttribute('aria-keyshortcuts',blVideoKeys[i]);b.textContent='Video '+(i+1)+' · '+blVideoKeys[i];b.onclick=()=>playBeatLabVideoSlot(i);recordSounds.append(b);}
-  const addPad=(slot,key,loop)=>{const b=document.createElement('button');b.type='button';b.className='small';b.setAttribute('aria-keyshortcuts',key);b.textContent=(loop?'Loop ':'Sound ')+audioLetters[slot]+' · '+key;b.onclick=()=>loop?hitBeatLabLoop(slot-factoryPadCount):playRipperSound(slot);recordSounds.append(b);};
+  for(let i=0;i<blVideoKeys.length;i++){const b=document.createElement('button');b.type='button';b.className='small';b.setAttribute('aria-keyshortcuts',blVideoKeys[i]);b.textContent='Video '+(i+1)+' · '+blVideoKeys[i];bindPerformancePad(b,()=>playBeatLabVideoSlot(i));recordSounds.append(b);}
+  const addPad=(slot,key,loop)=>{const b=document.createElement('button');b.type='button';b.className='small';b.setAttribute('aria-keyshortcuts',key);b.textContent=(loop?'Loop ':'Sound ')+audioLetters[slot]+' · '+key;bindPerformancePad(b,()=>loop?hitBeatLabLoop(slot-factoryPadCount):playRipperSound(slot));recordSounds.append(b);};
   for(let i=0;i<blSoundKeys.length;i++)addPad(i,blSoundKeys[i],false);
   for(let i=0;i<blLoopKeys.length;i++)addPad(i+factoryPadCount,blLoopKeys[i],true);
  }
@@ -15989,7 +16016,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   },true);
   grid.addEventListener('keydown',e=>{const el=compactTarget(e);if(!el||!compactOverview())return;
    if(e.key===' '||e.key==='Enter'){consume(e);compactJump(el);}
-   else if(e.key!=='Tab'&&e.key!=='Escape'&&!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))consume(e);
+   else if(!/^[0-8]$/.test(e.key)&&e.key!=='Tab'&&e.key!=='Escape'&&!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))consume(e);
   },true);
   grid.onpointerdown=e=>{
    const el=cell(e);if(!el||e.button!==0||e.pointerType==='touch'||!guard())return;
@@ -16398,7 +16425,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   matrix.addEventListener('click',e=>{const el=target(e);if(!overview()||!el)return;consume(e);jump(el)},true);
   matrix.addEventListener('keydown',e=>{const el=target(e);if(!overview()||!el)return;
    if(e.key===' '||e.key==='Enter'){consume(e);jump(el)}
-   else if(e.key!=='Tab'&&e.key!=='Escape'){consume(e)}
+   else if(!/^[0-8]$/.test(e.key)&&e.key!=='Tab'&&e.key!=='Escape'){consume(e)}
   },true);
   // Only watch actual layout changes, not note/playhead styles on each tick.
   new ResizeObserver(schedule).observe(wrap);
@@ -16501,4 +16528,4 @@ document.addEventListener('DOMContentLoaded',()=>{
  },{once:true});
 })();
 </script>
-</body></html>
+<style id="ripper-touch-pad-response">#app.studio-redesign[data-studio-view=perform] :is(#liveNoteSounds,#pads) button{touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}</style></body></html>
