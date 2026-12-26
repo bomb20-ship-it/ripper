@@ -5460,7 +5460,7 @@ function originalSongSession(row){
   cueFractions:emptyCueFractions(),chains:Array.from({length:2},()=>Array(16).fill(0)),
   sampleVolume:[80,66,40,44,40,40],sampleSolo:Array(6).fill(false),sampleMute:Array(6).fill(false),
   loopMix:defaultLoopMix().map((m,n)=>({...m,bpm,volume:[72,56,35,32,32,42,38][n]??45})),
-  imageCues:Array(8).fill(null),textCues:defaultTextCues(),groupVolumes:{video:100,backing:100},
+  imageCues:Array(8).fill(null),textCues:defaultTextCues(),groupVolumes:{video:0,backing:100},
   mix:Array.from({length:4},()=>({vol:100,bpm,mute:false,solo:false})),grooves,
   lanePaints:Array.from({length:16},(_,l)=>l<13?letters[l]+'1':null),
   arrangement:{version:1,sets,slots:[...form[3],...Array(16-form[3].length).fill(null)],repeats:1,loop:false},selectedBarSet:'slot:'+form[3].indexOf(3)});
@@ -5468,22 +5468,33 @@ function originalSongSession(row){
 }
 function loadOriginalSong(id,ask=true){
  initOriginalSongs();const row=originalSongById.get(id);if(!row)return false;
- if(ask&&!confirm('Load '+row.name+'? Replaces the open project. Save your work first.'))return false;
+ if(ask&&!confirmInEditor('Load '+row.name+'? Replaces the open project. Save your work first.'))return false;
  const d=originalSongSession(row);
- // A normal session load is already Ripper's supported replace-project path.
- apply(d,row.name+' · '+row.bpm+' BPM · '+row.bars+' bars · Play song');
+ // Invalidate staged media loads and cancel old playback before replacing the
+ // project. Original songs have no video media; video master starts at zero.
+ stop();pendingSlotLoads.clear();
+ if(universalVideo){const old=universalVideo;old.muted=true;old.pause();hideUniversalVideo(old);}
+ if(window.ripperBeatLab?.isGroupMuted?.('backing')){
+  document.querySelector('[data-bl-audio-group="backing"]')?.click();
+ }
+ apply(d,row.name+' · '+row.bpm+' BPM · '+row.bars+' bars · video audio muted · Play song');
+ setGroupVolume('video',0);setGroupVolume('backing',100);
+ // Explicitly remove any orphaned audio from previous monitor/rack ownership.
+ // The prior project has been intentionally replaced and can be reopened.
+ for(const item of videoDecks)if(item?.el){item.el.muted=true;item.el.pause();}
+ stopAllLetterYT(true);
  switchView('sequence',true);$('inlinePlaySong')?.focus();return true;
 }
 window.ripperOriginalSongBank={list:()=>{initOriginalSongs();return originalSongRows.map(r=>({...r}))},session:id=>{initOriginalSongs();return originalSongSession(originalSongById.get(id))},load:loadOriginalSong};
 window.ripperShowOriginalSongs=function(){
  initOriginalSongs();
- dialog('Original songs · '+originalSongRows.length,'<p class="tiny muted">Ten editable, genre-inspired 32-bar arrangements per genre. Select a song, then load it. No samples or media requests required. </p><div style="display:grid;gap:8px"><label>Genre <select id="osGenre" style="width:100%;min-height:44px"></select></label><label>Song <select id="osSong" style="width:100%;min-height:44px"></select></label><p id="osInfo" role="status"></p><button id="osLoad" style="min-height:44px">Load selected song</button></div>');
+ dialog('Original songs · '+originalSongRows.length,'<p class="tiny muted">Ten editable, genre-inspired 32-bar arrangements per genre. Select a song, then load it. No external sample or video audio required. Video master starts muted. </p><div style="display:grid;gap:8px"><label>Genre <select id="osGenre" style="width:100%;min-height:44px"></select></label><label>Song <select id="osSong" style="width:100%;min-height:44px"></select></label><p id="osInfo" role="status"></p><button id="osLoad" style="min-height:44px">Load selected song</button><button id="osPlay" class="primary" style="min-height:44px">Load &amp; play complete song</button></div>');
  const genres=$('osGenre'),songs=$('osSong'),info=$('osInfo');
  for(const g of genreDrumBlueprints){const o=document.createElement('option');o.value=g[0];o.textContent=originalSongGenre(g[0]).name;genres.append(o);}
  const query=new URLSearchParams(location.search).get('genre');if(originalSongGenre(query))genres.value=query;
  function show(){const row=originalSongById.get(songs.value);info.textContent=row?row.bpm+' BPM · '+row.bars+' bars · intro, groove, hook, breakdown, final hook, outro · '+Math.round(row.bars*240/row.bpm)+' sec':'';}
  function refill(){songs.replaceChildren(...originalSongRows.filter(r=>r.genre===genres.value).map(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=String(r.index+1).padStart(2,'0')+' · '+r.name+' · '+r.bpm+' BPM';return o}));show();}
- genres.onchange=refill;songs.onchange=show;$('osLoad').onclick=()=>{try{loadOriginalSong(songs.value)}catch(e){report(e)}};refill();
+ genres.onchange=refill;songs.onchange=show;$('osLoad').onclick=()=>{try{loadOriginalSong(songs.value)}catch(e){report(e)}};$('osPlay').onclick=()=>{try{if(loadOriginalSong(songs.value)){playBarChain();}}catch(e){report(e)}};refill();
 };
 
 // Local recovery is scoped to the opened URL; a shared remix remains untouched.
@@ -5529,7 +5540,17 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    const opened=await openSharedRemix(initialURL,()=>location.href===initialURL);if(window.ripperPractice)window.ripperPracticeOpened=Boolean(opened);return;
   }
   const requestedPreset=new URLSearchParams(location.search).get('song');
-  if(requestedPreset?.startsWith('original-')){initOriginalSongs();if(originalSongById.has(requestedPreset)){loadOriginalSong(requestedPreset,false);return;}if(requestedPreset==='original-library'){window.ripperShowOriginalSongs();return;}}
+  if(requestedPreset?.startsWith('original-')){
+   window.ripperJungleStarterPending=true;
+   initOriginalSongs();
+   if(originalSongById.has(requestedPreset)){loadOriginalSong(requestedPreset,false);return;}
+   if(requestedPreset==='original-library'){
+    // Start the library with a real, silent-video original song rather than the
+    // old seed/demo grid if the visitor dismisses the picker.
+    loadOriginalSong(originalSongRows[0].id,false);window.ripperShowOriginalSongs();return;
+   }
+   toast('Song preset not found. Choose an original song.');loadOriginalSong(originalSongRows[0].id,false);window.ripperShowOriginalSongs();return;
+  }
   if(Object.hasOwn(shippedArchivePresets,requestedPreset)){
    const preset=shippedArchivePresets[requestedPreset];
    // An explicit preset URL is a new session, never a request to overwrite
@@ -6479,7 +6500,7 @@ function syncMediaMix(){
   const solo=sources.some(s=>s.solo);
   for(const [i,item] of videoDecks.entries())if(item){
     if(masterFx&&item.el)routeMasterMedia(item.el);
-    const muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('video')||startupMuted||sources[i].mute||(solo&&!sources[i].solo)||(layerCovered(item)&&cuePreview?.entry!==item));
+    const muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('video')||getGroupVolume('video')===0||startupMuted||sources[i].mute||(solo&&!sources[i].solo)||(layerCovered(item)&&cuePreview?.entry!==item));
     const level=getVideoVolume(i)*groupGain('video')*(item.ripperCueGain??1);
     if(item.kind==='youtube'){
       for(const p of item.players.values())if(p.ready){p.player.setVolume(Math.round(level));(muted||p===ytHandoff?.rec)?p.player.mute():p.player.unMute()}
