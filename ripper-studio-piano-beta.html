@@ -1232,8 +1232,8 @@ function validChannelFx(row){
  if(!row||typeof row!=='object'||Array.isArray(row)||typeof row.bypass!=='boolean'||Object.keys(row).length!==Object.keys(channelFxDefaults()).length)return false;
  return channelFxModules.every(m=>typeof row[m.key]==='boolean'&&m.fields.every(([k,,spec])=>typeof spec[0]==='string'?spec.includes(row[k]):Number.isFinite(row[k])&&row[k]>=spec[0]&&row[k]<=spec[1]));
 }
-const validChannelFxRows=r=>Array.isArray(r)&&r.length===24&&r.every(validChannelFx);
-const normalizeChannelFx=r=>Array.from({length:24},(_,i)=>validChannelFx(r?.[i])&&r[i]?{...r[i]}:null);
+const validChannelFxRows=r=>Array.isArray(r)&&[24,28].includes(r.length)&&r.every(validChannelFx);
+const normalizeChannelFx=r=>Array.from({length:28},(_,i)=>validChannelFx(r?.[i])&&r[i]?{...r[i]}:null);
 state.channelFx=normalizeChannelFx();
 const channelFxCount=r=>r?channelFxModules.filter(m=>r[m.key]).length:0;
 const channelFxActive=r=>channelFxCount(r)>0&&!r.bypass;
@@ -1269,43 +1269,101 @@ function buildSynthChannelFx(ctx,cfg,dest,bpm){
  last.connect(output).connect(dest);return chain;
  }catch(e){chain.dispose();throw e;}
 }
-function disposeChannelFx(i){const old=channelFxGraphCache.get(i);if(old){clearTimeout(old.idleTimer);old.graph.dispose();channelFxGraphCache.delete(i);}}
-function channelFxIdle(i,row){clearTimeout(row.idleTimer);row.idleTimer=setTimeout(()=>{if(!state.playing&&channelFxGraphCache.get(i)===row)disposeChannelFx(i);},32000);}
-function clearChannelFxGraphs(){for(const i of [...channelFxGraphCache.keys()])disposeChannelFx(i);}
-function synthChannelFxInput(i){
- const cfg=state.channelFx?.[i],dest=synthChannels[i];
- if(!synthSourceOn(i)||!channelFxActive(cfg)){disposeChannelFx(i);return dest;}
- const key=JSON.stringify(cfg),old=channelFxGraphCache.get(i);
- if(old?.key===key&&old.ctx===synthContext){channelFxIdle(i,old);return old.graph.input;}
- disposeChannelFx(i);
- try{const graph=buildSynthChannelFx(synthContext,cfg,dest,getMasterBpm());const row={key,ctx:synthContext,graph,idleTimer:null};channelFxGraphCache.set(i,row);channelFxIdle(i,row);return graph.input;}
- catch(e){console.warn('Channel FX failed, using dry synth',e);toast('Pad '+audioLetters[i]+' FX unavailable; playing dry');return dest;}
+const channelFxLabel=i=>i<24?audioLetters[i]:'V'+(i-23);
+function channelFxType(i){return i<24?slotMediaType(i):videoDecks[i-24]?.kind==='youtube'?'YouTube':videoDecks[i-24]?.el?'Native AV':'Empty';}
+function channelFxName(i){return i<24?soundMixerName(i):sources[i-24].name;}
+function channelFxMediaSlot(el){
+ if(el===audioPeek)return audioPeekSlot;
+ const a=audioBank.findIndex(x=>x?.el===el);if(a>=0)return a;
+ const l=loopDecks.findIndex(x=>x?.el===el);if(l>=0)return l+factoryPadCount;
+ const f=synthSoundFiles.indexOf(el);if(f>=0)return f;
+ const v=videoDecks.findIndex(x=>x?.el===el);return v>=0?v+24:-1;
 }
+function channelFxMediaSafe(el){
+ try{const u=new URL(el.currentSrc||el.src,location.href);return ['blob:','data:'].includes(u.protocol)||u.origin===location.origin||!!el.crossOrigin;}catch{return false;}
+}
+function channelFxAuditionable(i){const t=channelFxType(i);return t!=='YouTube'&&t!=='Empty';}
+function disposeChannelFxKey(key){
+ const old=channelFxGraphCache.get(key);if(!old)return;
+ clearTimeout(old.idleTimer);
+ // MediaElementSource can be created only once. Reattach to the dry path
+ // before disposing the rack, including on reset/undo/source replacement.
+ for(const el of channelFxMediaElements)if(masterMediaOutput.get(el)===old.graph.input){
+  const n=masterMedia.get(el),dest=masterFx?.input||masterOutput;
+  try{n.disconnect(old.graph.input);n.connect(dest);masterMediaOutput.set(el,dest);}catch{}
+ }
+ old.graph.dispose();try{old.gate?.disconnect()}catch{}channelFxGraphCache.delete(key);
+}
+function disposeChannelFx(i){for(const key of [i,'buffer:'+i,'media:'+i])disposeChannelFxKey(key);}
+function channelFxIdle(key,row){
+ clearTimeout(row.idleTimer);
+ row.idleTimer=setTimeout(()=>{if(!state.playing&&channelFxGraphCache.get(key)===row&&![...channelFxMediaElements].some(el=>!el.paused&&masterMediaOutput.get(el)===row.graph.input))disposeChannelFxKey(key);},32000);
+}
+function clearChannelFxGraphs(){for(const key of [...channelFxGraphCache.keys()])disposeChannelFxKey(key);}
+function channelFxMute(i){
+ if(i<24)return soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing')||getGroupVolume('backing')===0||soundLevel(i)===0;
+ const e=videoDecks[i-24];return !e||e.el?.muted||e.el?.volume===0;
+}
+function refreshChannelFxGates(){
+ for(const row of channelFxGraphCache.values())if(row.gate)row.gate.gain.value=channelFxMute(row.slot)?0:1;
+}
+function channelFxInput(i,dest,kind='synth'){
+ const cfg=state.channelFx?.[i],key=kind==='synth'?i:kind+':'+i;
+ if(!channelFxActive(cfg)){disposeChannelFxKey(key);return dest;}
+ const sig=JSON.stringify(cfg),old=channelFxGraphCache.get(key);
+ if(old?.key===sig&&old.ctx===synthContext&&old.dest===dest){channelFxIdle(key,old);return old.graph.input;}
+ disposeChannelFxKey(key);
+ let gate;
+ try{
+  if(kind!=='synth'){gate=synthContext.createGain();gate.gain.value=channelFxMute(i)?0:1;gate.connect(dest);}
+  const graph=buildSynthChannelFx(synthContext,cfg,gate||dest,getMasterBpm());
+  const row={key:sig,ctx:synthContext,slot:i,gate,dest,graph,idleTimer:null};channelFxGraphCache.set(key,row);channelFxIdle(key,row);return graph.input;
+ }catch(e){try{gate?.disconnect()}catch{}console.warn('Channel FX failed, using dry audio',e);toast(channelFxLabel(i)+' FX unavailable; playing dry');return dest;}
+}
+function synthChannelFxInput(i){return channelFxInput(i,synthChannels[i]);}
+function bufferedChannelFxInput(i,dest){return channelFxInput(i,dest,'buffer');}
 function retimeChannelFx(){for(const {graph,ctx} of channelFxGraphCache.values())if(graph.delay){const t=ctx.currentTime,param=graph.delay.delayTime;param.cancelScheduledValues(t);param.setTargetAtTime(Math.min(4,60/getMasterBpm()*graph.beats),t,.015);}}
+function stopChannelFxPreview(slot){
+ if(slot<24){if(audioPeekSlot===slot)stopAudioPeek();stopSound(slot);}
+ else{const index=slot-24,entry=videoDecks[index];if(cuePreview?.entry===entry)stopCuePreview();entry?.el?.pause();disposeChannelFx(slot);}
+}
+function auditionChannelFx(slot){
+ if(slot<24){previewAudio(slot,1);return;}
+ const index=slot-24,item=videoDecks[index];if(!item?.el||!channelFxMediaSafe(item.el)){toast('Local or CORS-enabled direct media required.');return;}
+ stopCuePreview();if(!wakeSynth())return;
+ const el=item.el;routeMasterMedia(el,false,true);if(el.ended)el.currentTime=0;
+ el.play()?.catch(()=>toast('Click again to preview media.'));
+}
 function updateChannelFx(slot,next){
  if(!validChannelFx(next))throw Error('Invalid channel FX setting.');
- checkpoint();stopSound(slot);state.channelFx[slot]=next?{...next}:null;window.ripperDraft?.changed();updateUndo();refreshSoundStrips();
+ checkpoint();
+ const media=slot<24?[slot<factoryPadCount?audioBank[slot]?.el:loopDecks[slot-factoryPadCount]?.el,synthSoundFiles[slot],audioPeekSlot===slot?audioPeek:null]:[videoDecks[slot-24]?.el];
+ const active=media.filter(el=>el&&!el.paused);
+ if(active.length)disposeChannelFx(slot);else stopChannelFxPreview(slot);
+ state.channelFx[slot]=next?{...next}:null;
+ if(active.length&&(state.channelFx[slot]||active.some(el=>masterMedia.has(el)))){wakeSynth();for(const el of active)routeMasterMedia(el,false,true);}
+ window.ripperDraft?.changed();updateUndo();refreshSoundStrips();refreshVideoFxStrips();
 }
 function openSynthChannelFx(initial=0,back=null){
  if(hardDrumGuard()){toast('Stop Song / recording before editing channel FX.');return;}
- let slot=Math.max(0,Math.min(23,initial|0)),expanded=new Set();
+ let slot=Math.max(0,Math.min(27,initial|0)),expanded=new Set(),previewSlot=null;const endPreview=()=>{if(previewSlot!==null){stopChannelFxPreview(previewSlot);previewSlot=null;}};
  stopPresetAudition();
- dialog('SYNTH CHANNEL FX','<div id="channelFxRack"></div>');
- const box=$('channelFxRack');
+ dialog('CHANNEL FX · AUDIO / AV','<div id="channelFxRack"></div>');
+ const box=$('channelFxRack');const shell=$('dialog');const observer=new MutationObserver(()=>{if(!box.isConnected||!shell.open){endPreview();observer.disconnect();}});observer.observe(shell,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
  function render(){
-  const cfg=state.channelFx[slot]||channelFxDefaults(),active=synthSourceOn(slot);
+  const cfg=state.channelFx[slot]||channelFxDefaults(),active=channelFxAuditionable(slot);
   const esc=typeof catalogEscape==='function'?catalogEscape:(x=>String(x));
-  box.innerHTML='<div class="channel-fx-head"><label>Pad <select id="cfxSlot" aria-label="FX channel">'+Array.from(audioLetters,(letter,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+letter+(synthSourceOn(i)?' · SYN':' · '+(state.channelFx[i]?'FX saved':'no synth'))+'</option>').join('')+'</select></label><div><strong id="cfxName">'+esc(soundMixerName(slot))+'</strong><p id="cfxStatus" class="tiny muted">'+(active?(cfg.bypass?'Bypassed':channelFxCount(cfg)+' active effects'):'FX saved for synths only · load or enable a synth on this pad')+'</p></div></div><div class="channel-fx-actions"><button id="cfxBypass" aria-pressed="'+cfg.bypass+'" class="'+(cfg.bypass?'active':'')+'">Bypass all</button><button id="cfxReset">Reset FX</button><button id="cfxAudition" '+(!active?'disabled':'')+'>▶ Audition</button><button id="cfxStop">■ Stop</button><button id="cfxDone" class="primary">'+(back?'Back':'Done')+'</button></div><p class="tiny muted">Signal: synth → Filter → EQ → Compressor → Drive → Modulation → Tremolo → Delay → Reverb → pad mixer → master. Each effect is independently enabled. FX follow the pad when you change sounds.</p><div class="channel-fx-modules">'+channelFxModules.map(m=>'<section class="channel-fx-module"><div class="channel-fx-title"><label><input type="checkbox" data-cfx-enable="'+m.key+'" '+(cfg[m.key]?'checked':'')+'> '+m.label+'</label><button data-cfx-expand="'+m.key+'" aria-expanded="'+expanded.has(m.key)+'">'+(expanded.has(m.key)?'−':'+')+' Controls</button></div><div class="channel-fx-fields" '+(expanded.has(m.key)?'':'hidden')+'>'+m.fields.map(([k,label,spec])=>{
+  box.innerHTML='<div class="channel-fx-head"><label>Channel <select id="cfxSlot" aria-label="FX channel">'+Array.from({length:28},(_,i)=>'<option value="'+i+'" '+(slot===i?'selected':'')+'>'+channelFxLabel(i)+' · '+channelFxType(i)+'</option>').join('')+'</select></label><div><strong id="cfxName">'+esc(channelFxName(slot))+'</strong><p id="cfxStatus" class="tiny muted">'+(active?(cfg.bypass?'Bypassed':channelFxCount(cfg)+' active effects'):channelFxType(slot)==='YouTube'?'YouTube audio cannot be processed; FX are saved for local media.':'FX saved · load media or a synth to audition')+'</p></div></div><div class="channel-fx-actions"><button id="cfxBypass" aria-pressed="'+cfg.bypass+'" class="'+(cfg.bypass?'active':'')+'">Bypass all</button><button id="cfxReset">Reset FX</button><button id="cfxAudition" '+(!active?'disabled':'')+'>▶ Audition</button><button id="cfxStop">■ Stop</button><button id="cfxDone" class="primary">'+(back?'Back':'Done')+'</button></div><p class="tiny muted">Signal: synth / sample / native AV → Filter → EQ → Compressor → Drive → Modulation → Tremolo → Delay → Reverb → pad mixer → master. FX follow the pad or V source. YouTube and direct streams without CORS cannot be processed.</p><div class="channel-fx-modules">'+channelFxModules.map(m=>'<section class="channel-fx-module"><div class="channel-fx-title"><label><input type="checkbox" data-cfx-enable="'+m.key+'" '+(cfg[m.key]?'checked':'')+'> '+m.label+'</label><button data-cfx-expand="'+m.key+'" aria-expanded="'+expanded.has(m.key)+'">'+(expanded.has(m.key)?'−':'+')+' Controls</button></div><div class="channel-fx-fields" '+(expanded.has(m.key)?'':'hidden')+'>'+m.fields.map(([k,label,spec])=>{
   if(typeof spec[0]==='string')return '<label>'+label+'<select data-cfx-param="'+k+'" aria-label="'+label+'">'+spec.map(v=>'<option value="'+v+'" '+(cfg[k]===v?'selected':'')+'>'+(k==='delayBeats'?({'0.25':'1/16','0.333':'1/8 triplet','0.5':'1/8','0.75':'Dotted 1/8','1':'1/4','1.5':'Dotted 1/4','2':'1/2'}[v]):v)+'</option>').join('')+'</select></label>';
   return '<label class="hard-drum-field"><span>'+label+' <output>'+cfg[k]+'</output></span><input type="range" aria-label="'+label+'" data-cfx-param="'+k+'" min="'+spec[0]+'" max="'+spec[1]+'" step="'+spec[2]+'" value="'+cfg[k]+'"></label>';
  }).join('')+'</div></section>').join('')+'</div>';
-  $('cfxSlot').onchange=e=>{stopSound(slot);slot=+e.target.value;expanded=new Set();render();};
+  $('cfxSlot').onchange=e=>{endPreview();slot=+e.target.value;expanded=new Set();render();};
   const save=(k,v,redraw=false)=>{const next={...(state.channelFx[slot]||channelFxDefaults()),[k]:v};updateChannelFx(slot,next);if(redraw)render();else $('cfxStatus').textContent=next.bypass?'Bypassed':channelFxCount(next)+' active effects';};
   $('cfxBypass').onclick=()=>save('bypass',!cfg.bypass,true);
   $('cfxReset').onclick=()=>{updateChannelFx(slot,null);render();};
-  $('cfxAudition').onclick=()=>previewAudio(slot,1);
-  $('cfxStop').onclick=()=>stopSound(slot);
-  $('cfxDone').onclick=()=>{stopSound(slot);if(back)back(slot);else close();};
+  $('cfxAudition').onclick=()=>{endPreview();previewSlot=slot;auditionChannelFx(slot);};
+  $('cfxStop').onclick=()=>{stopChannelFxPreview(slot);previewSlot=null;};
+  $('cfxDone').onclick=()=>{endPreview();if(back&&slot<24)back(slot);else close();};
   box.querySelectorAll('[data-cfx-enable]').forEach(x=>x.onchange=()=>{if(x.checked)expanded.add(x.dataset.cfxEnable);save(x.dataset.cfxEnable,x.checked,true);});
   box.querySelectorAll('[data-cfx-expand]').forEach(x=>x.onclick=()=>{const k=x.dataset.cfxExpand;if(expanded.has(k))expanded.delete(k);else expanded.add(k);render();});
   box.querySelectorAll('[data-cfx-param]').forEach(x=>{if(x.type==='range')x.oninput=()=>x.parentElement.querySelector('output').value=x.value;x.onchange=()=>save(x.dataset.cfxParam,x.type==='range'?+x.value:x.value);});
@@ -2501,13 +2559,14 @@ function syncLoopMix(){
  syncLetterYT();
  syncStutterVolumes();syncAudioPeekMute();
  for(const [i,item] of loopDecks.entries())if(item){
-  if(masterFx)routeMasterMedia(item.el);
+  if(masterFx||channelFxActive(state.channelFx[i+factoryPadCount]))routeMasterMedia(item.el);
   const cfg=state.loopMix[i];
   configureSound(item.el,i+factoryPadCount);
   const volume=window.ripperBeatLab?.isGroupMuted?.('backing')?0:cfg.volume/100*groupGain('backing')*(item.el.ripperVelocity??1);
   if(item.el.volume!==volume)item.el.volume=volume;
   if(soundSuppressed(i+factoryPadCount)||(item.owner!=null&&laneSilent(item.owner)))stopLoop(i);
  }
+ refreshChannelFxGates();
 }
 // Sequencer lanes are independent choke groups for sounds. This also works
 // during Arrange, and doesn't touch videos, manual previews or other lanes.
@@ -2569,7 +2628,7 @@ function previewAudio(slot,cue){
  audioPeekTimer=setTimeout(fail,5000);
  el.src=src;
  try{
-  if(!masterFx&&hasMasterEffects())wakeSynth();if(masterFx)routeMasterMedia(el);
+  if(!masterFx&&hasMasterEffects()||channelFxActive(state.channelFx[slot]))wakeSynth();routeMasterMedia(el,false,true);
   if(isVideo)showUniversalVideo(el);else{el.hidden=true;document.body.append(el);}
   el.currentTime=seconds;
   el.play()?.catch(fail);
@@ -3334,7 +3393,7 @@ function renderAudioLaneCue(letter){
  $('laneAudioSeconds').onchange=e=>set(e.target.valueAsNumber);
  $('laneAudioPreview').onclick=()=>previewAudio(slot,cue);
  $('laneAudioEdit').onclick=()=>audioSetup(slot,cue);$('laneBreakLab').onclick=()=>openBreakAnalysis(slot);
- renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel);panel.insertAdjacentHTML('beforeend',cueVolumeField('audio',slot,cue));bindCueVolume(panel,'audio',slot,cue,()=>syncAudioPeekMute());
+ const fxButton=document.createElement('button');fxButton.type='button';fxButton.className='small';fxButton.textContent='Channel FX';fxButton.onclick=()=>openSynthChannelFx(slot);panel.querySelector('.cue-detail-row').append(fxButton);renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel);panel.insertAdjacentHTML('beforeend',cueVolumeField('audio',slot,cue));bindCueVolume(panel,'audio',slot,cue,()=>syncAudioPeekMute());
 }
 // Video editing follows the actual selected source, not its historical pad type.
 function editorLetterVideo(){
@@ -3391,7 +3450,7 @@ function renderCue(){
    return '<line x1="'+x+'" y1="0" x2="'+x+'" y2="40" stroke="'+accent+'" stroke-width="'+(i+1===state.segment?2:1)+'" opacity=".65"/>';
  }).join('');
  $('wave').innerHTML=ticks;
- renderCueDetail(lane,index,duration,seconds,entry,letter);const body=$('cueCard').querySelector('.cue-body'),kind=letter?'audio':'video',owner=letter?letter.slot:lane;body.querySelector('.cue-volume-control')?.remove();body.insertAdjacentHTML('beforeend',cueVolumeField(kind,owner,state.segment));bindCueVolume(body,kind,owner,state.segment,letter?syncAudioPeekMute:undefined);
+ renderCueDetail(lane,index,duration,seconds,entry,letter);const body=$('cueCard').querySelector('.cue-body'),kind=letter?'audio':'video',owner=letter?letter.slot:lane;body.querySelector('.cue-volume-control')?.remove();body.insertAdjacentHTML('beforeend',cueVolumeField(kind,owner,state.segment));bindCueVolume(body,kind,owner,state.segment,letter?syncAudioPeekMute:undefined);body.querySelector('[data-native-cue-fx]')?.remove();const fxButton=document.createElement('button');fxButton.type='button';fxButton.dataset.nativeCueFx='1';fxButton.className='small';fxButton.textContent='Channel FX';fxButton.disabled=Boolean(letter?.yt||(!letter&&entry?.kind==='youtube'));fxButton.onclick=()=>openSynthChannelFx(letter?letter.slot:index+24);body.append(fxButton);
 }
 state.lanePaints=Array(16).fill(null);
 state.lanePresetLocks=Array(16).fill(false);
@@ -3618,7 +3677,7 @@ function refreshSoundStrips(){
    const type=slotMediaType(slot),lanes=mixerLaneNames('letter',slot);
    strip.querySelector('.mix-source-type').textContent=type+' · '+(lanes?'Lane '+lanes:'Unassigned');
    strip.dataset.meterUnavailable=String(type==='YouTube');
-   fx.hidden=!synthSourceOn(slot);fx.textContent='FX '+channelFxCount(state.channelFx[slot]);fx.classList.toggle('active',channelFxActive(state.channelFx[slot]));
+   fx.hidden=false;fx.disabled=slotMediaType(slot)==='YouTube';fx.title=fx.disabled?'YouTube audio cannot use local FX':'Channel FX';fx.textContent='FX '+channelFxCount(state.channelFx[slot]);fx.classList.toggle('active',channelFxActive(state.channelFx[slot]));
   if(fader.value!==volume)fader.value=volume;
   if(level.value!==volume)level.value=volume;
   strip.classList.toggle('sound-silenced',soundSuppressed(slot));
@@ -3672,14 +3731,13 @@ function tickSoundMeters(){
  for(const ch of [...soundMixerChannels,...videoMixerChannels]){
   const i=ch.slot,wanted=new Set();
   const tap=node=>{if(node)wanted.add(node);};
-  const tapMedia=el=>{if(!el)return; if(!el.paused&&!masterMedia.has(el))routeMasterMedia(el,true);tap(masterMedia.get(el));};
+  const tapMedia=el=>{if(!el)return; if(!el.paused&&!masterMedia.has(el))routeMasterMedia(el,true);const row=channelFxGraphCache.get('media:'+(ch.kind==='video'?i+24:i));tap(row&&masterMediaOutput.get(el)===row.graph.input?row.gate:masterMedia.get(el));};
   if(ch.kind==='video'){tapMedia(videoDecks[i]?.el);}
   else if(synthSourceOn(i)||!state.letterYoutube[i]){
    tap(synthChannels[i]);
    const loop=i>=factoryPadCount,item=loop?loopDecks[i-factoryPadCount]:audioBank[i];
    if(!synthSourceOn(i))for(const el of [item?.el,synthSoundFiles[i],audioPeekSlot===i?audioPeek:null])tapMedia(el);
-   tap(stutterActive.get(i)?.output);
-   for(const voice of timed)if(voice.slot===i)tap(voice.gain);
+   const br=channelFxGraphCache.get('buffer:'+i);if(br)tap(br.gate);else{tap(stutterActive.get(i)?.output);for(const voice of timed)if(voice.slot===i)tap(voice.gain);}
   }
   if(!ch.analyser&&wanted.size){
    ch.analyser=synthContext.createAnalyser();ch.analyser.fftSize=4096;
@@ -3709,6 +3767,7 @@ function refreshSoundMeterActivity(){
 }
 document.addEventListener('visibilitychange',refreshSoundMeterActivity);
 
+function refreshVideoFxStrips(){for(const {slot,strip} of videoMixerChannels){const b=strip.querySelector('[data-video-fx]');if(!b)continue;b.textContent='FX '+channelFxCount(state.channelFx[slot+24]);b.classList.toggle('active',channelFxActive(state.channelFx[slot+24]));}}
 function renderMix(){
  videoMixerChannels.splice(0).forEach(disconnectSoundMeter);
  for(const [target,list,isVideo] of [['videoMixer',sources,true]]){
@@ -3719,7 +3778,7 @@ function renderMix(){
      const kind=isVideo?'video':'audio';
      return '<div class="channel" data-meter-unavailable="'+(videoDecks[i]?.kind==='youtube')+'" style="border-top:2px solid '+color(i)+'"><div class="label">VIDEO '+(i+1)+'</div><div class="name" title="'+catalogEscape(name)+'">'+catalogEscape(name)+'</div><div class="mix-source-type tiny muted">'+(videoDecks[i]?.kind==='youtube'?'YouTube':'Native media')+' · '+(mixerLaneNames('video',i)?'Lane '+mixerLaneNames('video',i):'Unassigned')+'</div><div class="sound-level" title="Native media signal before master FX"><i></i></div><div class="meter-embed-note">YouTube · meter unavailable</div>'+
      (isVideo?videoVolumeFader(i):'<input type="range" min="0" max="100" value="'+vol+'" aria-label="'+kind+' '+(i+1)+' volume" data-vol-kind="'+kind+'" data-vol-index="'+i+'">')+
-     '<div class="controls"><button class="small '+(muted?'active':'')+'" aria-pressed="'+Boolean(muted)+'" title="Mute '+kind+' '+(i+1)+'" data-mix-mute="'+i+'">M</button><button class="small '+(solo?'active':'')+'" aria-pressed="'+Boolean(solo)+'" title="Solo '+kind+' '+(i+1)+'" data-mix-solo="'+i+'">S</button></div>'+
+     '<div class="controls"><button class="small '+(muted?'active':'')+'" aria-pressed="'+Boolean(muted)+'" title="Mute '+kind+' '+(i+1)+'" data-mix-mute="'+i+'">M</button><button class="small '+(solo?'active':'')+'" aria-pressed="'+Boolean(solo)+'" title="Solo '+kind+' '+(i+1)+'" data-mix-solo="'+i+'">S</button><button class="small" aria-label="Channel FX V'+(i+1)+'" data-video-fx="'+i+'" '+(videoDecks[i]?.kind==='youtube'?'disabled title="YouTube audio cannot use local FX"':'')+'>FX</button></div>'+
      (isVideo?'<div class="field" style="margin:10px 0 0"><span class="label">Source tempo</span>'+sourceTempoPanel(i,false)+'</div>'+rateReadout(i)+'':'')+'</div>';
    }).join('');
    $(target).querySelectorAll('[data-vol-index]').forEach(x=>x.oninput=()=>{
@@ -3739,7 +3798,7 @@ function renderMix(){
    });
  }
  Array.from($('videoMixer').children).forEach((strip,slot)=>videoMixerChannels.push({kind:'video',slot,strip,bar:strip.querySelector('i'),value:0,taps:new Set()}));
- renderSoundMixer();renderTempoRates();
+ $('videoMixer').querySelectorAll('[data-video-fx]').forEach(b=>b.onclick=()=>openSynthChannelFx(24+Number(b.dataset.videoFx)));refreshVideoFxStrips();renderSoundMixer();renderTempoRates();
 }
 function arrangePositionLabel(entry,bar){
  return (entry.slot==null?'Saved set '+String(entry.set.id).padStart(2,'0'):'Slot '+String(entry.slot+1).padStart(2,'0'))+' · Bar '+bar;
@@ -4008,7 +4067,7 @@ const timedWav=(()=>{
      const key=Math.round(due*1000)+':'+lane;
      if(queued.has(key))continue;
      const node=c.createBufferSource(),gain=c.createGain();node.buffer=hit.buffer;node.loop=hit.loop;gain.gain.value=hit.vol;
-     node.connect(gain);gain.connect(masterFx?.input||synthAnalyser);
+     node.connect(gain);gain.connect(bufferedChannelFxInput(hit.slot,masterFx?.input||synthAnalyser));
      const v={...hit,node,gain,pos,due,key,when:shifted};
      node.onended=()=>{voices.delete(v);node.disconnect();gain.disconnect();};
      node.start(shifted,hit.offset);voices.add(v);queued.set(key,v);
@@ -4060,7 +4119,7 @@ const timedWav=(()=>{
   item.el?.pause();if(slot>=factoryPadCount)item.owner=null;else item.ripperLane=null;
   if(!vol)return true;
   const node=c.createBufferSource(),gain=c.createGain();node.buffer=buffer;node.loop=!!mode.loop;gain.gain.value=vol;
-  node.connect(gain);gain.connect(masterFx?.input||synthAnalyser);
+  node.connect(gain);gain.connect(bufferedChannelFxInput(slot,masterFx?.input||synthAnalyser));
   const v={node,gain,slot,item,lane,when,velocity,loop:!!mode.loop,pos:-1,due:performance.now(),key:null,immediate:true};
   node.onended=()=>{voices.delete(v);node.disconnect();gain.disconnect();};
   node.start(when,getAudioOffset(slot,cue,buffer.duration));voices.add(v);return true;
@@ -4349,7 +4408,7 @@ function capture(type='session'){
  if(state.loopMix.some(changedMix))d.loopMix=state.loopMix.slice(0,state.loopMix.slice(2).some((m,i)=>changedMix(m,i+2))?loopLetters.length:2);
  if(type==='session'){
   if(state.instruments.some(Boolean))d.instruments=state.instruments;
-  if(state.channelFx.some(Boolean))d.channelFx=state.channelFx;
+  if(state.channelFx.some(Boolean))d.channelFx=state.channelFx.slice(0,state.channelFx.slice(24).some(Boolean)?28:24);
   if(state.hardDrums.some((v,i)=>JSON.stringify(v)!==JSON.stringify(hardDrumDefaults(i))))d.hardDrums=state.hardDrums.map(v=>({...v}));
   if(state.letterYoutube.some(Boolean))d.letterYoutube=state.letterYoutube.map(v=>v?{...v}:null);
   if(groupVolumeKeys.some(group=>getGroupVolume(group)!==100))d.groupVolumes={...groupVolumes};
@@ -5172,7 +5231,7 @@ async function installArchive(data,includeSong,guard){
   state.sampleVolume=d.sampleVolume;state.sampleSolo=d.sampleSolo;state.sampleMute=d.sampleMute;
   state.loopMix=normalizeLoopMix(d.loopMix);state.soundModes=normalizeSoundModes(d.soundModes,d.loopFiles);state.audioCues=normalizeAudioCues(d.audioCues);
   restoreSessionPads(d,[]);
-  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);state.instruments=normalizeInstruments(d.instruments);state.channelFx=normalizeChannelFx(d.channelFx);clearChannelFxGraphs();
+  restoreLetterYT(d.letterYoutube);state.hardDrums=normalizeHardDrums(d.hardDrums);state.instruments=normalizeInstruments(d.instruments);state.channelFx=[...normalizeChannelFx(d.channelFx).slice(0,24),...state.channelFx.slice(24)];clearChannelFxGraphs();
   syncAudioBank();syncLoopMix();syncRelinkSlots();renderAll();
   if(state.view==='mixer')renderMix();
   close();toast('Kit imported · song unchanged'+(data.missing.some(slot=>!archiveVideo(slot))?' · Relink '+data.missing.filter(slot=>!archiveVideo(slot)).join(', '):''));
@@ -6621,13 +6680,14 @@ function syncMediaMix(){
  syncLetterYT();
   const solo=sources.some(s=>s.solo);
   for(const [i,item] of videoDecks.entries())if(item){
-    if(masterFx&&item.el)routeMasterMedia(item.el);
+    if(item.el&&(masterFx||channelFxActive(state.channelFx[i+24])))routeMasterMedia(item.el);
     const muted=Boolean(window.ripperBeatLab?.isGroupMuted?.('video')||getGroupVolume('video')===0||startupMuted||sources[i].mute||(solo&&!sources[i].solo)||(layerCovered(item)&&cuePreview?.entry!==item));
     const level=getVideoVolume(i)*groupGain('video')*(item.ripperCueGain??1);
     if(item.kind==='youtube'){
       for(const p of item.players.values())if(p.ready){p.player.setVolume(Math.round(level));(muted||p===ytHandoff?.rec)?p.player.mute():p.player.unMute()}
     }else{item.el.volume=level/100;item.el.muted=muted}
   }
+ refreshChannelFxGates();
 }
 function pauseMedia(){
  stopAllLetterYT();
@@ -6870,8 +6930,8 @@ function loadMedia(kind,index,file,direct=false){
 }
 function playFrom(el,t,manual,audio=false){
   if(el.tagName==='VIDEO'&&audio)showUniversalVideo(el);
-  if(!masterFx&&hasMasterEffects())wakeSynth();
-  if(masterFx)routeMasterMedia(el);
+  if(!masterFx&&hasMasterEffects()||channelFxActive(state.channelFx[channelFxMediaSlot(el)]))wakeSynth();
+  routeMasterMedia(el,false,true);
   try{el.currentTime=Math.max(0,Math.min(t,Math.max(0,el.duration-(audio?.012:.08))));el.play()?.catch(e=>{if(manual&&e.name!=='AbortError')toast('Playback failed: '+(e.name==='NotAllowedError'?'press Play or Audition again':'try another file format'))})}catch(e){if(manual)toast('This media is not ready to play.')}
 }
 const chokeSelect=$('chokeMode'),chokeKey='ripper.choke.mode.v1';
@@ -7070,7 +7130,7 @@ function playStutter(i,cue,fx,lane,manual,velocity=1){
  const ctx=synthContext,t=ctx.currentTime+.004,rate=soundRate(i,getMasterBpm()),part=getAudioOffset(i,cue,buffer.duration);
  const {pulse,length}=stutterTiming(getMasterBpm(),Number(fx[2]),Number(fx[3]));
  const wet=+fx[4]/100,loop=!manual&&state.soundModes[i].loop;
- const output=ctx.createGain();output.gain.value=vol*velocity;output.connect(synthMix);
+ const output=ctx.createGain();output.gain.value=vol*velocity;output.connect(bufferedChannelFxInput(i,synthMix));
  const voice={nodes:new Set(),output,lane:manual?null:lane,velocity};stutterActive.set(i,voice);
  function add(start,offset,seconds,gain,looping=false,splice=false){
   if(seconds<=.0005||(!gain&&!looping))return;
@@ -7157,7 +7217,7 @@ function triggerAudio(index,manual,cue=0,lane=null,velocity=1,piano=null){
   item.ripperLane=lane;if(item.el){item.el.ripperVelocity=velocity;item.el.volume=stutterVolume(index)*velocity;}
   if(item.labKit!=null&&!state.soundModes[index].loop&&!state.soundModes[index].stretch&&window.ripperBeatLab){
    const count=synthActive.size;window.ripperBeatLab.playPad(index,item,cue);
-   if(synthActive.size>count){const node=Array.from(synthActive).at(-1);node.ripperLane=lane;node.ripperSlot=index;if(velocity!==1){const accent=synthContext.createGain();accent.gain.value=velocity;node.disconnect();node.connect(accent).connect(synthChannels[index]);const ended=node.onended;node.onended=e=>{ended?.call(node,e);accent.disconnect()};}}
+   if(synthActive.size>count){const node=Array.from(synthActive).at(-1);node.ripperLane=lane;node.ripperSlot=index;if(velocity!==1||channelFxActive(state.channelFx[index])){const accent=synthContext.createGain();accent.gain.value=velocity;node.disconnect();node.connect(accent).connect(synthChannelFxInput(index));const ended=node.onended;node.onended=e=>{ended?.call(node,e);accent.disconnect()};}}
   }
   else {configureSound(item.el,index);playFrom(item.el,getAudioOffset(index,cue,item.el.duration),manual,true);}
   if(manual)toast('Auditioned '+slotLabel('audio',index)+' · '+samples[index]);
@@ -7529,19 +7589,22 @@ let masterFx=null;
 const defaultMasterEffects=()=>({reverb:0,delay:0,saturation:0,masterChain:'aggro'});
 let masterEffectAmounts=defaultMasterEffects();
 const hasMasterEffects=()=>masterEffectAmounts.masterChain!=='off'||['reverb','delay','saturation'].some(k=>masterEffectAmounts[k]>0);
-const masterMedia=new WeakMap(),masterMediaOutput=new WeakMap();
-function routeMasterMedia(el,meterOnly=false){
- if(!el||!synthContext||!masterOutput||(!masterFx&&!meterOnly))return;
- const dest=masterFx?.input||masterOutput;
+const masterMedia=new WeakMap(),masterMediaOutput=new WeakMap(),channelFxMediaElements=new Set();
+function routeMasterMedia(el,meterOnly=false,force=false){
+ if(!el||!synthContext||!masterOutput)return;
+ const i=channelFxMediaSlot(el),fx=i>=0&&channelFxActive(state.channelFx[i]);
  const existing=masterMedia.get(el);
- if(existing){const old=masterMediaOutput.get(el);if(old!==dest){try{if(old)existing.disconnect(old);existing.connect(dest);masterMediaOutput.set(el,dest);}catch{}}return;}
- // Do not reroute arbitrary cross-origin streams just to make a meter work.
- if(!masterFx){try{const u=new URL(el.currentSrc||el.src,location.href);if(!['blob:','data:'].includes(u.protocol)&&u.origin!==location.origin&&!el.crossOrigin)return;}catch{return;}}
- try{const source=synthContext.createMediaElementSource(el);source.connect(dest);masterMedia.set(el,source);masterMediaOutput.set(el,dest);}
+ if(!channelFxMediaSafe(el))return; // Preserve native playback for non-CORS web hosts.
+ if(!existing&&!masterFx&&!meterOnly&&!fx)return;
+ const dry=masterFx?.input||masterOutput;
+ // Allocate FX only for actively playing sources or an imminent trigger.
+ const dest=fx&&(force||!el.paused)?channelFxInput(i,dry,'media'):dry;
+ if(existing){const old=masterMediaOutput.get(el);if(old!==dest){try{if(old)existing.disconnect(old);existing.connect(dest);masterMediaOutput.set(el,dest);}catch{}}channelFxMediaElements.add(el);return;}
+ try{const source=synthContext.createMediaElementSource(el);source.connect(dest);masterMedia.set(el,source);masterMediaOutput.set(el,dest);channelFxMediaElements.add(el);}
  catch{/* Preserve native playback if the browser cannot route this element. */}
 }
 function disconnectMasterMedia(el){
- masterMedia.get(el)?.disconnect();
+ masterMedia.get(el)?.disconnect();masterMediaOutput.delete(el);channelFxMediaElements.delete(el);
 }
 const driveHeadroom=8;
 function saturationCurve(amount){
@@ -7711,7 +7774,7 @@ setInterval(()=>{
  }
 },180);
 document.addEventListener('play',e=>{
- if(hasMasterEffects()&&e.target instanceof HTMLMediaElement)wakeSynth();
+ if(e.target instanceof HTMLMediaElement){const el=e.target,i=channelFxMediaSlot(el);if(hasMasterEffects()||channelFxActive(state.channelFx[i])){wakeSynth();routeMasterMedia(el,false,true);}}
 },true);
 const synthActive=new Set(),synthChannels=[],synthSoundFiles=[];
 function hardDb(db){return Math.pow(10,db/20);}
@@ -7800,12 +7863,13 @@ function syncAudioBank(){
   for(let i=0;i<6;i++){
     const gain=(window.ripperBeatLab?.isGroupMuted?.('backing')||audioBankMuted(i))?0:Math.min(1,Math.max(0,state.sampleVolume[i]/100))*groupGain('backing');
     for(const el of [audioBank[i]?.el,synthSoundFiles[i]])if(el){
-      if(masterFx)routeMasterMedia(el);
+      if(masterFx||channelFxActive(state.channelFx[i]))routeMasterMedia(el);
       configureSound(el,i);el.volume=gain*(el.ripperVelocity??1);
       if(audioBankMuted(i))el.pause();
     }
     if(synthChannels[i])synthChannels[i].gain.value=gain;
   }
+ refreshChannelFxGates();
 }
 function wakeSynth(){
  try{
@@ -7867,7 +7931,7 @@ function playSynth(i,offset=0,preview=false,lane=null,velocity=1){
   }
   return;
  }
- const src=synthContext.createBufferSource();src.buffer=synthSamples[i];src.ripperSlot=i;src.ripperLane=lane;const accent=synthContext.createGain();accent.gain.value=velocity;src.connect(accent).connect(synthChannels[i]);
+ const src=synthContext.createBufferSource();src.buffer=synthSamples[i];src.ripperSlot=i;src.ripperLane=lane;const accent=synthContext.createGain();accent.gain.value=velocity;src.connect(accent).connect(synthChannelFxInput(i));
  synthActive.add(src);
  src.onended=()=>{synthActive.delete(src);src.disconnect();accent.disconnect()};
  src.start(0,Math.min(offset,Math.max(0,src.buffer.duration-.012)));if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);
@@ -12657,8 +12721,8 @@ $('betaTestSources').onclick=()=>openAVTestSignals('video',state.source);
     const timer=setInterval(openFromLink,100);openFromLink();
   }
   const fxSlot=new URLSearchParams(location.search).get('channel-fx')?.trim().toUpperCase();
-  if(!linkSlot&&!new URLSearchParams(location.search).has('piano')&&fxSlot&&/^[A-X]$/.test(fxSlot)){
-    const index=fxSlot.charCodeAt(0)-65,started=Date.now();
+  if(!linkSlot&&!new URLSearchParams(location.search).has('piano')&&fxSlot&&/^([A-X]|V[1-4])$/.test(fxSlot)){
+    const index=fxSlot.length===2?23+Number(fxSlot[1]):fxSlot.charCodeAt(0)-65,started=Date.now();
     const openFxFromLink=()=>{if(Date.now()-started>30000){clearInterval(fxTimer);return;}if(typeof journalReady==='undefined'||!journalReady||by('dialog')?.open)return;clearInterval(fxTimer);openSynthChannelFx(index);};
     const fxTimer=setInterval(openFxFromLink,100);openFxFromLink();
   }
