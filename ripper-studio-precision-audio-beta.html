@@ -3646,14 +3646,101 @@ function openLoopChopper(initial=6,seed=null){
  drawGrid();controls();
 }
 
+// Tempo Slicer writes existing cue starts only; no new playback engine, media fetch, or project schema.
+function tempoCuePlan(start,bpm,count,division,duration=null,margin=.012){
+ if(!Number.isFinite(start)||start<0||!Number.isFinite(bpm)||bpm<30||bpm>300||![4,8].includes(count)||![1,2,4,8,16,32].includes(division))return null;
+ const delta=15*division/bpm,end=start+delta*count,starts=Array.from({length:count},(_,i)=>start+i*delta);
+ const known=Number.isFinite(duration)&&duration>0;
+ if(end>(known?duration+.012:43200)||known&&starts.at(-1)>duration-margin+1e-8)return null;
+ return {start,bpm,count,division,delta,end,starts,length:count*division};
+}
+function tempoCueSource(kind,slot,lane=state.lane){
+ if(kind==='audio'){
+  if(!Number.isInteger(slot)||slot<0||slot>=audioLetters.length||synthSourceOn(slot))return null;
+  const yt=state.letterYoutube[slot],item=stutterItem(slot),ref=yt||item;
+  if(!ref)return null;
+  const duration=yt?letterYTPlayers.get(slot)?.duration:item.el?.duration,known=Number.isFinite(duration)&&duration>0;
+  if(!known&&!yt)return null; // live/non-seekable native streams cannot offer reliable cue bounds
+  return {kind,slot,lane,ref,yt:!!yt,known,duration:known?duration:null,margin:(yt||item?.el?.tagName==='VIDEO') ? .08 : .012,bpm:soundSourceBpm(slot),start:Math.max(0,state.audioCues[slot]?.[0]??yt?.start??0),generation:mediaSourceGeneration(slot),canMatch:true,rate:soundRate(slot,getMasterBpm()),name:audioLetters[slot]+' · '+soundMixerName(slot)};
+ }
+ if(kind!=='video'||!Number.isInteger(slot)||slot<0||slot>=videoDecks.length||state.assign[lane]!==slot)return null;
+ const ref=videoDecks[slot];if(!ref)return null;
+ const yt=ref.kind==='youtube',duration=Number(ref.el?.duration||sources[slot]?.duration),known=Number.isFinite(duration)&&duration>0;
+ if(!known&&!yt)return null;
+ const fit=videoLoopFit(slot),start=known?cueAt(lane,1,duration,ref.start||0):state.cueOverrides[lane]?.[0]??ref.start??0;
+ return {kind,slot,lane,ref,yt,known,duration:known?duration:null,margin:.08,bpm:sources[slot].bpm,start:Math.max(0,start),generation:mediaSourceGeneration(24+slot),canMatch:!fit&&state.tempoSource!==slot,rate:fit?.rate??videoTempoRatio(slot),fit:!!fit,master:state.tempoSource===slot,name:'V'+(slot+1)+' · '+sources[slot].name};
+}
+function tempoCueSequencePlan(plan,grid,preferred,start,length){
+ if(!plan||plan.length>length||!Number.isInteger(start)||start<0)return null;
+ // Only completely empty lanes; nothing existing can be displaced or remapped.
+ const free=i=>Array.isArray(grid[i])&&grid[i].length>=start+plan.length&&grid[i].every(v=>!v);
+ const lane=free(preferred)?preferred:grid.findIndex((_,i)=>free(i));
+ if(lane<0)return null;
+ return {lane,start,stop:start+plan.length<Math.min(start+length,grid[lane].length)};
+}
+function tempoCueWrite(desc,plan,match=false,sequence=false){
+ if(state.playing||barRun||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy())throw Error('Stop playback / recording before mapping cues.');
+ const now=tempoCueSource(desc.kind,desc.slot,desc.lane);
+ if(!now||now.ref!==desc.ref||now.generation!==desc.generation)throw Error('The selected source changed. Reopen Tempo Slicer.');
+ const checked=tempoCuePlan(plan.start,plan.bpm,plan.count,plan.division,now.duration,now.margin);
+ if(!checked)throw Error('The requested loop is outside the source duration or cue bounds.');
+ if(match&&!now.canMatch)throw Error('This source is the tempo master or has whole-file Loop Fit enabled. Keep its tempo settings unchanged.');
+ if(sequence&&window.ripperClipScope)throw Error('Leave clip editing before sending to the Pattern scratchpad.');
+ const start=state.rangeStart??0,seq=sequence?tempoCueSequencePlan(checked,state.grid,desc.lane,start,state.range):null;
+ if(sequence&&!seq)throw Error('Need an empty Pattern lane and a play range of at least '+checked.length+' steps. No cues changed.');
+ const lane=seq?.lane??desc.lane,letter=desc.kind==='audio'?audioLetters[desc.slot]:'';
+ checkpoint();stopAudioPeek();stopCuePreview();
+ const mapVideo=l=>{for(let i=0;i<checked.count;i++){state.cueOverrides[l][i]=checked.starts[i];state.cueFractions[l][i]=null;}};
+ if(desc.kind==='audio'){
+  for(let i=0;i<checked.count;i++)state.audioCues[desc.slot][i]=checked.starts[i];
+  if(match){cancelLocalAutoTempo(desc.slot);const mode=state.soundModes[desc.slot];mode.bpm=checked.bpm;mode.stretch=true;if(desc.slot>=factoryPadCount)state.loopMix[desc.slot-factoryPadCount].bpm=checked.bpm;syncLoopMix();syncAudioBank();}
+ }else{
+  mapVideo(desc.lane);
+  if(sequence&&lane!==desc.lane){reassignLaneVideo(lane,desc.slot,false);mapVideo(lane);}
+  if(match){sources[desc.slot].bpm=checked.bpm;now.ref.manualTempo=true;applyVideoTempo(desc.slot);renderTempoRates(desc.slot);}
+ }
+ if(sequence){
+  const row=state.grid[lane].slice();
+  checked.starts.forEach((_,i)=>row[seq.start+i*checked.division]=letter+String(i+1));
+  if(seq.stop)row[seq.start+checked.length]=letter+'0';
+  state.grid[lane]=row;state.lanePaints[lane]=letter+'1';state.lane=lane;state.step=seq.start;state.segment=1;state.paint=letter+'1';state.ins='lane';
+  if(desc.kind==='video')state.source=desc.slot;
+  window.ripperLinearChooseOwner?.('pattern');switchView('sequence',true);
+ }
+ timedWav.editChanged?.();renderAll();window.ripperDraft?.changed();
+ return {plan:checked,sequence:seq};
+}
+function openTempoCueSlicer(kind,slot,lane=state.lane){
+ const desc=tempoCueSource(kind,slot,lane);
+ if(!desc){toast('Load a seekable audio/video file or YouTube source into this pad first.');return}
+ if(state.playing||barRun||window.ripperRecorder?.isBusy()){toast('Stop playback / recording before mapping cues.');return}
+ const bpm=Number.isFinite(desc.bpm)&&desc.bpm>=30&&desc.bpm<=300?desc.bpm:getMasterBpm();
+ dialog('TEMPO CUE SLICER · '+desc.name,'<p class="tiny muted">Split one BPM-matched source into independently triggerable cue starts. No new files or audio processing. Existing cues after the selected count remain unchanged.</p><div class="cue-detail-row"><label>Loop start (source seconds) <input id="tcsStart" type="number" min="0" max="'+(desc.known?desc.duration:43200)+'" step=".001" value="'+desc.start.toFixed(3)+'"></label><label>Source BPM <input id="tcsBpm" type="number" min="30" max="300" step=".1" value="'+bpm+'"></label><label>Cues <select id="tcsCount"><option>4</option><option selected>8</option></select></label><label>Each cue covers <select id="tcsDivision"><option value="1">1/16 note</option><option value="2">1/8 note</option><option value="4" selected>1/4 note</option><option value="8">1/2 note</option><option value="16">1 bar</option><option value="32">2 bars</option></select></label></div><label><input id="tcsMatch" type="checkbox" '+(!desc.canMatch?'disabled':'')+'> Also set source BPM + match playback to Studio tempo</label><p class="tiny muted" id="tcsRate"></p><div id="tcsPreview" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0"></div><p id="tcsInfo" role="status"></p><div class="cue-detail-row"><button id="tcsApply" class="primary">Replace cue starts</button><button id="tcsSequence">Map + add editable Pattern</button><button id="tcsDone">Cancel</button></div><p class="tiny muted">Pattern notes retrigger the same source at the chosen musical division. A terminal stop is inserted when there is room in the current play range. Manual pads seek to their cue; they do not automatically stop at the next cue. '+(desc.yt?'YouTube duration may be unknown and seeks/rates are approximate, not sample accurate. Preview to test.':'Direct/local media needs a seekable source; native stream latency may vary.')+'</p>');
+ const el=$('tcsPreview'),info=$('tcsInfo'),match=$('tcsMatch');let plan=null;
+ function update(){
+  const start=$('tcsStart').valueAsNumber,bpm=$('tcsBpm').valueAsNumber,count=+$('tcsCount').value,division=+$('tcsDivision').value;
+  plan=tempoCuePlan(start,bpm,count,division,desc.duration,desc.margin);el.replaceChildren();
+  const master=getMasterBpm(),wanted=Number.isFinite(bpm)&&bpm>0?master/bpm:1,rate=match.checked?Math.max(.25,Math.min(4,wanted)):desc.rate;
+  const mismatch=Math.abs(rate-wanted)>.005;
+  $('tcsRate').textContent='Studio '+master+' BPM · '+Math.round(rate*100)+'% rate'+(desc.fit?' · whole-file Loop Fit active':desc.master?' · source is tempo master':'')+(mismatch?' · playback tempo differs from slice grid':'')+(desc.yt?' · YouTube chooses a supported rate':'');
+  if(plan)plan.starts.forEach((t,i)=>{const chip=document.createElement('span');chip.style.cssText='padding:7px;border:1px solid #536168;font:11px var(--mono);text-align:center';chip.textContent=(desc.kind==='audio'?audioLetters[desc.slot]:'')+(i+1)+' · '+t.toFixed(3)+'s';el.append(chip)});
+  const seq=plan&&!window.ripperClipScope?tempoCueSequencePlan(plan,state.grid,desc.lane,state.rangeStart??0,state.range):null;
+  info.textContent=plan?'Loop '+plan.start.toFixed(3)+' – '+plan.end.toFixed(3)+' s · '+plan.count+' cues · '+plan.length+' steps'+(!desc.known?' · duration not yet known':'')+(seq?' · editable Pattern lane '+(seq.lane+1)+(seq.stop?' + stop':''):' · Pattern needs an empty lane / longer play range'):'Invalid range: check source BPM, start and loop length.';
+  $('tcsApply').disabled=!plan;$('tcsSequence').disabled=!seq;
+ }
+ for(const id of ['tcsStart','tcsBpm','tcsCount','tcsDivision','tcsMatch'])$(id).oninput=update;
+ const apply=seq=>{if(!plan)return;try{const result=tempoCueWrite(desc,plan,match.checked,seq);close();toast('Mapped '+result.plan.count+' tempo cues'+(result.sequence?' · Pattern lane '+(result.sequence.lane+1):'')+' · other cues kept');}catch(e){info.textContent=e.message;}};
+ $('tcsApply').onclick=()=>apply(false);$('tcsSequence').onclick=()=>apply(true);$('tcsDone').onclick=close;update();
+}
+
 function audioSetup(initial=0,initialCue=1){
  if(instrumentOn(initial)){openInstruments(initial,initialCue);return;}
  if(hardDrumOn(initial)){openHardDrums(initial);return;}
  if(state.letterYoutube[initial]){openLetterYTCues(initial,initialCue);return;}
  const selection=[...audioLetters].map((a,i)=>'<option value="'+i+'">'+'Sound '+a+'</option>').join('');
  dialog('Sound Cue Map',
-  '<div class="cue-detail-row"><label for="ralSlot">Sound</label><select id="ralSlot">'+selection+'</select><button id="ralBack" type="button">Sample Bank</button><button id="ralBreakLab" type="button">Break slicer</button><button id="ralAutoBreak" type="button">Auto Break Player</button><button id="ralChopper" type="button">Loop Chopper</button><button id="ralClose" type="button">Done</button></div><div id="ralFields"></div>');
- const slot=$('ralSlot');slot.value=String(initial);$('ralBreakLab').onclick=()=>openBreakAnalysis(+slot.value);$('ralAutoBreak').onclick=()=>openBreakPlayer(+slot.value);$('ralChopper').onclick=()=>openLoopChopper(+slot.value);
+  '<div class="cue-detail-row"><label for="ralSlot">Sound</label><select id="ralSlot">'+selection+'</select><button id="ralBack" type="button">Sample Bank</button><button id="ralBreakLab" type="button">Break slicer</button><button id="ralAutoBreak" type="button">Auto Break Player</button><button id="ralChopper" type="button">Loop Chopper</button><button id="ralTempoSlicer" type="button">Tempo Slicer</button><button id="ralClose" type="button">Done</button></div><div id="ralFields"></div>');
+ const slot=$('ralSlot');slot.value=String(initial);$('ralBreakLab').onclick=()=>openBreakAnalysis(+slot.value);$('ralAutoBreak').onclick=()=>openBreakPlayer(+slot.value);$('ralChopper').onclick=()=>openLoopChopper(+slot.value);$('ralTempoSlicer').onclick=()=>openTempoCueSlicer('audio',+slot.value);
  let selected=Math.max(1,Math.min(visibleCueCount,initialCue)), zoom=1, center=null, previewOnPick=true,copyMarkers=false;
  const render=()=>{
   const n=+slot.value,i=n-6,letter=audioLetters[n],isLoop=i>=0;
@@ -4023,7 +4110,7 @@ function renderAudioLaneCue(letter){
  $('cueTitle').textContent=soundMixerName(slot)+' · pad '+laneKeys[state.lane];
  panel.innerHTML='<div class="cue-points">'+Array.from({length:visibleCueCount},(_,i)=>'<button type="button" class="'+(cue===i+1?'active ':'')+(state.audioCues[slot][i]?'marked':'')+'" data-lac="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+
  '<div class="timeline" id="laneAudioTimeline" title="Click to set the current sound cue" '+(!duration?'aria-disabled="true"':'')+'><div class="time-marker" style="left:'+(duration?100*value/duration:0)+'%"></div>'+state.audioCues[slot].slice(0,visibleCueCount).map((t,i)=>t&&duration?'<span class="lane-audio-tick" style="left:'+(100*t/duration)+'%" title="Cue '+(i+1)+'"></span>':'').join('')+'</div>'+
- '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneBreakLab">Break slicer</button><button type="button" class="small" id="laneChopper">Chopper</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
+ '<div class="cue-detail-row"><label>Seconds <input id="laneAudioSeconds" type="number" min="0" max="'+Math.max(0,duration-.012)+'" step=".001" value="'+value.toFixed(3)+'" '+(!duration?'disabled':'')+'></label><button id="laneAudioPreview" type="button" class="small" '+(!duration?'disabled':'')+'>▶ Preview cue</button><button type="button" class="small" id="laneBreakLab">Break slicer</button><button type="button" class="small" id="laneChopper">Chopper</button><button type="button" class="small" id="laneTempoSlicer">Tempo Slicer</button><button type="button" class="small" id="laneAudioEdit">More cue options</button></div><p class="tiny muted">'+(duration?'Click to set cue '+cue+' · '+(state.soundModes[slot]?.loop?'Loop':'One-shot'):'Load this sound to set its cue points.')+'</p>';
  ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-lac',n=>ripperCueTimeTile(state.audioCues[slot][n-1]||0,Boolean(duration)));
  const tempo=document.createElement('p');tempo.className='tiny muted';tempo.dataset.localTempoStatus=slot;tempo.textContent=localTempoStatus(slot);panel.append(tempo);
  const autoPreview=target=>{if($('cuePreviewEnabled').checked)previewAudio(slot,target);};
@@ -4034,7 +4121,7 @@ function renderAudioLaneCue(letter){
  $('laneAudioTimeline').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect();set(duration*(e.clientX-rect.left)/rect.width)};
  $('laneAudioSeconds').onchange=e=>set(e.target.valueAsNumber);
  $('laneAudioPreview').onclick=()=>previewAudio(slot,cue);
- $('laneAudioEdit').onclick=()=>audioSetup(slot,cue);$('laneBreakLab').onclick=()=>openBreakAnalysis(slot);$('laneChopper').onclick=()=>openLoopChopper(slot);
+ $('laneAudioEdit').onclick=()=>audioSetup(slot,cue);$('laneBreakLab').onclick=()=>openBreakAnalysis(slot);$('laneChopper').onclick=()=>openLoopChopper(slot);$('laneTempoSlicer').onclick=()=>openTempoCueSlicer('audio',slot);
  const fxButton=document.createElement('button');fxButton.type='button';fxButton.className='small';fxButton.textContent='Channel FX';fxButton.onclick=()=>openSynthChannelFx(slot);panel.querySelector('.cue-detail-row').append(fxButton);renderInlineAudioZoom(letter,slot,cue,duration,value,set,panel);panel.insertAdjacentHTML('beforeend',cueVolumeField('audio',slot,cue));bindCueVolume(panel,'audio',slot,cue,()=>syncAudioPeekMute());
 }
 // Video editing follows the actual selected source, not its historical pad type.
@@ -4094,6 +4181,7 @@ function renderCue(){
  }).join('');
  $('wave').innerHTML=ticks;
  renderCueDetail(lane,index,duration,seconds,entry,letter);const body=$('cueCard').querySelector('.cue-body'),kind=letter?'audio':'video',owner=letter?letter.slot:lane;body.querySelector('.cue-volume-control')?.remove();body.insertAdjacentHTML('beforeend',cueVolumeField(kind,owner,state.segment));bindCueVolume(body,kind,owner,state.segment,letter?syncAudioPeekMute:undefined);body.querySelector('[data-native-cue-fx]')?.remove();const fxButton=document.createElement('button');fxButton.type='button';fxButton.dataset.nativeCueFx='1';fxButton.className='small';fxButton.textContent='Channel FX';fxButton.disabled=Boolean(letter?.yt||(!letter&&entry?.kind==='youtube'));fxButton.onclick=()=>openSynthChannelFx(letter?letter.slot:index+24);body.append(fxButton);
+ body.querySelector('[data-tempo-cue-slicer]')?.remove();const tempoSlice=document.createElement('button');tempoSlice.type='button';tempoSlice.dataset.tempoCueSlicer='1';tempoSlice.className='small';tempoSlice.textContent='Tempo Slicer';tempoSlice.disabled=!letter&&!entry;tempoSlice.onclick=()=>openTempoCueSlicer(letter?'audio':'video',letter?letter.slot:index,lane);body.append(tempoSlice);
 }
 state.lanePaints=Array(16).fill(null);
 state.lanePresetLocks=Array(16).fill(false);
@@ -9934,19 +10022,19 @@ function playLetterYT(p){
 function renderLetterYTCues(slot){
  const cue=Math.max(1,Math.min(8,state.segment||1)),panel=$('laneAudioCuePanel'),letter=audioLetters[slot],ref=state.letterYoutube[slot];
  $('cueCard').style.setProperty('--deck',soundColor(letter));$('cueSource').textContent=letter;$('cueSource').style.color=soundColor(letter);$('cueTitle').textContent='YouTube · '+ref.id;
- panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(cue===i+1?'active':'')+'" data-lyt-cue="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div><label>Cue '+cue+' seconds <input id="lytTime" type="number" min="0" max="43200" step=".001" value="'+letterYTCueSeconds(slot,cue)+'"></label> <button type="button" id="lytPreview">▶ Preview cue</button> <button type="button" id="lytDetail">All 8 cues</button><p class="tiny muted">YouTube seek timing depends on the stream. Native buffer FX and canvas export are unavailable for embeds.</p>'+cueVolumeField('audio',slot,cue);
+ panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(cue===i+1?'active':'')+'" data-lyt-cue="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div><label>Cue '+cue+' seconds <input id="lytTime" type="number" min="0" max="43200" step=".001" value="'+letterYTCueSeconds(slot,cue)+'"></label> <button type="button" id="lytPreview">▶ Preview cue</button> <button type="button" id="lytDetail">All 8 cues</button> <button type="button" id="lytTempoSlice">Tempo Slicer</button><p class="tiny muted">YouTube seek timing depends on the stream. Native buffer FX and canvas export are unavailable for embeds.</p>'+cueVolumeField('audio',slot,cue);
  ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-lyt-cue',n=>ripperCueTimeTile(letterYTCueSeconds(slot,n)));
  panel.querySelectorAll('[data-lyt-cue]').forEach(b=>b.onclick=()=>setPaint(letter+b.dataset.lytCue));
  $('lytTime').onchange=e=>{const t=e.target.valueAsNumber;if(Number.isFinite(t)&&t>=0&&t<=43200){checkpoint();state.audioCues[slot][cue-1]=t;window.ripperDraft?.changed();}};
- $('lytPreview').onclick=()=>hitLetterYT(slot,cue,null,true,1);$('lytDetail').onclick=()=>openLetterYTCues(slot,cue);bindCueVolume(panel,'audio',slot,cue,syncLetterYT);
+ $('lytPreview').onclick=()=>hitLetterYT(slot,cue,null,true,1);$('lytDetail').onclick=()=>openLetterYTCues(slot,cue);$('lytTempoSlice').onclick=()=>openTempoCueSlicer('audio',slot);bindCueVolume(panel,'audio',slot,cue,syncLetterYT);
 }
 function openLetterYTCues(slot,selected=1){
- const letter=audioLetters[slot];dialog('YouTube pad '+letter+' · cue map','<p>Each of the eight cues has its own start time. Seconds refer to the linked video. Preview once to prepare the player.</p>'+Array.from({length:8},(_,i)=>'<div class="cue-detail-row"><label>Cue '+(i+1)+' <input type="number" min="0" max="43200" step=".001" data-lyt-time="'+(i+1)+'" value="'+letterYTCueSeconds(slot,i+1)+'"></label><button data-lyt-preview="'+(i+1)+'">▶</button></div>').join('')+'<label>Source BPM <input type="number" id="lytBpm" min="30" max="300" step=".1" value="'+state.soundModes[slot].bpm+'"></label><label><input id="lytTempo" type="checkbox" '+(state.soundModes[slot].stretch?'checked':'')+'> Match tempo using YouTube-supported playback speeds</label><p class="tiny muted">Embedded video stays linked, not downloaded. Player timing and export depend on the browser.</p><button id="lytClose">Done</button>');
+ const letter=audioLetters[slot];dialog('YouTube pad '+letter+' · cue map','<p>Each of the eight cues has its own start time. Seconds refer to the linked video. Preview once to prepare the player.</p>'+Array.from({length:8},(_,i)=>'<div class="cue-detail-row"><label>Cue '+(i+1)+' <input type="number" min="0" max="43200" step=".001" data-lyt-time="'+(i+1)+'" value="'+letterYTCueSeconds(slot,i+1)+'"></label><button data-lyt-preview="'+(i+1)+'">▶</button></div>').join('')+'<label>Source BPM <input type="number" id="lytBpm" min="30" max="300" step=".1" value="'+state.soundModes[slot].bpm+'"></label><label><input id="lytTempo" type="checkbox" '+(state.soundModes[slot].stretch?'checked':'')+'> Match tempo using YouTube-supported playback speeds</label><p class="tiny muted">Embedded video stays linked, not downloaded. Player timing and export depend on the browser.</p><button id="lytTempoSlicer">Tempo Slicer</button><button id="lytClose">Done</button>');
  $('dialogBody').querySelectorAll('[data-lyt-time]').forEach(b=>b.onchange=()=>{const t=b.valueAsNumber;if(Number.isFinite(t)&&t>=0&&t<=43200){checkpoint();state.audioCues[slot][+b.dataset.lytTime-1]=t;window.ripperDraft?.changed();}});
  $('dialogBody').querySelectorAll('[data-lyt-preview]').forEach(b=>b.onclick=()=>{const c=+b.dataset.lytPreview;close();hitLetterYT(slot,c,null,true,1)});
  $('lytBpm').onchange=e=>{const t=e.target.valueAsNumber;if(t>=30&&t<=300){checkpoint();state.soundModes[slot].bpm=t;window.ripperDraft?.changed();}};
  $('lytTempo').onchange=e=>{checkpoint();state.soundModes[slot].stretch=e.target.checked;window.ripperDraft?.changed();};
- $('lytClose').onclick=()=>{close();renderCue();};$('dialogBody').querySelector('[data-lyt-time="'+selected+'"]')?.focus();
+ $('lytTempoSlicer').onclick=()=>openTempoCueSlicer('audio',slot);$('lytClose').onclick=()=>{close();renderCue();};$('dialogBody').querySelector('[data-lyt-time="'+selected+'"]')?.focus();
 }
 
 function ensureYouTube(){
