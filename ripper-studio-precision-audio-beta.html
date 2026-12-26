@@ -564,28 +564,30 @@ dialog:has(#b20Library) .dialog-body{padding:10px 12px}
 </style><style id="ripper-perform-paging-style">
 #pfLayout,#pfPage{display:none}
 #liveNoteSounds .pf-extra-source{display:none}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #performBankSelect{grid-template-columns:repeat(2,minmax(0,1fr))}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #pfLayout,#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #pfPage{display:flex;align-items:center;gap:4px;grid-column:auto;min-width:0}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performBankSelect{grid-template-columns:repeat(2,minmax(0,1fr))}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pfLayout,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pfPage{display:flex;align-items:center;gap:4px;grid-column:auto;min-width:0}
 #pfLayout button{flex:1;min-width:32px}#pfPage button{flex:0 0 42px;font-size:19px;padding:2px}#pfPageStatus{font:650 11px var(--mono);flex:1;text-align:center;min-width:0}
 #pfLayout button[hidden]{display:none!important}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #liveNoteSounds .pf-extra-source{display:block}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] :is(#liveNoteSounds,#pads)>.pf-page-hidden{display:none!important}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] :is(#liveNoteSounds,#pads){grid-template-columns:repeat(var(--pf-columns,4),minmax(0,1fr))!important;grid-template-rows:repeat(var(--pf-rows,3),minmax(44px,1fr))!important}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on][data-pf-size="4"] #performView:not(.hidden){grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on][data-pf-size="8"] #performView:not(.hidden){grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
-#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #liveNoteSounds button[data-pf-source]{--pf-pad-color:var(--pf-source-color,#f5bd8e)}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveNoteSounds .pf-extra-source{display:block}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#liveNoteSounds,#pads)>.pf-page-hidden{display:none!important}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#liveNoteSounds,#pads){grid-template-columns:repeat(var(--pf-columns,4),minmax(0,1fr))!important;grid-template-rows:repeat(var(--pf-rows,3),minmax(44px,1fr))!important}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on][data-pf-size="4"] #performView:not(.hidden){grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on][data-pf-size="8"] #performView:not(.hidden){grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveNoteSounds button[data-pf-source]{--pf-pad-color:var(--pf-source-color,#f5bd8e)}
 @media(max-width:720px) and (orientation:portrait){
- #app.studio-redesign[data-studio-view=perform][data-perform-focus=on][data-pf-size="4"] #performView:not(.hidden){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(145px,1.35fr) auto auto minmax(120px,1fr)}
- #app.studio-redesign[data-studio-view=perform][data-perform-focus=on][data-pf-size="8"] #performView:not(.hidden){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(145px,1.1fr) auto auto minmax(150px,1fr)}
- #app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #performBankSelect{gap:3px}
- #app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #pfLayout,#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #pfPage{grid-column:auto}
+ #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on][data-pf-size="4"] #performView:not(.hidden){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(145px,1.35fr) auto auto minmax(120px,1fr)}
+ #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on][data-pf-size="8"] #performView:not(.hidden){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(145px,1.1fr) auto auto minmax(150px,1fr)}
+ #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performBankSelect{gap:3px}
+ #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pfLayout,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pfPage{grid-column:auto}
 }
 @media(max-height:520px) and (orientation:landscape){
- #app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #performBankSelect{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
- #app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #pfLayout,#app.studio-redesign[data-studio-view=perform][data-perform-focus=on] #pfPage{grid-column:auto;gap:2px}
+ #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performBankSelect{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pfLayout,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pfPage{grid-column:auto;gap:2px}
  #pfLayout .tiny{display:none}#pfLayout button{min-width:22px;padding-inline:2px}
  #pfPage button{flex-basis:30px}
 }
+
+body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on]) #studioScrollRail{display:none!important;pointer-events:none!important}
 </style></head>
 <style id="inline-song-style">
 .inline-song{flex:0 0 auto;min-width:0;background:#171c20;border-bottom:1px solid var(--line);padding:5px 7px;display:grid;gap:4px}
