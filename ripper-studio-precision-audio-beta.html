@@ -13795,6 +13795,41 @@ function bankWithDrive(){
 }
 $('audioSetup').onclick=$('loopOptions').onclick=bankWithDrive;
 // Persistent in-app browser, so the source pads remain reachable while dragging.
+// A browser may advertise Files for a dragged web thumbnail even though no native media file exists.
+// Only explicit YouTube watch URLs from inert drag metadata qualify: never fetch or download web media here.
+function youtubeDropLink(dt){
+ const read=type=>{try{return String(dt?.getData(type)||'')}catch{return ''}};
+ const explicit=value=>{
+  const raw=String(value||'').trim();
+  if(!/^(?:https?:\/\/|\/\/)?(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(raw))return null;
+  try{
+   const u=new URL(raw.startsWith('//')?'https:'+raw:/^https?:\/\//i.test(raw)?raw:'https://'+raw);
+   if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port)return null;
+   const parsed=parseYouTube(u.href);return parsed&&Number.isFinite(parsed.start)&&parsed.start>=0&&parsed.start<=43200?parsed:null;
+  }catch{return null}
+ };
+ for(const type of ['text/uri-list','text/x-moz-url','text/plain','URL']){
+  for(const line of read(type).slice(0,16000).split(/\r?\n/)){
+   if(line.trim().startsWith('#'))continue;
+   const p=explicit(line);if(p)return p;
+  }
+ }
+ const html=read('text/html').slice(0,64000);
+ if(html){
+  // Template content remains inert; do not insert it into the document.
+  const template=document.createElement('template');template.innerHTML=html;
+  for(const a of template.content.querySelectorAll('a[href]')){const p=explicit(a.getAttribute('href'));if(p)return p}
+ }
+ return null;
+}
+function hasDropURL(dt){return Array.from(dt?.types||[]).some(t=>['text/uri-list','text/plain','text/html','text/x-moz-url','URL'].includes(t))}
+function nativeDroppedFiles(dt){return Array.from(dt?.files||[]).filter(f=>nativeMediaType(f))}
+function firstDropURL(dt){
+ const read=type=>{try{return String(dt?.getData(type)||'')}catch{return ''}};
+ for(const type of ['text/uri-list','text/x-moz-url','text/plain','URL']){const raw=read(type).split(/\r?\n/).find(x=>x.trim()&&!x.trim().startsWith('#'));if(raw)return raw.trim()}
+ return '';
+}
+
 function setupCloudShelf(){
  const {item:rackAudioEntry,name:rackName,remoteName,open:openRackMedia,install:installCustomShareSounds,archiveLimit:archiveMax}=window.ripperSoundDrop;
  const root=$('cloudShelf'),bank=$('cloudShelfBank'),search=$('cloudShelfSearch'),list=$('cloudShelfList'),target=$('cloudShelfTarget'),own=$('cloudShelfOwn'),status=$('cloudShelfStatus');
@@ -13833,16 +13868,18 @@ function setupCloudShelf(){
  $('cloudShelfLinks').value=getOwnKit();try{ownItems=getOwnKit()?parseOwnKit(getOwnKit()):[]}catch{}
  $('cloudShelfApply').onclick=loadOwn;bank.onchange=refresh;search.oninput=refresh;target.onchange=refresh;root.addEventListener('toggle',()=>{if(root.open)refresh()});
  const isShelfDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('application/x-ripper-shelf')&&active;
- const isURLDrag=e=>!dragHasFile(e)&&Array.from(e.dataTransfer?.types||[]).some(t=>t==='text/uri-list'||t==='text/plain');
+ const isURLDrag=e=>hasDropURL(e.dataTransfer);
  const destination=e=>{const t=slotDropTarget(e.target);return t&&t.kind!=='video'?{card:t.card,slot:t.kind==='loop'?t.i+6:t.i}:null};
  // Drop to a lane without destroying another pad's media. Reuse an identical bank sound or an unoccupied pad;
  // if the project is full, require explicit confirmation to replace the lane's current shared pad.
  function laneDropSlot(lane,entry){
   if(entry.id){const match=[...audioLetters].findIndex((_,i)=>slotBankId(i)===entry.id&&rackAudioEntry(i));if(match>=0)return match}
+  if(entry.yt){const match=[...audioLetters].findIndex((_,i)=>state.letterYoutube[i]?.id===entry.yt.id&&state.letterYoutube[i]?.start===entry.yt.start);if(match>=0)return match}
   const referenced=new Set();
+  for(const clip of state.linearTimeline?.clips||[]){const source=soundBrush(clip.source||'');if(source)referenced.add(source);for(const cell of clip.cells||[]){const source=soundBrush(cell);if(source)referenced.add(source)}}
   for(const rows of [state.grid,...arrangement.sets.map(s=>s.grid)])for(const row of rows)for(const e of row){const letter=soundBrush(e);if(letter)referenced.add(letter)}
   for(let i=0;i<16;i++){const letter=soundBrush(savedLaneBrush(i));if(letter)referenced.add(letter)}
-  const free=[...audioLetters].findIndex((letter,i)=>!referenced.has(letter)&&!rackAudioEntry(i)&&!slotBankId(i)&&(i<6?!needsAudioRelink(i):!missingLoops.has(i-6)));
+  const free=[...audioLetters].findIndex((letter,i)=>!referenced.has(letter)&&!rackAudioEntry(i)&&!slotBankId(i)&&!state.letterYoutube[i]&&!synthSourceOn(i)&&(i<6?!needsAudioRelink(i):!missingLoops.has(i-6)));
   if(free>=0)return free;
   const current=audioLetters.indexOf(soundBrush(savedLaneBrush(lane)));
   if(current>=0&&confirmInEditor('All sound pads are in use. Replace Sound '+audioLetters[current]+' wherever it is used, including saved patterns?'))return current;
@@ -13859,6 +13896,7 @@ function setupCloudShelf(){
   if(busy||barRun||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()){toast('Stop recording or song playback before assigning a lane.');return;}
   const priorRow=state.grid[lane],priorBrush=savedLaneBrush(lane),slot=laneDropSlot(lane,entry);if(slot<0)return;
   if(entry.id&&slotBankId(slot)===entry.id&&rackAudioEntry(slot)){routeDroppedSound(lane,slot,priorRow,priorBrush);return;}
+  if(entry.yt){const current=state.letterYoutube[slot];if(current?.id!==entry.yt.id||current?.start!==entry.yt.start)setLetterYT(slot,entry.yt);routeDroppedSound(lane,slot,priorRow,priorBrush);return;}
   const prior=rackAudioEntry(slot);busy=true;toast('Loading '+entry.name+' into lane '+(lane+1)+'…');
   try{
    if(entry.id){
@@ -13896,22 +13934,41 @@ function setupCloudShelf(){
   const lane=laneDestination(e);highlightLane(null);if(lane==null||!isShelfDrag(e)&&!isURLDrag(e)&&!dragHasFile(e))return;
   e.preventDefault();e.stopImmediatePropagation();setDropHighlight(null);
   if(isShelfDrag(e)){const entry=active;active=null;void dropOnLane(lane,entry);return}
-  if(dragHasFile(e)){
-   const files=e.dataTransfer.files;if(files.length!==1||!nativeMediaType(files[0])){toast('Drop one audio or video file onto a sequencer lane.');return}
-   if(files[0].size>archiveMax){toast('Audio file exceeds the 256 MiB local archive limit.');return}
-   void dropOnLane(lane,{name:safeName(files[0].name),file:files[0]});return;
+  const files=Array.from(e.dataTransfer?.files||[]),native=nativeDroppedFiles(e.dataTransfer);
+  if(native.length){
+   if(files.length!==1){toast('Drop one audio or video file onto a sequencer lane.');return}
+   if(native[0].size>archiveMax){toast('Audio file exceeds the 256 MiB local archive limit.');return}
+   void dropOnLane(lane,{name:safeName(native[0].name),file:native[0]});return;
   }
+  const yt=youtubeDropLink(e.dataTransfer);
+  if(yt){void dropOnLane(lane,{name:'YouTube · '+yt.id,yt});return;}
+  const raw=firstDropURL(e.dataTransfer);
+  if(!raw&&dragHasFile(e)){toast('Drop an audio/video file or a YouTube video link onto a sequencer lane.');return}
   try{
-   const raw=e.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(x=>x.trim()&&!x.startsWith('#'))||e.dataTransfer.getData('text/plain').trim();
    const spec=parseOwnKit(raw||'')[0];spec.name=remoteName(spec.url);void dropOnLane(lane,spec);
   }catch(err){toast(err.message)}
  },true);
 
- document.addEventListener('dragover',e=>{if(!isShelfDrag(e)&&!isURLDrag(e))return;const t=destination(e);if(!t)return;e.preventDefault();e.dataTransfer.dropEffect='copy';setDropHighlight(t.card)},true);
+ document.addEventListener('dragover',e=>{
+  if(!isShelfDrag(e)&&!isURLDrag(e))return;const t=isShelfDrag(e)?destination(e):slotDropTarget(e.target);if(!t)return;
+  e.preventDefault();e.dataTransfer.dropEffect='copy';setDropHighlight(t.card);
+ },true);
  document.addEventListener('drop',e=>{
-  if(!isShelfDrag(e)&&!isURLDrag(e))return;const t=destination(e);if(!t)return;e.preventDefault();e.stopImmediatePropagation();setDropHighlight(null);
+  if(!isShelfDrag(e)&&!isURLDrag(e))return;
+  if(!isShelfDrag(e)&&nativeDroppedFiles(e.dataTransfer).length)return; // let existing local-file handlers run
+  const yt=!isShelfDrag(e)&&youtubeDropLink(e.dataTransfer);
+  if(yt){
+   const t=slotDropTarget(e.target);if(!t)return;
+   e.preventDefault();e.stopImmediatePropagation();setDropHighlight(null);
+   if(busy||barRun||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()){toast('Stop recording or song playback before assigning a source.');return}
+   if(t.kind==='video')void loadYouTube(t.i,yt,true);
+   else setLetterYT(t.kind==='loop'?t.i+factoryPadCount:t.i,yt);
+   return;
+  }
+  const t=destination(e);if(!t||!isShelfDrag(e)&&!firstDropURL(e.dataTransfer))return;
+  e.preventDefault();e.stopImmediatePropagation();setDropHighlight(null);
   if(isShelfDrag(e)){const entry=active;active=null;void choose(t.slot,entry);return}
-  try{const raw=e.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(x=>x.trim()&&!x.startsWith('#'))||e.dataTransfer.getData('text/plain').trim();const spec=parseOwnKit(raw||'')[0];spec.name=remoteName(spec.url);void choose(t.slot,spec)}
+  try{const spec=parseOwnKit(firstDropURL(e.dataTransfer))[0];spec.name=remoteName(spec.url);void choose(t.slot,spec)}
   catch(err){toast(err.message)}
  },true);
 }
