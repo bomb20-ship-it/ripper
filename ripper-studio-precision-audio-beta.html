@@ -597,7 +597,7 @@ input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #181d21 inset!important;-
  <div class="hint" style="margin-top:14px"><strong style="color:var(--txt)">Source → cue → step</strong><br>Select a source, define a cue, then paint its segment onto the grid.</div>
 </aside>
 <main class="center">
- <div id="sequenceView" style="display:flex;flex-direction:column;flex:1;min-height:0"><div id="precisionTimingControls" class="row" role="group" aria-label="Synthetic TV timing diagnostic" style="padding:5px 8px;gap:6px;flex-shrink:0;flex-wrap:wrap;border-bottom:1px solid var(--line)"><strong class="tiny">TV timing test</strong><button id="precisionTimingOptions" type="button" class="small" title="Experimental Precision AV timing">AV timing · Off</button><span id="precisionTimingRoute" class="tiny muted" role="status">Off · browser video audio</span><button id="armTimingCapture" type="button" class="small" aria-pressed="false" title="Capture only the bundled synthetic TV test">Arm timing capture</button><button id="saveTimingWav" type="button" class="small" hidden>Save timing WAV</button><button id="saveTimingJson" type="button" class="small" hidden>Save timing JSON</button><span id="timingCaptureStatus" role="status" class="tiny muted">Synthetic TV-test only · optional</span></div>
+ <div id="sequenceView" style="display:flex;flex-direction:column;flex:1;min-height:0"><div id="precisionTimingControls" class="row" role="group" aria-label="Synthetic TV timing diagnostic" style="padding:5px 8px;gap:6px;flex-shrink:0;flex-wrap:wrap;border-bottom:1px solid var(--line)"><strong class="tiny">TV timing test</strong><button id="precisionTimingOptions" type="button" class="small" title="Experimental Precision AV timing">AV timing · Off</button><span id="precisionTimingRoute" class="tiny muted" role="status">Off · browser video audio</span><span id="precisionAudioClockRoute" class="tiny" role="status" title="The same Precision switch also enables supported drum and synth lanes.">Audio clock · Off</span><button id="armTimingCapture" type="button" class="small" aria-pressed="false" title="Capture only the bundled synthetic TV test">Arm timing capture</button><button id="saveTimingWav" type="button" class="small" hidden>Save timing WAV</button><button id="saveTimingJson" type="button" class="small" hidden>Save timing JSON</button><span id="timingCaptureStatus" role="status" class="tiny muted">Synthetic TV-test only · optional</span></div><div id="audioTimingCaptureControls" class="row" role="group" aria-label="Synthetic C audio timing diagnostics" style="padding:5px 8px;gap:6px;flex-shrink:0;flex-wrap:wrap;border-bottom:1px solid var(--line)"><strong class="tiny">Synthetic audio test</strong><button id="armAudioTimingFactory" type="button" class="small" aria-pressed="false">Arm Factory C</button><button id="armAudioTimingTone" type="button" class="small" aria-pressed="false">Arm Tone C</button><button id="saveAudioTimingWav" type="button" class="small" hidden>Save audio timing WAV</button><button id="saveAudioTimingJson" type="button" class="small" hidden>Save audio timing JSON</button><span id="audioTimingCaptureStatus" role="status" class="tiny muted">Choose the matching synthetic C timing fixture.</span></div>
  <div class="stage">
  <div class="monitor"><div class="card-head"><span class="label">Output preview</span><div class="spacer"></div><button class="small ghost" id="solo">Solo</button><button class="small ghost" id="blackout">◼</button><button class="small ghost" id="gridMode" title="Toggle all four sources">4-up</button><button type="button" class="small" id="studioDockTools" aria-expanded="false" aria-controls="rpoControls" title="Show or hide output tools">Tools</button><button class="small" id="monitorFull" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="monitor-view" id="monitor"></div></div>
  <div class="cue-card" id="cueCard"><div class="card-head"><span class="label">Cue map</span><span id="cueSource" class="pill">01</span><span id="cueTitle" style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Superbooth</span><div class="spacer"></div><button type="button" class="small" id="cueDetailToggle" aria-expanded="true" aria-controls="cueDetail" title="Center the always-open zoom on the selected cue">Center zoom</button><button type="button" class="small drag-copy-toggle" id="cueDragCopy" aria-pressed="false" title="Drag the selected video cue marker to copy it without Alt. Ctrl-drag moves.">Drag Copy</button><button class="small" id="randomCue">⤨ Randomize</button></div><div class="cue-body"><div class="timeline" id="timeline"><svg id="wave" viewBox="0 0 600 40" preserveAspectRatio="none"></svg><div id="cueZoomWindow" hidden></div><div class="time-marker" id="marker"></div></div><div class="cue-points" id="cues"></div><div class="cue-footer"><span id="cueTime" class="mono">02:31.250</span><span>Cue <b id="cueSeg" style="color:var(--txt)">1</b> · click or drag marker</span><span class="mono" id="sourceDuration">07:12</span></div><div class="cue-actions"><label class="cue-preview-toggle" title="Play a short preview when you select a cue or click the timeline"><input id="cuePreviewEnabled" type="checkbox" checked> Preview on click</label><label>Seconds <input id="cueSeconds" type="number" step=".001" min="0"></label><button class="small" id="cueAudition">▶ Cue</button><button class="small" id="cueCapture">Capture current</button></div></div>
@@ -1483,19 +1483,24 @@ function disableInstrument(i){if(instrumentOn(i)){stopSound(i);state.instruments
 let instrumentToneContext=null;
 let presetAudition=null;
 function stopPresetAudition(){presetAudition?.stop();presetAudition=null;}
-function playInstrument(i,cue=1,lane=null,velocity=1,piano=null,preview=null){
- globalThis.ripperTimingCapture?.manual();
+function playInstrument(i,cue=1,lane=null,velocity=1,piano=null,preview=null,schedule=null){
+ if(!schedule)globalThis.ripperTimingCapture?.manual({slot:i,manual:false,cue,lane,piano,preview});
  const p=preview||state.instruments[i];if(!p||(!preview&&(soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing')))||velocity<=0||!wakeSynth())return;
  if(preview)stopPresetAudition();
- if(!window.Tone){toast('Synth library did not load. Reload Ripper.');return;}
+ if(!window.Tone){if(!schedule)toast('Synth library did not load. Reload Ripper.');return;}
  const baseCue=p.cues[Math.max(0,Math.min(7,(cue||1)-1))],c=piano?{...baseCue,note:piano.note,gate:piano.length/4}:baseCue,preset=instrumentPresets[p.preset],ctx=synthContext;
  // Prior hits on the same lane choke; cap the whole synth pool to avoid runaway polyphony.
- for(const n of [...synthActive])if(n.instrument&&!n.preview&&!preview&&(n.ripperSlot===i&&n.ripperLane===lane))n.stop();
- const active=[...synthActive].filter(n=>n.instrument&&!n.preview);if(!preview&&active.length>=24)active[0].stop();
- let voice,filter,drive,gain,lfo,lfoGain,timer,token,pluckSource;
- const cleanup=()=>{clearTimeout(timer);if(token){synthActive.delete(token);if(presetAudition===token)presetAudition=null;}try{voice?.dispose()}catch{}try{pluckSource?.stop()}catch{}try{pluckSource?.disconnect()}catch{}try{lfo?.stop()}catch{}for(const n of [filter,drive,gain,lfo,lfoGain])try{n?.disconnect()}catch{}};
+ if(!schedule)for(const n of [...synthActive])if(n.instrument&&!n.preview&&!preview&&(n.ripperSlot===i&&n.ripperLane===lane))n.stop();
+ const active=[...synthActive].filter(n=>n.instrument&&!n.preview);if(!schedule&&!preview&&active.length>=24)active[0].stop();
+ let voice,filter,drive,gain,lfo,lfoGain,timer,token,pluckSource,ended=false,cutoff=Infinity,naturalEnd=Infinity;
+ const cleanup=()=>{if(ended)return;ended=true;clearTimeout(timer);if(token){synthActive.delete(token);if(presetAudition===token)presetAudition=null;}try{voice?.dispose()}catch{}try{pluckSource?.stop()}catch{}try{pluckSource?.disconnect()}catch{}try{lfo?.stop()}catch{}for(const n of [filter,drive,gain,lfo,lfoGain])try{n?.disconnect()}catch{}schedule?.onended?.();};
  try{
   instrumentToneContext??=new Tone.Context({context:ctx,lookAhead:0,clockSource:'timeout',updateInterval:.02});
+  // Keep the regular patch DSP. Scheduled mode is only a different clock.
+  const gate=Math.max(.035,Math.min(preview?1.7:Infinity,c.gate*60/(schedule?.bpm??getMasterBpm())));
+  let t=schedule?.when??(ctx.currentTime+.008);
+  naturalEnd=t+gate+p.release+.3;
+  if(schedule&&(!Number.isFinite(t)||t<ctx.currentTime+.002))return;
   const env={attack:p.attack,decay:p.decay,sustain:p.sustain,release:p.release},o={context:instrumentToneContext,volume:0,envelope:env};
   switch(preset.engine){
    case 'membrane':voice=new Tone.MembraneSynth({...o,pitchDecay:.045,octaves:5,oscillator:{type:p.wave}});break;
@@ -1507,22 +1512,39 @@ function playInstrument(i,cue=1,lane=null,velocity=1,piano=null,preview=null){
   }
   filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=Math.min(ctx.sampleRate*.45,c.cutoff);filter.Q.value=p.q;
   drive=ctx.createWaveShaper();const d=p.drive/100,k=1+d*15;drive.curve=hardCurve(x=>(1-d)*x+d*Math.tanh(x*k)/Math.tanh(k));drive.oversample='2x';
-  gain=ctx.createGain();gain.gain.value=hardDb(p.out)*.7*Math.min(1,velocity)*(preview?.8:1);
+  gain=ctx.createGain();const baseGain=hardDb(p.out)*.7*Math.min(1,velocity)*(preview?.8:1);gain.gain.value=baseGain;
   if(voice)voice.connect(filter);filter.connect(drive).connect(gain).connect(preview?synthMix:synthChannelFxInput(i));
-  if(p.lfo>0&&p.depth>0){lfo=ctx.createOscillator();lfoGain=ctx.createGain();lfo.frequency.value=p.lfo;lfoGain.gain.value=Math.min(c.cutoff-40, c.cutoff*p.depth*.8);lfo.connect(lfoGain).connect(filter.frequency);lfo.start();}
-  const gate=Math.max(.035,Math.min(preview?1.7:Infinity,c.gate*60/getMasterBpm())),t=ctx.currentTime+.008;
-  token={instrument:true,preview:!!preview,ripperSlot:i,ripperLane:lane,stop:cleanup};synthActive.add(token);if(preview)presetAudition=token;
+  if(p.lfo>0&&p.depth>0){lfo=ctx.createOscillator();lfoGain=ctx.createGain();lfo.frequency.value=p.lfo;lfoGain.gain.value=Math.min(c.cutoff-40, c.cutoff*p.depth*.8);lfo.connect(lfoGain).connect(filter.frequency);if(schedule)lfo.start(t);else lfo.start();}
+  // Regular audition keeps its existing lifecycle. The ledger owns scheduled
+  // voices, so legacy synthActive chokes never touch a future note.
+  const armCleanup=()=>{clearTimeout(timer);const end=Math.min(naturalEnd,cutoff+.01);timer=setTimeout(()=>{if(ended)return;if(ctx.currentTime>=end)cleanup();else armCleanup();},Math.max(4,(end-ctx.currentTime)*1000+5));};
+  if(!schedule){t=ctx.currentTime+.008;naturalEnd=t+gate+p.release+.3;}
+  if(schedule&&t<ctx.currentTime+.002){cleanup();return;}
+  token={instrument:true,preview:!!preview,ripperSlot:i,ripperLane:lane,stop:cleanup,gain,naturalEnd,
+   setCutoff(next){
+    if(ended||!schedule)return;
+    next=Math.min(next,naturalEnd);
+    const now=ctx.currentTime;
+    if(cutoff<=now+.004||next===cutoff)return; // committed mutes never resurrect
+    cutoff=next;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(baseGain,now);
+    // Square cutoff intentionally mirrors the previous immediate lane choke.
+    if(next<naturalEnd)gain.gain.setValueAtTime(0,Math.max(now,next));
+    armCleanup();
+   }};
+  if(!schedule)synthActive.add(token);if(preview)presetAudition=token;
   // A native Karplus–Strong delay line avoids asynchronous worklet startup on the first pluck.
   if(preset.engine==='pluck'){
    const sr=ctx.sampleRate,hz=440*Math.pow(2,(c.note-69)/12),n=Math.max(2,Math.round(sr/hz)),ring=new Float32Array(n);
    for(let j=0;j<n;j++)ring[j]=Math.random()*2-1;
    const frames=Math.ceil(sr*(gate+p.release)),b=ctx.createBuffer(1,frames,sr),x=b.getChannelData(0),damp=.992+Math.min(.007,p.sustain*.007);
    for(let j=0;j<frames;j++){const v=j%n,y=ring[v];ring[v]=damp*(y+ring[(v+1)%n])*.5;const sec=j/sr;x[j]=y*Math.min(1,sec/Math.max(.001,p.attack),Math.max(0,(gate+p.release-sec)/p.release));}
-   pluckSource=ctx.createBufferSource();pluckSource.buffer=b;pluckSource.connect(filter);pluckSource.start(t);
+   pluckSource=ctx.createBufferSource();pluckSource.buffer=b;pluckSource.connect(filter);if(schedule&&t<ctx.currentTime+.002){cleanup();return;}pluckSource.start(t);
   }else if(preset.engine==='noise')voice.triggerAttackRelease(gate,t,1);else voice.triggerAttackRelease(440*Math.pow(2,(c.note-69)/12),gate,t,1);
-  timer=setTimeout(cleanup,(gate+p.release+.3)*1000);
+  if(schedule)armCleanup();else timer=setTimeout(cleanup,(gate+p.release+.3)*1000);
   if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);return token;
- }catch(e){cleanup();console.warn('Ripper synth',e);toast('Synth could not start: '+e.message);}
+ }catch(e){cleanup();console.warn('Ripper synth',e);if(!schedule)toast('Synth could not start: '+e.message);}
 }
 const patchBrowseMemory=new Map();
 let patchAutoPreview=true;
@@ -3860,7 +3882,7 @@ function tickSoundMeters(){
    tap(synthChannels[i]);
    const loop=i>=factoryPadCount,item=loop?loopDecks[i-factoryPadCount]:audioBank[i];
    if(!synthSourceOn(i))for(const el of [item?.el,synthSoundFiles[i],audioPeekSlot===i?audioPeek:null])tapMedia(el);
-   const br=channelFxGraphCache.get('buffer:'+i);if(br)tap(br.gate);else{tap(stutterActive.get(i)?.output);for(const voice of timed)if(voice.slot===i)tap(voice.gain);}
+   const br=channelFxGraphCache.get('buffer:'+i);if(br)tap(br.gate);else{tap(stutterActive.get(i)?.output);for(const voice of timed)if(voice.slot===i&&!voice.factoryVoice&&!voice.scheduledInstrument)tap(voice.gain);}
   }
   if(!ch.analyser&&wanted.size){
    ch.analyser=synthContext.createAnalyser();ch.analyser.fftSize=4096;
@@ -4177,7 +4199,7 @@ const precisionAV=(()=>{
  const cache=new Map();
  function report(text){
   progress=text;
-  if(typeof $==='function'){for(const b of [$('precisionAudio'),$('precisionTimingOptions')])if(b){b.textContent='AV timing · '+(enabled?(owned.size?'PCM':progress.startsWith('Native')?'Native':progress.startsWith('Ready')?'Ready':progress.startsWith('Preparing')?'Loading':'On'):'Off');b.setAttribute('aria-pressed',String(enabled));b.title=progress;}const route=$('precisionTimingRoute');if(route)route.textContent=progress;}
+  if(typeof $==='function'){for(const b of [$('precisionAudio'),$('precisionTimingOptions')])if(b){b.textContent='AV timing · '+(enabled?(owned.size?'PCM':progress.startsWith('Native')?'Native':progress.startsWith('Ready')?'Ready':progress.startsWith('Preparing')?'Loading':'On'):'Off');b.setAttribute('aria-pressed',String(enabled));b.title=progress;}const route=$('precisionTimingRoute');if(route)route.textContent=progress;window.ripperAudioClockPaint?.();}
  }
  function setEnabled(value){
   if(state.playing||transportPreparation||barRun||liveNotes.busy()||window.ripperRecorder?.isBusy()){toast('Stop playback or capture before changing Precision AV.');return false;}
@@ -4185,7 +4207,7 @@ const precisionAV=(()=>{
  }
  function status(){return {enabled,active:owned.size,missed,message:progress,cachedBytes:[...cache.values()].reduce((s,c)=>s+c.bytes,0)};}
  function open(){
-  dialog('Precision AV audio (experimental)','<p><b>Local video audio on the same clock as decoded drum samples.</b></p><p>First slice: Pattern playback, short local MP4/WebM files or the built-in TV sync signal, original video speed, straight timing (zero swing, groove and alignment), independent Layer playback. Native video picture still seeks independently. Stored cue positions are used directly; video dice and cue focus cannot reroute precise hits. No browser video audio is mixed with its PCM copy.</p><p>Cover/choke interactions, shared video slots, other streamed video, tempo-matched video, clip/song transport and in-app capture use normal browser playback. If a live edit changes audio ownership, playback stops; press Play again. This setting is temporary and does not change saved sessions.</p><p id="precisionStatus" role="status"></p><label><input id="precisionEnable" type="checkbox"> Use Precision AV audio on the next play</label><div class="row"><button id="precisionDone">Done</button><button id="precisionTVTest" type="button">Choose built-in TV test…</button></div>');
+  dialog('Precision AV audio (experimental)','<p><b>Shared audio clock for eligible local video, factory drums, hard drums and Tone instruments.</b></p><p>Drum and synth timing: dedicated homogeneous lanes, Layer mode, original one-shot settings. Tone instruments currently use Pattern only. Live fills, mixed lanes, unsupported sources and normal recording retain their original route. The Audio clock row reports eligible sources and missed deadlines; normal video route status remains separate.</p><p>First slice: Pattern playback, short local MP4/WebM files or the built-in TV sync signal, original video speed, straight timing (zero swing, groove and alignment), independent Layer playback. Native video picture still seeks independently. Stored cue positions are used directly; video dice and cue focus cannot reroute precise hits. No browser video audio is mixed with its PCM copy.</p><p>Cover/choke interactions, shared video slots, other streamed video, tempo-matched video, clip/song transport and in-app capture use normal browser playback. If a live edit changes audio ownership, playback stops; press Play again. This setting is temporary and does not change saved sessions.</p><p id="precisionStatus" role="status"></p><label><input id="precisionEnable" type="checkbox"> Use Precision AV audio on the next play</label><div class="row"><button id="precisionDone">Done</button><button id="precisionTVTest" type="button">Choose built-in TV test…</button></div>');
   $('precisionStatus').textContent=progress;$('precisionEnable').checked=enabled;$('precisionEnable').onchange=e=>{if(!setEnabled(e.target.checked))e.target.checked=enabled;$('precisionStatus').textContent=progress;};$('precisionDone').onclick=close;$('precisionTVTest').onclick=()=>openAVTestSignals('video',0);
  }
  function nativeItem(index,item){
@@ -4699,12 +4721,302 @@ if(typeof window!=='undefined')window.ripperTimingCapture=(()=>{
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  return {onAnchor,verify,stop,manual,abort};
 })();
+/* Only generated factory C (closed hat) or the exact saved calibration
+   oscillator on C. No source fetching, arbitrary patches or user media. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.RipperAudioDiagnosticPolicy=api})(typeof globalThis!=='undefined'?globalThis:this,()=>{
+'use strict';
+const fields={preset:'acid',wave:'sine',attack:.001,decay:.020,sustain:0,release:.020,q:.7,drive:0,ratio:1,mod:0,lfo:0,depth:0,out:-12};
+const cue={note:84,cutoff:12000,gate:.125};
+const patch=()=>({...fields,cues:Array.from({length:8},()=>({...cue}))});
+function isPatch(p){
+ if(!p||Object.keys(p).length!==Object.keys(fields).length+1||!Object.entries(fields).every(([k,v])=>p[k]===v)||!Array.isArray(p.cues)||p.cues.length!==8)return false;
+ return p.cues.every(c=>c&&Object.keys(c).length===3&&Object.entries(cue).every(([k,v])=>c[k]===v));
+}
+function check(s,phase='arm'){
+ if(!s||!['factory','tone'].includes(s.kind)||!s.engine)return 'The requested Audio-clock engine is not available in this build.';
+ if(s.owner!=='sequence'||s.clip||s.song)return 'Select Pattern / Sequence, not Arrangement or Clip.';
+ if(!s.precision)return 'Enable Precision in AV timing.';
+ if(phase==='arm'&&(s.playing||s.preparing))return 'Stop playback before arming.';
+ if(phase==='run'&&(!s.playing||!s.route))return 'Exact synthetic C audio clock is not active.';
+ if(s.busy||s.hold)return 'Finish recording or count-in first.';
+ if(s.bpm!==160&&s.bpm!==55)return 'Set exactly 160 or 55 BPM.';
+ if(s.swing!==50||!s.straight||!s.zeroAlign)return 'Use Straight, 50/50 swing and zero alignment.';
+ if(s.choke!=='layer')return 'Choose Layer cross-choke.';
+ if(s.metro||s.masterFX||s.channelFX)return 'Turn off metronome, master FX and C channel FX.';
+ if(!s.cleanSources||!s.sourceTrusted||!s.cueZero||s.loop||s.stretch)return s.kind==='factory'?'Open the clean Factory C test fixture (built-in closed hat, cue 1 at zero).':'Open the clean Tone C calibration fixture (exact short sine patch).';
+ if(!s.audible||s.otherSound)return 'Unmute C and stop all other audio or previews.';
+ const {grid,laneSilent,start,length}=s;
+ if(!Number.isInteger(start)||!Number.isInteger(length)||length<1||start<0||!Array.isArray(grid)||!grid.length||start+length>grid[0].length)return 'Select a valid Pattern loop.';
+ let lane=-1;
+ for(let i=0;i<grid.length;i++){
+  const row=grid[i];if(!Array.isArray(row)||row.length<start+length)return 'Pattern grid invalid.';
+  if(!row.some(Boolean))continue;
+  // Unlike TV, insist every other row is EMPTY, even muted. Mixed
+  // scheduler scope and hidden user material cannot enter this capture.
+  if(lane!==-1||laneSilent[i]||row.some(v=>v&&v!=='C1')||!row.slice(start,start+length).every(v=>v==='C1'))return 'One C1 lane, every active step filled, all other lanes empty.';
+  lane=i;
+ }
+ if(lane===-1)return 'Draw C1 on every active step.';
+ return null;
+}
+function signature(s){return JSON.stringify([s.kind,s.engine,s.owner,s.clip,s.song,s.precision,s.bpm,s.swing,s.straight,s.zeroAlign,s.choke,s.metro,s.masterFX,s.channelFX,s.cleanSources,s.sourceTrusted,s.cueZero,s.loop,s.stretch,s.audible,s.grid,s.laneSilent,s.start,s.length,s.fingerprint])}
+return {check,signature,isPatch,patch}
+});
 
+// Additive, isolated synthetic audio timing. The existing TV diagnostic
+// observer is not modified; this wrapper only forwards transport hooks.
+if(typeof window!=='undefined')(()=>{
+ 'use strict';
+ const tv=window.ripperTimingCapture;
+ if(typeof document==='undefined'||typeof document.addEventListener!=='function'||typeof window.addEventListener!=='function'||!tv)return;
+ const D=window.RipperTimingDiagnostics,P=window.RipperAudioDiagnosticPolicy,N=256,SLOT=2;
+ let capture=null,result=null,status='Choose the matching synthetic C timing fixture.';
+ const $arm=kind=>$('armAudioTiming'+(kind==='factory'?'Factory':'Tone'));
+ function paint(msg){status=msg;const t=$('audioTimingCaptureStatus');if(t)t.textContent=msg;for(const k of ['factory','tone']){const b=$arm(k);if(b){b.textContent=capture?.kind===k?'Cancel '+(k==='factory'?'Factory':'Tone')+' test':'Arm '+(k==='factory'?'Factory C':'Tone C');b.setAttribute('aria-pressed',String(capture?.kind===k));b.title=msg;}}}
+ function exports(show){for(const id of ['saveAudioTimingWav','saveAudioTimingJson'])if($(id)){$(id).hidden=!show;$(id).style.display=show?'':'none'}}
+ function engine(kind){const d=timedWav.diagnostics();return kind==='factory'?typeof precisionFactory!=='undefined'&&typeof precisionFactory.status==='function'&&Number.isFinite(d.factoryReserved)&&Number.isFinite(d.factoryMisses):typeof precisionToneScopes==='function'&&!!window.Tone&&Number.isFinite(d.toneReserved)&&Number.isFinite(d.toneMisses)}
+ function source(kind){return kind==='factory'?synthSamples[SLOT]:state.instruments[SLOT]}
+ function snapshot(kind){
+  const lane=state.grid.findIndex(row=>row.some(Boolean)),mode=state.soundModes[SLOT],instrument=state.instruments[SLOT];
+  const cleanSources=audioBank.every(x=>!x)&&loopDecks.every(x=>!x)&&videoDecks.every(x=>!x)&&state.letterYoutube.every(x=>!x)&&state.instruments.every((x,i)=>i===SLOT||!x)&&!state.hardDrums.some(x=>x?.enabled);
+  const onlyAllowedVoice=n=>state.playing&&n.ripperSlot===SLOT&&n.ripperLane===lane&&(kind!=='tone'||n.instrument);
+  const otherSound=!!([...synthActive].some(n=>!onlyAllowedVoice(n))||stutterActive.size||audioPeek&&!audioPeek.paused||synthSoundFiles.some(el=>el&&!el.paused));
+  const route=state.playing&&engine(kind)&&(kind==='factory'?precisionFactory.status().builtin===1:precisionToneScopes(null).allowed.get(lane)?.has(SLOT));
+  return {kind,engine:engine(kind),route,owner:selectedTransportOwner(),clip:!!window.ripperClipScope,song:!!barRun,precision:precisionAV.enabled(),playing:state.playing,preparing:!!transportPreparation,busy:!!(window.ripperRecorder?.isBusy?.()||liveNotes.busy()),hold:!!videoStarterHold,bpm:getMasterBpm(),swing:Number(window.ripperBeatLab?.swing??50),straight:!normalizeGrooves(state.grooves).some(Boolean),zeroAlign:state.alignment.every(n=>n===0),choke:chokeSelect.value,metro:$('clickBtn').classList.contains('active'),masterFX:hasMasterEffects()||masterStepsUsed(),channelFX:channelFxActive(state.channelFx[SLOT]),cleanSources,
+   sourceTrusted:!!(fallbackSound(SLOT)&&!hardDrumOn(SLOT)&&(kind==='factory'?!instrument:P.isPatch(instrument))),cueZero:Math.abs(getAudioOffset(SLOT,1,.07))<.000001,loop:!!mode?.loop,stretch:!!mode?.stretch,audible:!!(mode&&!soundSuppressed(SLOT)&&soundLevel(SLOT)>0&&getGroupVolume('backing')>0&&!window.ripperBeatLab?.isGroupMuted?.('backing')&&cueVolume('audio',SLOT,1)>0),otherSound,
+   grid:state.grid,laneSilent:state.grid.map((_,i)=>!!laneSilent(i)),start:state.rangeStart,length:state.range,
+   fingerprint:[Array.from({length:28},(_,i)=>mediaSourceGeneration(i)),state.grooves,state.groovePhase,state.alignment,state.channelFx,masterEffectAmounts,state.soundModes,state.audioCues,state.cueVolumes,state.mutes,state.laneSolos,state.sampleMute,state.sampleSolo,state.sampleVolume,state.loopMix,state.instruments,state.hardDrums,getGroupVolume('backing')]
+  };
+ }
+ function cleanup(s){if(!s)return;clearTimeout(s.timeout);if(s.observer)s.ctx.removeEventListener('statechange',s.observer);for(const n of s.nodes??[]){try{n.stop()}catch{}try{n.disconnect()}catch{}}if(s.probe){if(s.connected){try{s.master.disconnect(s.probe.targetInput)}catch{}s.connected=false}try{s.probe.dispose()}catch{}}}
+ function abort(msg='Audio timing test cancelled. No partial audio retained.'){if(!capture)return;const s=capture;capture=null;cleanup(s);paint(msg)}
+ function verify(){
+  const s=capture;if(!s)return;
+  try{const a=snapshot(s.kind),phase=s.phase==='capture'?'run':s.phase==='armed'?'armed':'arm',why=P.check(a,phase);if(why||P.signature(a)!==s.signature||source(s.kind)!==s.source||masterOutput!==s.master||synthContext!==s.ctx||s.phase==='capture'&&(clockEpoch!==s.epoch||s.ctx.state!=='running')){abort('Audio timing discarded · '+(why||'test changed'));return false}return true}
+  catch(e){abort('Audio timing discarded · validation unavailable');return false}
+ }
+ async function arm(kind){
+  if(capture){abort();return}
+  tv.abort?.('TV timing cancelled · audio test selected.');
+  result=null;exports(false);
+  let a;try{a=snapshot(kind);const reason=P.check(a,'arm');if(reason){paint(reason);return}}
+  catch(e){paint('Audio timing diagnostic unavailable in this build.');return}
+  if(!D||!P||!wakeSynth()||!synthContext||!masterOutput){paint('Audio engine could not open.');return}
+  const src=source(kind);if(!src){paint('The generated C source is not ready.');return}
+  const s={phase:'preparing',kind,source:src,ctx:synthContext,master:masterOutput,bpm:a.bpm,signature:P.signature(a),lane:a.grid.findIndex(row=>row.some(Boolean)),nodes:[],before:timedWav.diagnostics()};
+  capture=s;paint('Arming synthetic '+kind+' C test…');
+  try{await s.ctx.resume();if(capture!==s)return;const p=await D.createProbe(s.ctx,{audible:false});if(capture!==s){p.dispose();return} s.probe=p;
+   s.master.connect(p.targetInput);s.connected=true;
+   const rate=s.ctx.sampleRate,b=s.ctx.createBuffer(1,Math.round(rate*.03),rate),x=b.getChannelData(0);
+   for(let i=0;i<x.length;i++){const t=i/rate;x[i]=.42*Math.sin(2*Math.PI*1370*t)*Math.exp(-t*110)*Math.min(1,t/.0004)}
+   for(let i=0;i<N;i++){const n=s.ctx.createBufferSource();n.buffer=b;n.connect(p.referenceInput);s.nodes.push(n)}
+   if(capture!==s||!verify())return;s.phase='armed';s.observer=()=>{if(s.ctx.state!=='running')abort('Audio timing discarded · audio device changed')};s.ctx.addEventListener('statechange',s.observer);
+   s.timeout=setTimeout(()=>{if(capture===s&&s.phase==='armed')abort('Audio timing arm expired.')},120000);paint('Armed '+kind+' C · press Pattern Play (256 hits).');
+  }catch(e){if(capture===s)abort('Audio timing could not arm · '+e.message)}
+ }
+ function onAnchor(anchor,due,epoch,serial){
+  const s=capture;if(!s)return;
+  if(s.phase!=='armed'){abort('Audio timing not started · arm while stopped');return}
+  try{
+   const a=snapshot(s.kind),why=P.check(a,'run');
+   if(why||P.signature(a)!==s.signature||source(s.kind)!==s.source||!anchor||serial!==0||s.ctx!==synthContext||s.master!==masterOutput){abort('Audio timing not started · '+(why||'unexpected start'));return}
+   const rate=s.ctx.sampleRate,start=Math.round((anchor.time+(due-anchor.wall)/1000)*rate),frames=D.expectedFrames(s.bpm,N,rate,start),capStart=start-Math.round(.008*rate),end=frames.at(-1)+Math.floor(Math.min(.080,15/s.bpm*.85)*rate);
+   // Factory Pattern has 35 ms initial lead; a short PCM prefix avoids
+   // consuming its lead. Never move a musical deadline to make room.
+   if(capStart<=Math.ceil((s.ctx.currentTime+.004)*rate)){abort('Audio timing not started · reference arm lead expired');return}
+   s.phase='capture';s.epoch=epoch;s.firstFrame=start;s.anchor={...anchor};s.due=due;clearTimeout(s.timeout);
+   const job=s.probe.record(capStart,end);job.catch(()=>{});
+   for(let i=0;i<N;i++)s.nodes[i].start(frames[i]/rate);
+   paint('Capturing '+s.kind+' C · '+s.bpm+' BPM · 256 hits');
+   job.then(pcm=>{
+    const wipe=()=>{pcm.left.fill(0);pcm.right.fill(0)};
+    if(capture!==s||!verify()){wipe();return}if(pcm.discontinuities){wipe();abort('Audio timing discarded · missing PCM frames');return}
+    const after=timedWav.diagnostics(),stats={};for(const k of ['reserved','consumed','fallback','cancelled','reanchors','staleDropped','deferredCancelled','duplicateSuppressed','tempoHolds','factoryReserved','factoryMisses','factoryBuildFailures','toneReserved','toneMisses','toneUnsupported'])if(Number.isFinite(after[k]))stats[k]=after[k]-(s.before[k]??0);
+    const route=s.kind==='factory'?{...precisionFactory.status()}:{route:'Tone absolute-clock',allowed:!!precisionToneScopes(null).allowed.get(s.lane)?.has(SLOT)};
+    capture=null;cleanup(s);
+    try{const analysis=D.analyzeCapture(pcm.left,pcm.right,pcm.rate,{bpm:s.bpm,count:N,firstExpectedFrame:s.firstFrame-pcm.startFrame,latencyHintMs:0,discontinuities:pcm.discontinuities,profile:{actualRipper:true,source:s.kind==='factory'?'generated factory C closed hat':'exact short synth C sine calibration',path:s.kind+' precise · post master',epoch:s.epoch}});
+     // PCM counts/timing are independent from planner reservation counts.
+     // The latter can exceed 256 because the repeating loop keeps playing.
+     const schedulerClean=s.kind==='factory'?stats.factoryMisses===0&&stats.factoryBuildFailures===0&&stats.factoryReserved>=N:stats.toneMisses===0&&stats.toneUnsupported===0&&stats.toneReserved>=N;
+     analysis.gate.schedulerClean=schedulerClean;analysis.gate.pass=analysis.gate.pass&&schedulerClean;
+     result={pcm,analysis,measurement:{firstAbsoluteFrame:s.firstFrame,captureStartFrame:pcm.startFrame,anchor:s.anchor,firstDue:s.due,transportCounterDelta:stats,sourceRoute:route,baseLatency:s.ctx.baseLatency??null,outputLatency:s.ctx.outputLatency??null},kind:s.kind};
+     exports(true);paint(s.kind+' C timing complete · '+(analysis.gate.pass?'meets proposed PCM gate':'review timing and scheduler metrics')+' · Save WAV / JSON.');
+    }catch(e){wipe();result=null;exports(false);paint('Audio timing discarded · analysis failed. No PCM retained.')}
+   }).catch(e=>{if(capture===s)abort('Audio timing discarded · '+e.message)})
+  }catch(e){if(capture===s)abort('Audio timing discarded · '+e.message)}
+ }
+ function manual(info){
+  if(capture?.phase!=='capture')return;
+  // If the scheduler misses, the existing target fallback is still safe iff
+  // it is the exact current C1 synthetic lane. Preserve the physical PCM
+  // evidence and report actual miss counters instead of masking the failure.
+  if(info&&info.slot===SLOT&&info.lane===capture.lane&&info.cue===1&&info.manual===false&&(!info.piano)&&(!info.preview)){
+    if(verify())return
+  }
+  abort('Audio timing discarded · other audio auditioned.')
+ }
+ function stop(){if(capture)abort('Audio timing discarded · transport stopped before completion.')}
+ function interrupt(e){if(!capture)return;const id=e.target?.closest?.('button')?.id;if((id==='armAudioTimingFactory'&&capture.kind==='factory')||(id==='armAudioTimingTone'&&capture.kind==='tone'))return;if(capture.phase==='armed'&&['play','rdPlay','rqPlay'].includes(id)&&selectedTransportOwner()==='sequence'&&!barRun&&!window.ripperClipScope)return;abort('Audio timing discarded · interaction changed the test.')}
+ function download(bytes,name,type){const u=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+ function bind(){if(!$arm('factory')||!$arm('tone'))return;
+  $arm('factory').onclick=()=>arm('factory');$arm('tone').onclick=()=>arm('tone');
+  $('saveAudioTimingWav').onclick=()=>{if(result){const p=result.pcm;download(D.encodeWav(p.left,p.right,p.rate),'ripper-'+result.kind+'-C-'+result.analysis.bpm+'.wav','audio/wav')}};
+  $('saveAudioTimingJson').onclick=()=>{if(result)download(JSON.stringify({...result.analysis,measurement:result.measurement},null,2),'ripper-'+result.kind+'-C-'+result.analysis.bpm+'.json','application/json')};
+  for(const name of ['pointerdown','keydown','input','change','click'])document.addEventListener(name,interrupt,true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&capture)abort('Audio timing discarded · page hidden.')});
+  window.addEventListener('pagehide',()=>{abort();result=null});paint(status);exports(false)
+ }
+ window.ripperTimingCapture={
+  onAnchor(...args){tv.onAnchor(...args);onAnchor(...args)},
+  verify(...args){const prior=tv.verify(...args),next=verify(...args);return prior===false||next===false?false:undefined},
+  stop(...args){tv.stop(...args);stop()},
+  manual(...args){tv.manual(...args);manual(...args)},
+  abort(...args){tv.abort(...args);abort(...args)}
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+})();
+
+
+// Precision factory source adapter. In-session only; no project schema changes.
+// Use the existing Precision AV enable switch. Native video ownership untouched.
+const precisionFactory=(()=>{
+ const curves=new Map();
+ function enabled(){return typeof precisionAV!=='undefined'&&precisionAV.enabled()&&chokeSelect.value==='layer'&&synthContext?.state==='running'&&!window.ripperRecorder?.isBusy?.();}
+ function descriptor(slot){
+  if(slot<0||slot>=factoryPadCount||instrumentOn(slot)||state.letterYoutube[slot])return null;
+  const mode=state.soundModes[slot];
+  if(!mode||mode.loop||mode.stretch||stutterActive.has(slot))return null;
+  const item=stutterItem(slot),fx=JSON.stringify(state.channelFx?.[slot]??null);
+  if(hardDrumOn(slot)){
+   const patch={...state.hardDrums[slot]},buffer=synthSamples[hardDrumVoices[patch.voice]?.source];
+   if(!buffer)return null;
+   // Hard drums cut the old lane even when muted; avoid claiming timing
+   // of those legacy mute/zero-velocity choke-only steps in this slice.
+   if(!stutterVolume(slot))return null;
+   return {kind:'hardDrum',item,buffer,patch,signature:JSON.stringify([patch,fx])};
+  }
+  if(item?.labKit!=null){
+   const buffer=window.ripperBeatLab?.timedPadBuffer?.(slot,item);
+   return buffer?{kind:'beatLab',item,buffer,signature:JSON.stringify([item.labKit,fx])}:null;
+  }
+  if(fallbackSound(slot)&&synthSamples[slot])return {kind:'builtin',item,buffer:synthSamples[slot],signature:fx};
+  return null;
+ }
+ let last={route:'Off',builtin:0,beatLab:0,hardDrum:0,fallbackLanes:0};
+ function status(){return {...last};}
+ function scope(run=barRun){
+  const empty=(route)=>{last={route,builtin:0,beatLab:0,hardDrum:0,fallbackLanes:0};return null;};
+  if(!enabled())return empty(typeof precisionAV!=='undefined'&&precisionAV.enabled()?'Native · requires Layer, running audio and no capture':'Off');
+  if(window.ripperBeatLab?.precisionPending?.())return empty('Native · queued BeatLab change or live fill');
+  const slots=[],lanes=new Array(state.grid.length).fill(true),laneSlots=Array.from({length:state.grid.length},()=>new Set());
+  const grids=run?[...new Set(run.entries.map(e=>e.set.grid))]:[state.grid];
+  for(const grid of grids)for(const [lane,row] of grid.entries())for(const event of new Set(row)){
+   if(!event)continue;
+   if(/^[A-F]0$/.test(event)||/^[A-F](?:10|[1-9])?~/.test(event))return empty('Native · factory stop or stutter in this project');
+   const slot=audioLetters.indexOf(event[0]);
+   if(!/^[A-F](?:10|[1-9])?$/.test(event)||instrumentOn(slot)){lanes[lane]=false;continue;}
+   laneSlots[lane].add(slot);
+   if(!Object.hasOwn(slots,slot))slots[slot]=descriptor(slot);
+   if(!slots[slot]||cueVolume('audio',slot,+event.slice(1)||0)<=0)lanes[lane]=false;
+  }
+  const used=new Set();let fallbackLanes=0;
+  for(let lane=0;lane<lanes.length;lane++){
+   if(!laneSlots[lane].size)continue;
+   if(!lanes[lane])fallbackLanes++;else for(const i of laneSlots[lane])used.add(i);
+  }
+  let builtin=0,beatLab=0,hardDrum=0;
+  for(const i of used){
+   if(slots[i].kind==='builtin')builtin++;
+   if(slots[i].kind==='beatLab')beatLab++;
+   if(slots[i].kind==='hardDrum')hardDrum++;
+  }
+  last={route:used.size?'Precise · eligible factory lanes':fallbackLanes?'Native · unsupported or mixed factory lanes':'No factory cues',builtin,beatLab,hardDrum,fallbackLanes};
+  return {slots,lanes,used};
+ }
+ function source(slot,lane,scopes){return scopes?.lanes[lane]?scopes.slots[slot]||null:null;}
+ function curvesFor(p){
+  const key=p.sat+':'+p.clip;
+  let c=curves.get(key);
+  if(c)return c;
+  const a=p.sat/100,k=1+7*a,ceiling=p.clip/100;
+  c={sat:hardCurve(x=>(1-a)*x+a*Math.tanh(k*x)/Math.tanh(k)),clip:hardCurve(x=>Math.max(-ceiling,Math.min(ceiling,x))),guard:hardCurve(x=>Math.max(-.8913,Math.min(.8913,x)))};
+  if(curves.size>=96)curves.delete(curves.keys().next().value);
+  curves.set(key,c);return c;
+ }
+ function build(ctx,hit,when){
+  const f=hit.factoryVoice,gain=ctx.createGain(),dest=synthChannelFxInput(hit.slot);
+  if(f.kind==='hardDrum'){
+   // Preserve the actual pitch sweep, attack, limiter and downstream
+   // gain; velocity belongs in the hard-drum envelope (before saturation).
+   gain.gain.value=1;gain.connect(dest);
+   const graph=hardDrumGraph(ctx,f.patch,hit.buffer,gain,hit.velocity,when,curvesFor(f.patch));
+   return {node:graph.src,gain,nodes:graph.nodes,naturalEnd:when+graph.duration+.01,gainInVoice:true};
+  }
+  const node=ctx.createBufferSource();node.buffer=hit.buffer;gain.gain.value=hit.velocity;
+  node.connect(gain);gain.connect(dest);
+  return {node,gain,nodes:[],naturalEnd:when+hit.buffer.duration-hit.offset,gainInVoice:false};
+ }
+ function current(hit){
+  const f=enabled()?descriptor(hit.slot):null;
+  return !!f&&f.kind===hit.factoryVoice.kind&&f.item===hit.factoryVoice.item&&f.buffer===hit.buffer;
+ }
+ function dispose(v){try{v.node.disconnect();}catch{}try{v.gain.disconnect();}catch{}for(const n of v.nodes||[])try{n.disconnect();}catch{}}
+ return {enabled,descriptor,scope,source,build,current,dispose,status};
+})();
+
+// Tone precision uses the existing deadline ledger — not Tone.Transport.
+function precisionToneEvent(event){
+ if(!window.Tone||typeof event!=='string')return null;
+ const piano=event.includes('!')&&typeof readPianoNote==='function'?readPianoNote(event):null;if(piano)return instrumentOn(piano.slot)?{slot:piano.slot,cue:piano.cue,piano}:null;
+ if(typeof event!=='string'||!(/^[A-X](?:10|[1-9])?$/.test(event)))return null;
+ const slot=audioLetters.indexOf(event[0]);return instrumentOn(slot)?{slot,cue:+event.slice(1)||0,piano:null}:null;
+}
+function precisionToneScopes(run=barRun){
+ const allowed=new Map(),blockedLanes=new Set(),blockedSlots=new Set(),signatures=new Map();
+ if(!window.Tone||!state.instruments?.some(Boolean)||typeof precisionAV==='undefined'||!precisionAV.enabled()||synthContext?.state!=='running'||chokeSelect.value!=='layer'||window.ripperRecorder?.isBusy?.()||window.ripperBeatLab?.precisionPending?.()||videoStarterHold||run||window.ripperClipScope||typeof selectedTransportOwner==='function'&&selectedTransportOwner()!=='sequence')return {allowed,signatures};
+ // Inspect the entire selected arrangement/pattern, including muted lanes.
+ // Do not mix browser-clock and absolute-clock chokes on a lane.
+ const grids=[state.grid],seen=new Map();
+ for(const grid of grids)for(const [lane,row] of grid.entries())for(const ev of new Set(row))if(ev){
+  if(!seen.has(lane))seen.set(lane,new Set());
+  const e=precisionToneEvent(ev);if(e&&cueVolume('audio',e.slot,e.cue)>0&&!soundSuppressed(e.slot)&&!window.ripperBeatLab?.isGroupMuted?.('backing')&&!stutterActive.has(e.slot))seen.get(lane).add(e.slot);else{
+   blockedLanes.add(lane);
+   const raw=dryStep(ev),slot=typeof raw==='string'?audioLetters.indexOf(raw[0]):-1;
+   if(slot>=0&&instrumentOn(slot))seen.get(lane).add(slot);
+  }
+ }
+ for(const lane of blockedLanes)for(const slot of seen.get(lane)||[])blockedSlots.add(slot);
+ for(const [lane,slots] of seen)if(slots.size&&!blockedLanes.has(lane)&&![...slots].some(s=>blockedSlots.has(s))){allowed.set(lane,slots);for(const slot of slots)signatures.set(slot,JSON.stringify(state.instruments[slot]));}
+ return {allowed,signatures};
+}
+function precisionToneHit(pos,lane,run,bpm,t,scopes){
+ const event=t.grid[lane]?.[t.step],e=precisionToneEvent(event);
+ if(!e||!window.Tone||!scopes.allowed.get(lane)?.has(e.slot)||soundSuppressed(e.slot)||window.ripperBeatLab?.isGroupMuted?.('backing')||stutterActive.has(e.slot))return null;
+ const feel=grooveFeel(lane,t.step,t.profiles,Array.isArray(t.phase)?t.phase[lane]:t.phase);
+ feel.delay+=laneOffset(lane)/(15000/bpm);feel.velocity*=cueVolume('audio',e.slot,e.cue);
+ if(!feel.velocity)return null;
+ return {event,slot:e.slot,lane,cue:e.cue,piano:e.piano,item:state.instruments[e.slot],signature:scopes.signatures.get(e.slot),scheduledInstrument:true,offset:0,loop:false,run,step:t.step,bpm,...feel};
+}
 const timedWav=(()=>{
  const queued=new Map(), voices=new Set(), deferred=new Map(), immediateClaims=new Map();
  const lookaheadMs=110, pollMs=16,commitMargin=.004;
- let pulse=null, anchor=null, dispatch=null, observedContext=null, editToken=null, tempoHold=null;
- const stats={reserved:0,consumed:0,fallback:0,cancelled:0,reanchors:0,staleDropped:0,deferredCancelled:0,duplicateSuppressed:0,tempoHolds:0};
+ let pulse=null, anchor=null, dispatch=null, observedContext=null, editToken=null, tempoHold=null,audioUiLast=0,audioUiBase={factory:0,tone:0},audioUiScopes=null;
+ const stats={reserved:0,consumed:0,fallback:0,cancelled:0,reanchors:0,staleDropped:0,deferredCancelled:0,duplicateSuppressed:0,tempoHolds:0,factoryReserved:0,factoryCutoffs:0,factoryMisses:0,factoryBuildFailures:0,toneReserved:0,toneMisses:0,toneUnsupported:0};
+ function paintAudioClock(scopes=null,toneScopes=null,force=false){
+  if(typeof document==='undefined'||typeof document.getElementById!=='function')return;
+  const el=document.getElementById('precisionAudioClockRoute');if(!el)return;
+  if(scopes!==null||toneScopes!==null)audioUiScopes={factory:precisionFactory.status(),tone:toneScopes?.allowed?.size??0};
+  const now=performance.now();if(!force&&now-audioUiLast<200)return;audioUiLast=now;
+  let label='Audio clock · Off';
+  if(typeof precisionAV!=='undefined'&&precisionAV.enabled()){
+   if(!state.playing)label='Audio clock · ready on Play';
+   else{
+    const f=audioUiScopes?.factory??precisionFactory.status(),tone=audioUiScopes?.tone??0,drums=f.builtin+f.beatLab+f.hardDrum,missed=Math.max(0,stats.factoryMisses-audioUiBase.factory)+Math.max(0,stats.toneMisses-audioUiBase.tone);
+    label='Audio clock · '+(drums||tone?('Drums '+drums+' · Tone lanes '+tone+' · eligible'):'No eligible drum/synth lanes')+(missed?' · '+missed+' deadline'+(missed===1?'':'s')+' missed':'')+(f.fallbackLanes?' · '+f.fallbackLanes+' factory lane(s) native':'');
+   }
+  }
+  if(el.textContent!==label)el.textContent=label;
+ }
  function horizon(){return (synthContext?.currentTime??-Infinity)+commitMargin;}
  function held(serial,epoch=clockEpoch){return tempoHold?.serial===serial&&tempoHold.epoch===epoch;}
  function occurrenceBpm(serial,epoch=clockEpoch){return held(serial,epoch)?tempoHold.bpm:getMasterBpm();}
@@ -4718,15 +5030,32 @@ const timedWav=(()=>{
   }
   return null;
  }
+ function refreshFactoryChokes(){
+  const c=synthContext;if(!c)return;
+  const byLane=new Map(),now=c.currentTime;
+  for(const v of voices)if(v.factoryVoice&&!v.stopped&&v.naturalEnd>now&&v.cutoff>now){
+   const row=byLane.get(v.lane)||[];row.push(v);byLane.set(v.lane,row);
+  }
+  for(const row of byLane.values()){
+   row.sort((a,b)=>a.when-b.when||a.serial-b.serial);
+   for(let i=0;i<row.length;i++){
+    const v=row[i],next=row[i+1],stop=Math.min(v.naturalEnd,next?.when??Infinity);
+    if(Math.abs(stop-v.cutoff)<.000001||v.cutoff<=horizon()||stop<=now)continue;
+    try{v.node.stop(stop);v.cutoff=stop;stats.factoryCutoffs++}catch{}
+   }
+  }
+ }
  function stopEntry(v){
   if(v.stopped)return;
   v.stopped=true;try{v.node.stop()}catch{}
+  if(v.factoryVoice)refreshFactoryChokes();
  }
  function cancelReceipt(v,terminal=false){
   if(v.status==='cancelled')return;
   stopEntry(v);stats.cancelled++;
-  if(terminal){v.status='cancelled';return;}
-  if(queued.get(v.key)===v)queued.delete(v.key);
+  if(terminal)v.status='cancelled';
+  else if(queued.get(v.key)===v)queued.delete(v.key);
+  if(v.scheduledInstrument)refreshToneChokes();
  }
  // Cancellation after a logical dispatch is terminal for that occurrence.
  // Before dispatch, a replan may replace an uncommitted reservation.
@@ -4806,7 +5135,10 @@ const timedWav=(()=>{
   // older choke cannot cut a newer lookahead hit that has already started.
   const cause=keep&&Number.isInteger(keep.serial)?{serial:keep.serial,epoch:keep.epoch}:causeFor(),cutoff=keep?keep.when:synthContext?.currentTime;
   if(!Number.isFinite(cutoff))return;
-  for(const v of [...voices])if(!v.nativeVideo&&v!==keep&&v.lane===lane&&(cause?beforeCause(v,cause,!keep):(keep?v.when<cutoff:v.when<=cutoff)))stopVoice(v,true);
+  for(const v of [...voices])if(!v.nativeVideo&&!(v.scheduledInstrument&&keep?.scheduledInstrument)&&v!==keep&&v.lane===lane&&(cause?beforeCause(v,cause,!keep):(keep?v.when<cutoff:v.when<=cutoff))){
+   if(keep?.factoryVoice&&v.factoryVoice&&v.cutoff<=keep.when)continue;
+   stopVoice(v,true);
+  }
  }
  function releaseLaneLoops(lane,beforeSerial,epoch=clockEpoch){
   for(const v of [...voices])if(v.lane===lane&&v.loop&&(v.epoch===epoch&&Number.isInteger(v.serial)?v.serial<beforeSerial:v.when<=(synthContext?.currentTime??-Infinity)))stopVoice(v,true);
@@ -4832,12 +5164,21 @@ const timedWav=(()=>{
   return typeof rec?.canReserve==='function'?rec.canReserve(run,serial,epoch)!==false:!(run&&rec?.isBusy());
  }
  function meter(){return synthContext?.state==='running'&&(!videoStarterHold||barRun)&&chokeSelect.value==='layer'&&captureAllows(barRun,clockSerial);}
- function eligible(pos,lane,run=barRun,bpm=getMasterBpm()){
+ function eligible(pos,lane,run=barRun,bpm=getMasterBpm(),scopes=undefined,toneScopes=null){
   if(laneSilent(lane))return null;const t=transportTarget(pos,run);if(!t)return null;
   const event=t.grid[lane]?.[t.step];
+  if(precisionToneEvent(event)){return precisionToneHit(pos,lane,run,bpm,t,toneScopes??precisionToneScopes(run));}
   const videoHit=typeof precisionAV!=='undefined'?precisionAV.hit(pos,lane,run,bpm):null;if(videoHit)return videoHit;
   if(typeof event!=='string'||!(/^[A-X](?:10|[1-9])?$/.test(event)))return null;
   const slot=audioLetters.indexOf(event[0]),mode=state.soundModes[slot];
+  if(scopes===undefined)scopes=precisionFactory.scope(run);
+  const factoryVoice=precisionFactory.source(slot,lane,scopes);
+  if(factoryVoice){
+   const feel=grooveFeel(lane,t.step,t.profiles,Array.isArray(t.phase)?t.phase[lane]:t.phase);feel.delay+=laneOffset(lane)/(15000/bpm);feel.velocity*=cueVolume('audio',slot,+event.slice(1)||0);
+   const vol=stutterVolume(slot)*feel.velocity;if(!vol)return null;
+   const buffer=factoryVoice.buffer,cue=+event.slice(1)||0,offset=factoryVoice.kind==='hardDrum'?0:getAudioOffset(slot,cue,buffer.duration);
+   return {event,slot,lane,item:factoryVoice.item,buffer,factoryVoice,loop:false,offset,vol,run,step:t.step,bpm,...feel};
+  }
   if(synthSourceOn(slot)||state.letterYoutube[slot])return null;
   const item=stutterItem(slot);
   if(!mode||mode.stretch||!schedulableOneShot(item)||stutterActive.has(slot))return null;
@@ -4851,16 +5192,21 @@ const timedWav=(()=>{
   if(!buffer){warmStutter(slot);return null;}
   return {event,slot,lane,item,buffer,loop:!!mode.loop,offset:getAudioOffset(slot,+event.slice(1)||0,buffer.duration),vol,run,step:t.step,bpm,...feel};
  }
- function same(a,b){return a&&b&&a.run===b.run&&a.step===b.step&&a.event===b.event&&a.slot===b.slot&&a.item===b.item&&a.loop===b.loop&&a.offset===b.offset&&a.delay===b.delay&&a.velocity===b.velocity;}
- function reconcile(){
+ function same(a,b){return a&&b&&a.run===b.run&&a.step===b.step&&a.event===b.event&&a.slot===b.slot&&a.item===b.item&&(!a.factoryVoice&&!b.factoryVoice||a.factoryVoice?.kind===b.factoryVoice?.kind&&a.factoryVoice?.signature===b.factoryVoice?.signature&&a.buffer===b.buffer)&&a.scheduledInstrument===b.scheduledInstrument&&a.signature===b.signature&&(!a.scheduledInstrument||a.bpm===b.bpm)&&a.loop===b.loop&&a.offset===b.offset&&a.delay===b.delay&&a.velocity===b.velocity;}
+ function reconcile(scopes=undefined,toneScopes=null){
   if(!state.playing)return;
+  if(scopes===undefined)scopes=precisionFactory.scope(barRun);
+  toneScopes??=precisionToneScopes(barRun);
   const ctx=synthContext;if(!ctx)return;
   for(const v of [...voices]){
    if(v.stopped)continue;
-   const invalid=!v.immediate&&(!meter()||v.run!==barRun||(!barRun&&(v.pos<state.rangeStart||v.pos>=state.rangeStart+state.range))||!same(v,eligible(v.pos,v.lane,v.run,v.serial<clockSerial||held(v.serial,v.epoch)?v.bpm:getMasterBpm())));
+   const invalid=!v.immediate&&(!meter()||v.run!==barRun||(!barRun&&(v.pos<state.rangeStart||v.pos>=state.rangeStart+state.range))||!same(v,eligible(v.pos,v.lane,v.run,v.serial<clockSerial||held(v.serial,v.epoch)?v.bpm:getMasterBpm(),scopes,toneScopes)));
    if(invalid&&v.when>horizon()){
     if(queued.get(v.key)===v)dropReservation(v);else stopEntry(v);
+   }else if(v.scheduledInstrument){
+    if(v.item!==state.instruments[v.slot]||laneSilent(v.lane)||soundSuppressed(v.slot)||window.ripperBeatLab?.isGroupMuted?.('backing'))stopVoice(v,true);
    }else if(v.nativeVideo){if(!precisionAV.isOwned(v.index,v.item)||laneSilent(v.lane))stopVoice(v,true);else v.gain.gain.value=precisionAV.level(v.index)*v.velocity;}
+   else if(v.factoryVoice){if(!precisionFactory.current(v)||laneSilent(v.lane)||soundSuppressed(v.slot)||window.ripperBeatLab?.isGroupMuted?.('backing'))stopVoice(v,true);}
    else if(v.item!==stutterItem(v.slot)||laneSilent(v.lane)||state.soundModes[v.slot]?.stretch||!!state.soundModes[v.slot]?.loop!==v.loop)stopVoice(v,true);
    else{v.gain.gain.value=stutterVolume(v.slot)*v.velocity;}
   }
@@ -4869,6 +5215,14 @@ const timedWav=(()=>{
   // elapsed wall time. Only obsolete receipts without an owner are collected.
   for(const [key,v] of queued)if(v.serial<clockSerial-1&&!deferred.has(key)&&v.when<=ctx.currentTime&&dispatch?.serial!==v.serial)queued.delete(key);
   for(const [key,claim] of immediateClaims)if(claim.serial<clockSerial-1&&![...deferred.values()].some(rec=>rec.epoch===claim.epoch&&rec.serial===claim.serial&&rec.slot===claim.slot))immediateClaims.delete(key);
+ }
+ function refreshToneChokes(){
+  const tone=[...voices].filter(v=>v.scheduledInstrument&&!v.stopped).sort((a,b)=>a.when-b.when||a.serial-b.serial);
+  for(const v of tone){
+   let cutoff=v.naturalEnd;
+   for(const next of tone)if(next.lane===v.lane&&next.when>v.when)cutoff=Math.min(cutoff,next.when);
+   v.node.setCutoff(cutoff);
+  }
  }
  function plan(){
   if(!state.playing)return;globalThis.ripperTimingCapture?.verify();if(typeof precisionAV!=='undefined'&&!precisionAV.verify())return;
@@ -4880,7 +5234,7 @@ const timedWav=(()=>{
   // a missed state-change or large device-clock discontinuity.
   if(anchor&&Math.abs(c.currentTime-(anchor.time+(now-anchor.wall)/1000))>.050)invalidateAudioAnchor();
   if(!anchor)anchor={wall:now,time:c.currentTime};
-  reconcile();
+  const scopes=precisionFactory.scope(barRun),toneScopes=precisionToneScopes(barRun);reconcile(scopes,toneScopes);paintAudioClock(scopes,toneScopes);
   const run=barRun,ms=15000/clockBpm,frames=[],expected=new Map();
   let cursor=transportCurrent(run);
   for(let n=0;n<16&&cursor.due<=now+lookaheadMs+1&&cursor.target;n++){
@@ -4896,18 +5250,38 @@ const timedWav=(()=>{
   for(const frame of frames){
    const {pos,due,serial}=frame,when=anchor.time+(due-anchor.wall)/1000,bpm=occurrenceBpm(serial);if(!captureAllows(run,serial))continue;
    for(let lane=0;lane<state.grid.length;lane++){
-    const hit=eligible(pos,lane,run,bpm);if(!hit)continue;
+    const hit=eligible(pos,lane,run,bpm,scopes,toneScopes);if(!hit)continue;
     const shifted=when+hit.delay*(15000/bpm)/1000;
     if(shifted<c.currentTime+.003)continue;
     const key=transportOccurrenceKey(serial,lane);
     if(queued.has(key))continue;
-    const node=c.createBufferSource(),gain=c.createGain();node.buffer=hit.buffer;node.loop=hit.loop;gain.gain.value=hit.vol;
-    node.connect(gain);gain.connect(bufferedChannelFxInput(hit.slot,masterFx?.input||synthAnalyser));
-    const v={...hit,node,gain,pos,due,key,when:shifted,serial,epoch:clockEpoch,status:'reserved'};
-    node.onended=()=>{voices.delete(v);node.disconnect();gain.disconnect();};
-    node.start(shifted,hit.offset);if(hit.nativeVideo)v.naturalEnd=shifted+Math.max(0,hit.buffer.duration-hit.offset);voices.add(v);queued.set(key,v);stats.reserved++;
+    if(hit.scheduledInstrument){
+     // Bounded prearmed voice pool. Explicit diagnostic fallback, no unsafe
+     // preemptive live choke or immediate note from within the planner.
+     if([...voices].filter(v=>v.scheduledInstrument&&!v.stopped).length>=64)continue;
+     const v={...hit,pos,due,key,when:shifted,serial,epoch:clockEpoch,status:'reserved'};
+     const token=playInstrument(hit.slot,hit.cue,hit.lane,hit.velocity,hit.piano,null,{when:shifted,bpm:hit.bpm,onended:()=>voices.delete(v)});
+     if(!token)continue;
+     Object.assign(v,{node:token,gain:token.gain,naturalEnd:token.naturalEnd});
+     voices.add(v);queued.set(key,v);stats.reserved++;stats.toneReserved++;continue;
+    }
+    let node,gain,graph=null;
+    if(hit.factoryVoice){
+     try{graph=precisionFactory.build(c,hit,shifted);({node,gain}=graph);}catch(e){stats.factoryBuildFailures++;continue;}
+     if(shifted<c.currentTime+.003){precisionFactory.dispose(graph);stats.factoryBuildFailures++;continue;}
+    }else{
+     node=c.createBufferSource();gain=c.createGain();node.buffer=hit.buffer;node.loop=hit.loop;gain.gain.value=hit.vol;
+     node.connect(gain);gain.connect(bufferedChannelFxInput(hit.slot,masterFx?.input||synthAnalyser));
+    }
+    const v={...hit,...graph,node,gain,pos,due,key,when:shifted,serial,epoch:clockEpoch,status:'reserved'};
+    node.onended=()=>{voices.delete(v);if(v.factoryVoice)precisionFactory.dispose(v);else{node.disconnect();gain.disconnect();}};
+    node.start(shifted,hit.offset);if(hit.nativeVideo)v.naturalEnd=shifted+Math.max(0,hit.buffer.duration-hit.offset);
+    if(hit.factoryVoice){v.cutoff=v.naturalEnd;if(hit.factoryVoice.kind==='hardDrum')node.stop(v.naturalEnd);stats.factoryReserved++;}
+    voices.add(v);queued.set(key,v);stats.reserved++;
    }
   }
+  if(scopes||[...voices].some(v=>v.factoryVoice))refreshFactoryChokes();
+  refreshToneChokes();
   if(typeof precisionAV!=='undefined'&&precisionAV.active()){
    const cuts=precisionAV.stopFrames(frames,due=>anchor.time+(due-anchor.wall)/1000);
    const live=[...voices].filter(v=>v.nativeVideo&&!v.stopped).sort((a,b)=>a.when-b.when||a.serial-b.serial);
@@ -4920,10 +5294,13 @@ const timedWav=(()=>{
   }
  }
  function start(lead=true){
-  reset();
+  reset();audioUiScopes=null;audioUiBase={factory:stats.factoryMisses,tone:stats.toneMisses};
   // Prewarm audio before the first deadline for both transports. No extra lead during export.
   const run=barRun,grids=run?run.entries.map(e=>e.set.grid):[state.grid];const slotsUsed=new Set();for(const grid of grids)for(const row of grid)for(const v of row){if(/^[A-X](?:10|[1-9])?$/.test(v)){const slot=audioLetters.indexOf(v[0]);if(schedulableOneShot(stutterItem(slot))&&!state.soundModes[slot]?.stretch)slotsUsed.add(slot);}}
-  slotsUsed.forEach(warmStutter);if(lead&&typeof precisionAV!=='undefined'&&precisionAV.active())clockDue+=85;else if(slotsUsed.size&&lead&&!(run&&window.ripperRecorder?.isBusy()))clockDue+=run?85:35;
+  slotsUsed.forEach(warmStutter);
+  const factory=precisionFactory.scope(run),factoryReady=factory?.lanes.some(Boolean)&&factory.used.size>0;
+  const toneReady=precisionToneScopes(run).allowed.size>0;
+  if(lead&&toneReady)clockDue=Math.max(clockDue,performance.now())+85;else if(lead&&typeof precisionAV!=='undefined'&&precisionAV.active())clockDue+=85;else if(factoryReady&&lead)clockDue=Math.max(clockDue,performance.now())+(run?85:35);else if(slotsUsed.size&&lead&&!(run&&window.ripperRecorder?.isBusy()))clockDue+=run?85:35;
   observedContext=synthContext;observedContext?.addEventListener?.('statechange',contextStateChanged);
   plan();globalThis.ripperTimingCapture?.onAnchor(anchor,clockDue,clockEpoch,clockSerial);pulse=setInterval(plan,pollMs);
  }
@@ -4932,7 +5309,18 @@ const timedWav=(()=>{
  function consume(lane,event){
   if(dispatch==null)return false;
   const key=transportOccurrenceKey(dispatch.serial,lane,dispatch.epoch),v=queued.get(key);
-  if(!v)return false;
+  if(!v){
+   const slot=audioLetters.indexOf(event?.[0]||'?');
+   if(meter()&&/^[A-F](?:10|[1-9])?$/.test(event)&&precisionFactory.source(slot,lane,precisionFactory.scope(dispatch.run))&&!laneSilent(lane)&&stutterVolume(slot)>0){
+    // Precision mode must never turn an underrun into a rhythmic flam.
+    stats.factoryMisses++;return true;
+   }
+   const e=precisionToneEvent(event);
+   if(e&&typeof precisionAV!=='undefined'&&precisionAV.enabled()&&meter()&&!laneSilent(lane)&&!soundSuppressed(e.slot)&&cueVolume('audio',e.slot,e.cue)>0&&!window.ripperBeatLab?.isGroupMuted?.('backing')){
+    if(precisionToneScopes(dispatch.run).allowed.get(lane)?.has(e.slot)){stats.toneMisses++;return true;}else stats.toneUnsupported++;
+   }
+   return false;
+  }
   if(v.status==='cancelled'||v.status==='acknowledged'){stats.consumed++;return true;}
   const matches=v.event===event&&v.pos===dispatch.runPos&&v.step===dispatch.pos&&v.run===dispatch.run&&same(v,eligible(v.pos,lane,v.run,v.bpm));
   if(!matches&&v.when>synthContext.currentTime+commitMargin){cancelReceipt(v,false);return false;}
@@ -4940,9 +5328,11 @@ const timedWav=(()=>{
   // Once an event has reached the audio thread, changing the upcoming grid
   // cannot make that same occurrence play twice.
   if(!matches||v.nativeVideo)return true;
+  if(v.scheduledInstrument){chokeAudioLane(lane,v);return true;}
   // Cut the previous sound on this sequencer lane, including loops,
   // synth hits and differently assigned local one-shots.
   chokeAudioLane(lane,v);
+  if(v.factoryVoice)return true;
   // Stop a native fallback that was already playing before the buffer warmed.
   v.item.el?.pause();
   if(v.slot>=factoryPadCount)v.item.owner=null;else v.item.ripperLane=null;
@@ -5010,10 +5400,12 @@ const timedWav=(()=>{
   node.onended=()=>{voices.delete(v);node.disconnect();gain.disconnect();};
   node.start(when,getAudioOffset(slot,cue,buffer.duration));voices.add(v);stats.fallback++;return true;
  }
+ function stopScheduledInstruments(){for(const v of [...voices])if(v.scheduledInstrument)stopVoice(v,true);}
  function playingSlot(slot){return Array.from(voices).some(v=>v.slot===slot&&v.when<=synthContext?.currentTime);}
- return {start,reset,reconcile,begin,end,consume,timelineChanged,seek,requestScene,editChanged,queueEditChanged,defer,holdTempo,occurrenceBpm,diagnostics,stopSlot,stopOccurrence,stopItem,stopLane,releaseLaneLoops,playNow,playingSlot,meterVoices:()=>voices};
+ return {start,reset,reconcile,begin,end,consume,timelineChanged,seek,requestScene,editChanged,queueEditChanged,defer,holdTempo,occurrenceBpm,diagnostics,stopSlot,stopOccurrence,stopItem,stopLane,releaseLaneLoops,playNow,playingSlot,stopScheduledInstruments,hasActivePrecisionAudio:()=>[...voices].some(v=>!v.stopped&&(v.factoryVoice||v.scheduledInstrument)),paintAudioClock:()=>paintAudioClock(null,null,true),meterVoices:()=>voices};
 })();
 
+if(typeof window!=='undefined'){window.ripperAudioClockPaint=()=>timedWav.paintAudioClock();window.ripperAudioClockPaint();}
 // Live note overdub: transport-clock count-in + 16th-step recording.
 // A hit heard now, quantized ahead of the current tick, is written *after* that
 // tick plays. This prevents a second note/flam in the same pass.
@@ -5216,7 +5608,7 @@ function commitTransportPlay(){
   if(captureLead<0){stop();return;}
   clockDue=performance.now()+captureLead;
   if(typeof precisionAV!=='undefined'&&!liveNotes.counting())precisionAV.begin();if(!state.playing)return;if(!liveNotes.counting())timedWav.start(captureLead===0);scheduleClock()}
- else{globalThis.ripperTimingCapture?.stop();endBarRun();videoStarterHold=null;pauseMedia();renderMatrix()}
+ else{globalThis.ripperTimingCapture?.stop();endBarRun();videoStarterHold=null;pauseMedia();renderMatrix();window.ripperAudioClockPaint?.()}
 }
 function prepareTransportPlay(){
  const grids=transportPlayGrids();
@@ -5228,7 +5620,25 @@ function prepareTransportPlay(){
   if(!clearTransportPreparation(owner))return;
   if(barRun===owner.run)endBarRun();toast(reason);
  };
- Promise.all([prepareTimedMediaStart(grids,2500,owner.controller.signal),typeof precisionAV!=='undefined'?precisionAV.prepare(owner.controller.signal):null]).then(([report])=>{
+ // A synth-only Pattern has no file decode jobs. Resume its audio clock
+ // explicitly before committing the first occurrence, rather than starting
+ // the browser clock while the audio thread is still suspended.
+ const clockNeedsResume=typeof precisionAV!=='undefined'&&precisionAV.enabled()&&chokeSelect.value==='layer'&&grids.some(grid=>grid.some((row,lane)=>!laneSilent(lane)&&row.some(event=>{
+  const raw=dryStep(event),slot=typeof raw==='string'?audioLetters.indexOf(raw[0]):-1;
+  return slot>=0&&/^[A-X](?:10|[1-9])?$/.test(raw)&&!state.letterYoutube[slot]&&(synthSourceOn(slot)||slot<factoryPadCount&&(fallbackSound(slot)||stutterItem(slot)?.labKit!=null));
+ })));
+ const resumeClock=async()=>{
+  if(!clockNeedsResume)return true;
+  if(!wakeSynth()||!synthContext)return false;
+  if(synthContext.state==='running')return true;
+  let timeout,abort;
+  try{
+   const ended=new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),1500);abort=()=>resolve(false);owner.controller.signal.addEventListener('abort',abort,{once:true});});
+   const waking=Promise.resolve(synthContext.resume()).then(()=>synthContext.state==='running',()=>false);
+   return await Promise.race([waking,ended]);
+  }catch{return false;}finally{clearTimeout(timeout);if(abort)owner.controller.signal.removeEventListener('abort',abort);}
+ };
+ Promise.all([prepareTimedMediaStart(grids,2500,owner.controller.signal),typeof precisionAV!=='undefined'?precisionAV.prepare(owner.controller.signal):null,resumeClock()]).then(([report,_av,audioReady])=>{
   if(transportPreparation!==owner)return;
   if(report.cancelled||window.ripperRecorder?.isBusy?.()||state.playing||state.grid!==owner.grid||barRun!==owner.run||(barRun?.step??state.playhead)!==owner.position||state.rangeStart!==owner.rangeStart||state.range!==owner.range||JSON.stringify(transportPlayGrids())!==owner.fingerprint||(owner.mediaFingerprint!=null&&typeof timedMediaReadinessFingerprint==='function'&&timedMediaReadinessFingerprint(transportPlayGrids())!==owner.mediaFingerprint)){
    fail('Playback target changed while loading. Press Play again.');return;
@@ -5237,7 +5647,7 @@ function prepareTransportPlay(){
    const issue=report.issues.find(i=>['pending','failed','stale'].includes(i.status));
    fail((issue?'Pad '+issue.slot+': ':'')+(issue?.reason||'A sound is not ready. Retry Play.'));return;
   }
-  if(!report.contextReady&&(report.ready||report.native)){fail('Audio engine is not ready. Press Play again.');return;}
+  if(audioReady===false||!report.contextReady&&(report.ready||report.native)){fail('Audio engine is not ready. Press Play again.');return;}
   if(!clearTransportPreparation(owner))return;
   commitTransportPlay();
   if(report.native)toast(report.native+' sound'+(report.native===1?' uses':'s use')+' browser playback; timing may be less precise.');
@@ -7995,7 +8405,7 @@ const chokeDescriptions={
 };
 try{const saved=localStorage.getItem(chokeKey);if(Object.hasOwn(chokeDescriptions,saved))chokeSelect.value=saved}catch{}
 function renderChokeStatus(){$('chokeStatus').textContent=chokeDescriptions[chokeSelect.value]??chokeDescriptions.layer}
-chokeSelect.onchange=()=>{cancelYtHandoff();try{localStorage.setItem(chokeKey,chokeSelect.value)}catch{}renderChokeStatus()};
+chokeSelect.onchange=()=>{cancelYtHandoff();if(state.playing&&chokeSelect.value!=='layer'&&precisionAV.enabled()&&timedWav.hasActivePrecisionAudio()){stop();toast('Precision audio: cross-choke changed. Press Play again.');}try{localStorage.setItem(chokeKey,chokeSelect.value)}catch{}renderChokeStatus()};
 renderChokeStatus();
 function applyCrossChoke(group,index){
  const mode=chokeSelect.value;
@@ -8409,7 +8819,7 @@ function triggerStepWithChoke(grid,step,cues=null,timing=null){
  if(master)triggerLane(...master,false);
 }
 function triggerAudio(index,manual,cue=0,lane=null,velocity=1,piano=null){
- globalThis.ripperTimingCapture?.manual();
+ globalThis.ripperTimingCapture?.manual({slot:index,manual,cue,lane,piano});
   if(manual&&!soundSuppressed(index))window.ripperCuePulse?.(audioLetters[index],cue||1);
   if(instrumentOn(index)){if(!manual)chokeAudioLane(lane);if(velocity>0&&!soundSuppressed(index)&&!window.ripperBeatLab?.isGroupMuted?.('backing')){applyCrossChoke('audio');playInstrument(index,cue,lane,velocity,piano);}return;}
   if(hardDrumOn(index)){if(!manual)chokeAudioLane(lane);if(velocity>0&&!soundSuppressed(index)&&!window.ripperBeatLab?.isGroupMuted?.('backing')){applyCrossChoke('audio');playHardDrum(index,lane,velocity);}return;}
@@ -9046,19 +9456,19 @@ document.addEventListener('play',e=>{
 const synthActive=new Set(),synthChannels=[],synthSoundFiles=[];
 function hardDb(db){return Math.pow(10,db/20);}
 function hardCurve(fn){return Float32Array.from({length:2049},(_,i)=>fn(i/1024-1));}
-function hardDrumGraph(ctx,p,buffer,dest,velocity=1){
+function hardDrumGraph(ctx,p,buffer,dest,velocity=1,when=null,curves=null){
  const src=ctx.createBufferSource(),env=ctx.createGain(),tone=ctx.createBiquadFilter(),pre=ctx.createGain(),sat=ctx.createWaveShaper(),clip=ctx.createWaveShaper(),lim=ctx.createDynamicsCompressor(),trim=ctx.createGain(),guard=ctx.createWaveShaper();
- src.buffer=buffer;const t=ctx.currentTime,rate=Math.pow(2,p.pitch/12),attack=.002,duration=Math.min(.8,p.decay/1000,buffer.duration/Math.max(.25,rate));
+ src.buffer=buffer;const t=when??ctx.currentTime,rate=Math.pow(2,p.pitch/12),attack=.002,duration=Math.min(.8,p.decay/1000,buffer.duration/Math.max(.25,rate));
  src.playbackRate.setValueAtTime(rate*Math.pow(2,p.sweep/12),t);src.playbackRate.exponentialRampToValueAtTime(rate,t+.025);
  env.gain.setValueAtTime(.0001,t);env.gain.linearRampToValueAtTime(Math.max(.0001,Math.min(1,velocity)),t+attack);env.gain.exponentialRampToValueAtTime(.0001,t+Math.max(attack+.001,duration));
  tone.type='lowpass';tone.frequency.value=Math.min(ctx.sampleRate*.45,p.tone);tone.Q.value=.55;
  pre.gain.value=hardDb(p.drive);
  const a=p.sat/100,k=1+7*a;
- sat.curve=hardCurve(x=>(1-a)*x+a*Math.tanh(k*x)/Math.tanh(k));sat.oversample='2x';
+ sat.curve=curves?.sat??hardCurve(x=>(1-a)*x+a*Math.tanh(k*x)/Math.tanh(k));sat.oversample='2x';
  const ceiling=p.clip/100;
- clip.curve=hardCurve(x=>Math.max(-ceiling,Math.min(ceiling,x)));clip.oversample='2x';
+ clip.curve=curves?.clip??hardCurve(x=>Math.max(-ceiling,Math.min(ceiling,x)));clip.oversample='2x';
  lim.threshold.value=p.limit;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.065;
- trim.gain.value=hardDb(p.out);guard.curve=hardCurve(x=>Math.max(-.8913,Math.min(.8913,x)));
+ trim.gain.value=hardDb(p.out);guard.curve=curves?.guard??hardCurve(x=>Math.max(-.8913,Math.min(.8913,x)));
  src.connect(env).connect(tone).connect(pre).connect(sat).connect(clip).connect(lim).connect(trim).connect(guard).connect(dest);
  return {src,nodes:[env,tone,pre,sat,clip,lim,trim,guard],duration};
 }
@@ -9180,7 +9590,7 @@ function synthesize(i,ctx){
 }
 function drawKitMeter(){
  const meter=$('kitMeter');
- if(!synthActive.size){synthRAF=0;meter.value=0;return}
+ if(!synthActive.size&&![...timedWav.meterVoices()].some(v=>v.scheduledInstrument&&!v.stopped)){synthRAF=0;meter.value=0;return}
  synthAnalyser.getFloatTimeDomainData(synthMeterData);
  let peak=0;for(const value of synthMeterData)peak=Math.max(peak,Math.abs(value));
  meter.value=Math.min(1,peak*3);
@@ -9204,6 +9614,7 @@ function playSynth(i,offset=0,preview=false,lane=null,velocity=1){
  src.start(0,Math.min(offset,Math.max(0,src.buffer.duration-.012)));if(!synthRAF)synthRAF=requestAnimationFrame(drawKitMeter);
 }
 function stopSynth(){
+ timedWav.stopScheduledInstruments();
  clearChannelFxGraphs();
  for(const i of stutterActive.keys())cancelStutter(i);
  for(const el of synthSoundFiles)if(el){el.onloadedmetadata=null;el.pause();}
@@ -13082,7 +13493,7 @@ window.addEventListener('pagehide',()=>redockEditor());
 .stutter-step label{display:flex;align-items:center;gap:7px;min-height:30px}.stutter-step select{min-width:100px}.stutter-step .muted{margin:5px 0}.step.stutter-on::after{content:'·';position:absolute;top:0;right:2px;color:#ffe485;font-weight:900;line-height:1}.step.stutter-on{box-shadow:inset 0 -2px #e8ba5b}
 .seq .matrix{grid-template-columns:99px minmax(0,1fr)}.lane .lane-solo{padding:0 2px;flex:none;color:#a6bbc4}.lane .lane-solo.active{background:#f2d375;color:#1b1913;border-radius:3px}.lane.lane-inaudible .lane-key,.lane.lane-inaudible .lane-source{opacity:.55}
 .step-label.master-step-on{color:#ffdc7f;box-shadow:inset 0 -2px #e8ba5b}
-</style><script src="ripper-stability-performance.js?v=straight-1"></script>
+</style><script src="ripper-precision-factory-performance.js?v=straight-1"></script>
 <style>
 .ripper-group-volumes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;align-items:center;margin:8px 0}
 .ripper-group-volumes label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;min-width:0;font-size:12px}
