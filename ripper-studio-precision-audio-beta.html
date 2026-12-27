@@ -2333,7 +2333,7 @@ document.addEventListener('click',event=>{
 });
 
 const loopRef=i=>pendingClassic[i]||loopDecks[i]?.classicId||Boolean(loopDecks[i]&&!loopDecks[i].remote)||missingLoops.has(i);
-let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1,audioPeekCue=0;
+let audioPeek=null,audioPeekTimer=null,audioPeekSlot=-1,audioPeekCue=0,audioPeekBufferStop=null;
 const loopStep=v=>/^[G-X](?:10|[0-9])?$/.test(dryStep(v))||/^[A-F]0$/.test(v);
 const audioStep=v=>/^[A-X](?:10|[0-9])?$/.test(v)||Boolean(readStutter(v))||Boolean(readPianoNote(v));
 const masterFxCues=Object.freeze({
@@ -2824,6 +2824,7 @@ function getAudioOffset(slot,cue,duration){
  return Math.max(0,Math.min(t||0,Math.max(0,duration-.012)));
 }
 function stopAudioPeek(){
+ if(audioPeekBufferStop){const stop=audioPeekBufferStop;audioPeekBufferStop=null;stop();}
  clearTimeout(audioPeekTimer);audioPeekTimer=null;
  if(audioPeek){const el=audioPeek;audioPeek=null;el.onloadedmetadata=el.onplaying=el.onended=el.onerror=null;hideUniversalVideo(el);disconnectMasterMedia(el);el.pause();el.removeAttribute('src');el.load();el.remove();}
 }
@@ -2878,6 +2879,7 @@ function triggerLoop(i,cue,lane,manual,velocity=1){
  item.el.ripperVelocity=velocity;
  syncLoopMix();
  if(velocity>0&&state.loopMix[i].volume>0&&item.el.duration>0)applyCrossChoke('audio');
+ if(lane==null&&timedWav.playManual(i+factoryPadCount,Number(cue)||0,null,velocity))return;
  item.owner=lane;
  playFrom(item.el,getAudioOffset(i+6,Number(cue)||0,item.el.duration),false,true);
 }
@@ -2896,6 +2898,8 @@ function previewAudio(slot,cue){
  const source=item.el,src=source?.currentSrc||source?.src;
  if(!src||!Number.isFinite(source.duration)||source.duration<=0)return;
  if(typeof chokeGroupedHit==='function'&&!source.error)chokeGroupedHit(slot,cueVolume('audio',slot,cue));
+ const buffered=timedWav.playManual(slot,cue,null,cueVolume('audio',slot,cue),true);
+ if(buffered){audioPeekSlot=slot;audioPeekCue=cue;audioPeekBufferStop=buffered.stop;return;}
  const isVideo=source.tagName==='VIDEO',el=isVideo?document.createElement('video'):new Audio();
  el.playsInline=true;if(item.remote)el.crossOrigin='anonymous';el.preload='auto';
  audioPeek=el;audioPeekSlot=slot;audioPeekCue=cue;syncAudioPeekMute();
@@ -4525,18 +4529,19 @@ if(state.ins==='step'){if(!masterFxCue(state.grid[r][c])&&!masterFxCue(savedLane
 document.querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>{if(soundBrush(savedLaneBrush(r))&&state.assign[r]===+b.dataset.assign)checkpoint();reassignLaneVideo(r,+b.dataset.assign);if(soundBrush(savedLaneBrush(r))){state.lanePaints[r]=String(Math.min(visibleCueCount,state.segment));state.paint=state.lanePaints[r];}state.source=state.assign[r];renderAll()});$('cuePos').oninput=e=>{state.pos[r]=+e.target.value;if($('posRead'))$('posRead').textContent=state.pos[r].toFixed(2)+'%';if($('timeRead'))$('timeRead').textContent=fmt(state.pos[r]/100*sources[state.assign[r]].duration);renderCue()}}
 function renderRange(){renderSequencePosition();$('ranges').innerHTML=[4,8,16,32,64].map(x=>'<button data-range="'+x+'" class="'+(x===state.range&&state.rangeStart%x===0?'active':'')+'">'+(x===64?'Full':x)+'</button>').join('');$('ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>setRange(+b.dataset.range));$('rangeDisplay').textContent=String(state.rangeStart+1).padStart(2,'0')+'–'+String(state.rangeStart+state.range).padStart(2,'0')}
 function setRange(n){if(window.ripperClipScope&&(state.playing||hardDrumGuard())){toast('Stop clip playback or export before changing its loop size.');return;}state.range=n;state.rangeStart=Math.min(Math.floor(state.rangeStart/n)*n,SEQUENCE_STEPS-n);state.playhead=state.rangeStart;renderRange();renderMatrix()}
-// Perform pads trigger at first touch, not finger release; normal mouse and
-// accessible keyboard activation still use click. Compatibility clicks from
-// the touch/pen gesture are suppressed, including multi-finger taps.
+// Performance input: attack on pointer down for mouse, touch and pen.
+ // Keep keyboard / assistive activation on click. No delayed compatibility hit.
 function bindPerformancePad(button,hit){
  let pending=false;
  button.onpointerdown=e=>{
-  if(e.pointerType!=='touch'&&e.pointerType!=='pen'){pending=false;return;}
   if(button.disabled||e.button!==0)return;
-  pending=true;e.preventDefault();hit();
+  pending=true;
+  if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
+  hit();
  };
  button.onpointercancel=()=>{pending=false;};
  button.onclick=e=>{
+  if(button.disabled)return;
   if(e.detail!==0&&window.PointerEvent&&(pending||e.pointerType==='touch'||e.pointerType==='pen'||e.sourceCapabilities?.firesTouchEvents)){pending=false;return;}
   pending=false;hit();
  };
@@ -4719,7 +4724,7 @@ function renderSequencePosition(step=state.playhead){
 }
 function renderAll(){window.ripperClipScope?.sync();renderDecks();renderSamples();renderMonitor();renderCue();renderPalette();renderMatrix();renderInspector();renderRange();renderPads();renderSequencePosition();updateUndo();updateInlineSong();window.ripperLinearQueueRefresh?.()}
 function switchView(v,quiet=false){if(v==='arrange')v='sequence';if(v!=='sequence')window.ripperClipScope?.leave(true,false);if(v!==state.view)stopCuePreview();if(v==='sequence'||v==='perform')lastVideoView=v;state.view=v;$('app').dataset.studioView=v;for(let w of ['sequence','perform','mixer'])$(w+'View').classList.toggle('hidden',v!==w);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));if(v==='mixer'){wakeSynth();renderMix();}
- refreshSoundMeterActivity();renderMonitor();if(v==='perform'){renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
+ refreshSoundMeterActivity();renderMonitor();if(v==='perform'){if(!quiet&&navigator.userActivation?.isActive!==false)warmLivePadAudio();renderPads()}if(!quiet)toast(v.charAt(0).toUpperCase()+v.slice(1)+' workspace')}
 // Clock: one absolute deadline per sixteenth note, preserving step phase on edits.
 let clockBpm=110,clockDue=0;
 // Read-only UI clock: anchor at the actual dispatched step, not the next step counter.
@@ -5756,7 +5761,7 @@ const timedWav=(()=>{
  const queued=new Map(), voices=new Set(), deferred=new Map(), immediateClaims=new Map();
  const lookaheadMs=110, pollMs=16,commitMargin=.004;
  let pulse=null, anchor=null, dispatch=null, observedContext=null, editToken=null, tempoHold=null,audioUiLast=0,audioUiBase={factory:0,tone:0},audioUiScopes=null;
- const stats={reserved:0,consumed:0,fallback:0,cancelled:0,reanchors:0,staleDropped:0,deferredCancelled:0,duplicateSuppressed:0,tempoHolds:0,factoryReserved:0,factoryCutoffs:0,factoryMisses:0,factoryBuildFailures:0,toneReserved:0,toneMisses:0,toneUnsupported:0};
+ const stats={reserved:0,consumed:0,fallback:0,manualBufferHits:0,manualBufferPreviews:0,cancelled:0,reanchors:0,staleDropped:0,deferredCancelled:0,duplicateSuppressed:0,tempoHolds:0,factoryReserved:0,factoryCutoffs:0,factoryMisses:0,factoryBuildFailures:0,toneReserved:0,toneMisses:0,toneUnsupported:0};
  function paintAudioClock(scopes=null,toneScopes=null,force=false){
   if(typeof document==='undefined'||typeof document.getElementById!=='function')return;
   const el=document.getElementById('precisionAudioClockRoute');if(!el)return;
@@ -5957,6 +5962,7 @@ const timedWav=(()=>{
   const ctx=synthContext;if(!ctx)return;
   for(const v of [...voices]){
    if(v.stopped)continue;
+   if(v.manualPad){syncManualEntry(v);continue;}
    const invalid=!v.immediate&&(!meter()||v.run!==barRun||(!barRun&&(v.pos<state.rangeStart||v.pos>=state.rangeStart+state.range))||!same(v,eligible(v.pos,v.lane,v.run,v.serial<clockSerial||held(v.serial,v.epoch)?v.bpm:getMasterBpm(),scopes,toneScopes)));
    if(invalid&&v.when>horizon()){
     if(queued.get(v.key)===v)dropReservation(v);else stopEntry(v);
@@ -6159,9 +6165,48 @@ const timedWav=(()=>{
   node.onended=()=>{voices.delete(v);node.disconnect();gain.disconnect();};
   node.start(when,getAudioOffset(slot,cue,buffer.duration));voices.add(v);stats.fallback++;return true;
  }
+ // Live pads do not wait for transport, a future deadline, or a media seek.
+ // Only already decoded, un-stretched, supported audio uses this path.
+ // Never replay a tap later when a pending decode finishes.
+ function playManual(slot,cue,lane,velocity=1,preview=false){
+  const item=stutterItem(slot),mode=state.soundModes[slot];
+  if(!mode||mode.stretch||!schedulableOneShot(item)||synthSourceOn(slot)||state.letterYoutube[slot])return false;
+  const c=synthContext,buffer=stutterBuffer(slot);
+  if(!c||c.state!=='running'||!buffer){
+   if(c&&c.state==='running'&&!buffer)warmStutter(slot);
+   return false;
+  }
+  const vol=stutterVolume(slot)*velocity;
+  if(!vol)return {stop(){}};
+  const now=c.currentTime,when=now,offset=getAudioOffset(slot,cue,buffer.duration),loop=!preview&&!!mode.loop;
+  let node,gain;
+  try{
+   node=c.createBufferSource();gain=c.createGain();node.buffer=buffer;node.loop=loop;gain.gain.value=vol;
+   node.connect(gain);gain.connect(bufferedChannelFxInput(slot,masterFx?.input||synthAnalyser));
+   // Preserve currently audible monophony, without canceling a future sequencer receipt.
+   if(!preview){
+    for(const old of [...voices])if(!old.stopped&&old.slot===slot&&!old.manualPreview&&old.when<=now)stopVoice(old,true);
+    item.el?.pause();if(slot>=factoryPadCount)item.owner=null;else item.ripperLane=null;
+   }
+   const v={node,gain,slot,item,lane,when,velocity,loop,key:null,immediate:true,manualPad:true,manualPreview:preview,epoch:clockEpoch};
+   node.onended=()=>{voices.delete(v);node.disconnect();gain.disconnect();};
+   if(preview)node.start(when,offset,Math.min(.75,Math.max(.001,buffer.duration-offset)));
+   else node.start(when,offset);
+   voices.add(v);
+   if(preview)stats.manualBufferPreviews++;else stats.manualBufferHits++;
+   return {stop(){stopVoice(v,true);}};
+  }catch(e){try{node?.disconnect();gain?.disconnect();}catch{}return false;}
+ }
+ function syncManualEntry(v){
+  if(v.stopped)return;
+  const mode=state.soundModes[v.slot];
+  if(v.item!==stutterItem(v.slot)||!mode||mode.stretch||(!v.manualPreview&&!!mode.loop!==v.loop)||(Number.isInteger(v.lane)&&laneSilent(v.lane)))stopVoice(v,true);
+  else v.gain.gain.value=stutterVolume(v.slot)*v.velocity;
+ }
+ function syncManualVoices(){for(const v of voices)if(v.manualPad)syncManualEntry(v);}
  function stopScheduledInstruments(){for(const v of [...voices])if(v.scheduledInstrument)stopVoice(v,true);}
- function playingSlot(slot){return Array.from(voices).some(v=>v.slot===slot&&v.when<=synthContext?.currentTime);}
- return {start,reset,reconcile,begin,end,consume,timelineChanged,seek,requestScene,editChanged,queueEditChanged,defer,holdTempo,occurrenceBpm,diagnostics,stopSlot,stopOccurrence,stopItem,stopLane,releaseLaneLoops,playNow,playingSlot,stopScheduledInstruments,hasActivePrecisionAudio:()=>[...voices].some(v=>!v.stopped&&(v.factoryVoice||v.scheduledInstrument)),paintAudioClock:()=>paintAudioClock(null,null,true),meterVoices:()=>voices};
+ function playingSlot(slot){return Array.from(voices).some(v=>!v.stopped&&!v.manualPreview&&v.slot===slot&&v.when<=synthContext?.currentTime);}
+ return {start,reset,reconcile,begin,end,consume,timelineChanged,seek,requestScene,editChanged,queueEditChanged,defer,holdTempo,occurrenceBpm,diagnostics,stopSlot,stopOccurrence,stopItem,stopLane,releaseLaneLoops,playNow,playManual,syncManualVoices,playingSlot,stopScheduledInstruments,hasActivePrecisionAudio:()=>[...voices].some(v=>!v.stopped&&(v.factoryVoice||v.scheduledInstrument)),paintAudioClock:()=>paintAudioClock(null,null,true),meterVoices:()=>voices};
 })();
 
 if(typeof window!=='undefined'){window.ripperAudioClockPaint=()=>timedWav.paintAudioClock();window.ripperAudioClockPaint();}
@@ -9511,6 +9556,20 @@ function stutterBuffer(i){
 // Decode cache belongs to one immutable media object; a disposed slot cannot
 // receive a late decode. Two bounded retries for transient requests, no retries
 // for permanently unsupported/oversize data.
+let livePadWarmEpoch=0;
+function warmLivePadAudio(){
+ if(!wakeSynth())return;
+ const epoch=++livePadWarmEpoch;
+ const slots=audioLetters.map((_,slot)=>slot).filter(slot=>{
+  const item=stutterItem(slot);return schedulableOneShot(item)&&!state.soundModes[slot]?.stretch&&!stutterBuffer(slot)&&Number.isFinite(item.el?.duration)&&item.el.duration<=10;
+ }).slice(0,8);
+ async function next(){
+  if(epoch!==livePadWarmEpoch||state.playing||state.view!=='perform'||!slots.length)return;
+  await warmStutter(slots.shift());if(epoch===livePadWarmEpoch)queue();
+ }
+ function queue(){if(typeof requestIdleCallback==='function')requestIdleCallback(next,{timeout:1000});else setTimeout(next,40);}
+ queue();
+}
 function warmStutter(i){
  const item=stutterItem(i),src=item?.el?.currentSrc||item?.el?.src;let ctx=synthContext;if(!ctx&&item?.kind==='cloud-kit'){try{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(C)ctx=cloudDecodeContext??=new C(1,1,48000);}catch{}}
  if(!src||!ctx||item.cloudPending||item.el?.tagName==='VIDEO')return Promise.resolve(null);
@@ -9695,7 +9754,7 @@ function stutterVolume(i){
  return soundSuppressed(i)?0:soundLevel(i)/100*groupGain('backing');
 }
 function syncStutterVolumes(){
- timedWav.reconcile();
+ timedWav.syncManualVoices();timedWav.reconcile();
  for(const [i,voice] of stutterActive){
   if(voice.lane!=null&&laneSilent(voice.lane))cancelStutter(i);
   else voice.output.gain.value=stutterVolume(i)*(voice.velocity??1);
@@ -9800,6 +9859,7 @@ function triggerAudio(index,manual,cue=0,lane=null,velocity=1,piano=null){
   if(!manual&&timedWav.playNow(index,cue,lane,velocity))return;
   if(typeof chokeGroupedHit==='function'&&(item.labKit!=null||item.el?.duration>0&&!item.el.error))chokeGroupedHit(index,velocity);
   if(velocity>0&&state.sampleVolume[index]>0&&(item.labKit!=null||item.el?.duration>0))applyCrossChoke('audio');
+  if(manual&&timedWav.playManual(index,cue,lane,velocity)){toast('Auditioned '+slotLabel('audio',index)+' · '+samples[index]);return;}
   item.ripperLane=lane;if(item.el){item.el.ripperVelocity=velocity;item.el.volume=stutterVolume(index)*velocity;}
   if(item.labKit!=null&&!state.soundModes[index].loop&&!state.soundModes[index].stretch&&window.ripperBeatLab){
    const count=synthActive.size;window.ripperBeatLab.playPad(index,item,cue);
