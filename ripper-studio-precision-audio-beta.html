@@ -7277,13 +7277,10 @@ async function shareRemix(){
  if(!$('dialog').open||$('remixShareUrl')!==field)return;
  button.disabled=false;status.textContent='';
  const token=new URL(url).hash.slice(fragment.length);
- const hasPianoNotes=state.grid.some(r=>r.some(readPianoNote))||arrangement.sets.some(s=>s.grid.some(r=>r.some(readPianoNote)));
- const hasChannelFx=state.channelFx.some(Boolean);
- const hasChokes=state.audioChokeGroups.some(Boolean);
- const shortAvailable=!state.linearTimeline&&!hasPianoNotes&&!hasChannelFx&&!hasChokes&&token.startsWith(compactMarker)&&token.length<=8192;
+ const shortAvailable=token.startsWith(compactMarker)&&token.length<=8192;
  short.disabled=!shortAvailable;
  short.title=shortAvailable?'Copy a short GitHub link':'Use the full link for this session';
- if(hasChokes)status.textContent='Audio choke groups require the full Precision beta link or .ripper archive. Short links do not yet support these groups.';else if(state.linearTimeline)status.textContent='Arrangement beta requires a full link or .ripper archive. Short links do not yet support the independent clip timeline.';else if(hasChannelFx)status.textContent='Channel FX require the full Piano beta link or .ripper archive; short links do not yet support channel FX.';else if(hasPianoNotes)status.textContent='Piano note links require this experimental beta. Use Copy full link or Download song with samples; short links do not yet support piano notes.';else if(!shortAvailable)status.textContent='This remix is too large for a short link, or this browser cannot compress it. You can still copy the full link.';
+ if(!shortAvailable)status.textContent='This remix is too large for a short link, or this browser cannot compress it. You can still copy the full link.';
  field.onclick=()=>field.select();
  let savedShort=null;
  const copyValue=async(value,label)=>{
@@ -7298,14 +7295,14 @@ async function shareRemix(){
   try{
    const r=await fetch(nativeShortOrigin+'/api/links',{method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),signal:AbortSignal.timeout(8000)});
-   if(!r.ok)throw Error('Could not create a short link.');
+   if(!r.ok){const issue=r.status===429?'Short-link storage limit reached.':r.status===400?'This session exceeds the short-link format or size limit.':r.status===503?'The short-link store is temporarily unavailable.':'Short-link service returned HTTP '+r.status+'.';throw Error(issue);}
    const x=await r.json(), issued=new URL(x.url);
    const id=issued.pathname.slice(1);
    if(issued.origin!==nativeShortOrigin||!shortCode.test(id)||issued.search||issued.hash||x.githubUrl!==githubRemixPage+'?v=gs'+shortFragment+id&&x.githubUrl!==previousStabilityPage+'?v=gs'+shortFragment+id&&x.githubUrl!==previousArrangementPage+'?v=gs'+shortFragment+id&&x.githubUrl!==previousAVBetaPage+'?v=gs'+shortFragment+id&&x.githubUrl!==standardStudioPage+'?v=gs'+shortFragment+id&&x.githubUrl!==originalGithubRemixPage+'?v=gs'+shortFragment+id&&x.githubUrl!==githubLegacyShortBase+id&&x.githubUrl!==githubShortBase+id)throw Error('Unexpected short link.');
    if(!$('dialog').open||$('remixShareUrl')!==field)return;
    savedShort=githubRemixPage+'?v=gs&b='+sharedBuildTag+shortFragment+id;
    await copyValue(savedShort,'Short link');
-  }catch{if($('remixShareUrl')===field)status.textContent='Short link unavailable right now. You can still copy the full link.';}
+  }catch(e){if($('remixShareUrl')===field)status.textContent=(e?.name==='TimeoutError'?'Short-link service timed out.':e?.name==='TypeError'?'Short-link service could not be reached.':e?.message||'Short link unavailable right now.')+' You can still copy the full link.';}
   finally{short.disabled=false;}
  };
  (shortAvailable?short:button).focus();
@@ -13643,7 +13640,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const mount=brand.mount;
  brand.mount=function(m){if(m)install(m.ownerDocument);return mount.call(this,m);};
 },{once:true});
-</script><script defer src="ripper-stability-recorder.js?v=stability-iteration2"></script><script defer src="ripper-studio-video-rhythms-64.js?v=1"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
+</script><script defer src="ripper-precision-recorder.js?v=export-preflight"></script><script defer src="ripper-studio-video-rhythms-64.js?v=1"></script><script defer src="minimal-quick.js?v=5"></script><script id="shuffle-attention">
 document.addEventListener('DOMContentLoaded',()=>{
  const button=document.getElementById('rqShufflePlay');
  const shared=()=>/^#(?:ripper|s|k|local)=/.test(location.hash);
