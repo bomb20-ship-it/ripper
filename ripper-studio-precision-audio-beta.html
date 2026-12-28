@@ -700,7 +700,7 @@ body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-
  </div>
  </div>
 
- <section class="seq"><div class="seq-top"><h2 id="patternScratchHeading">Pattern scratchpad</h2><button id="ripperCompactToggle" type="button" class="small" aria-pressed="false" title="Compact desktop layout. Click again to restore Normal.">Compact</button><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="euclidToggle" aria-pressed="false" title="Show Steps / Pulses / Offset controls on every Pattern lane">Euclid</button><button type="button" class="small" id="visualCycler" title="Configure a local image/video batch as an IMG cue">Cycler</button><button type="button" class="small" id="velocityToggle" aria-pressed="false" title="Show an editable velocity graph for the selected lane">Velocity</button><button type="button" class="small" id="alignLanes" title="Per-lane millisecond timing compensation">Align</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
+ <section class="seq"><div class="seq-top"><h2 id="patternScratchHeading">Pattern scratchpad</h2><button id="ripperCompactToggle" type="button" class="small" aria-pressed="false" title="Compact desktop layout. Click again to restore Normal.">Compact</button><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="euclidToggle" aria-pressed="false" title="Show Steps / Pulses / Offset controls on every Pattern lane">Euclid</button><button type="button" class="small" id="euclidLiveToggle" aria-pressed="true" title="Update the lane as Euclidean values change; click to switch to manual Apply" hidden>Euclid Live</button><button type="button" class="small" id="visualCycler" title="Configure a local image/video batch as an IMG cue">Cycler</button><button type="button" class="small" id="velocityToggle" aria-pressed="false" title="Show an editable velocity graph for the selected lane">Velocity</button><button type="button" class="small" id="alignLanes" title="Per-lane millisecond timing compensation">Align</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
  <section id="inlineSong" aria-label="Song order" class="inline-song">
  <div class="inline-song-tools"><strong>SONG ORDER</strong><button type="button" id="inlinePlaySong">▶ Play song</button><button type="button" id="inlineLoopPattern">Loop pattern</button><button type="button" id="inlineAddPattern" class="primary" title="Add a snapshot of the current play range to the song">+ Current pattern</button><button type="button" id="inlineAddPreset">+ Preset / saved</button><button type="button" id="inlineUpdate" hidden>Update part</button><button type="button" id="inlineCopy" aria-pressed="false" title="Drag to duplicate a pattern as an independent variation without Alt">Drag Copy</button><button type="button" id="inlineBank" aria-expanded="false">Pattern bank</button><button type="button" id="inlineExpand" aria-expanded="false" aria-controls="inlineSongSettings">Song settings ▾</button></div>
  <div id="inlineSongSlots" class="inline-song-slots" role="group" aria-label="Song positions"></div><div id="inlineSongStatus" class="inline-song-status" role="status"></div><div id="inlineSongSettings" hidden>
@@ -12826,8 +12826,8 @@ $('generate').onclick=openRhythmGenerator;
 
 // Euclidean edit generator. Writes ordinary events into the current play range;
 // no new playback clock, clip schema, or save format.
-let euclidOpen=false;
-const euclidDrafts=new Map();
+let euclidOpen=false,euclidLive=true;
+const euclidDrafts=new Map(),euclidPending=new Map();
 function euclidClamp(x,lo,hi){x=Number(x);return Number.isFinite(x)?Math.max(lo,Math.min(hi,Math.round(x))):lo;}
 function euclidPattern(steps,pulses,offset,length){
  steps=euclidClamp(steps,1,64);pulses=euclidClamp(pulses,0,steps);offset=euclidClamp(offset,0,steps-1);length=euclidClamp(length,0,64);
@@ -12837,38 +12837,101 @@ function euclidPattern(steps,pulses,offset,length){
 }
 function euclidRegion(){const scope=window.ripperClipScope,start=euclidClamp(state.rangeStart,0,63),end=Math.min(SEQUENCE_STEPS,scope?.length()??64,start+state.range);return {start,count:Math.max(0,end-start)};}
 function euclidBrush(lane){const v=savedLaneBrush(lane);if(v==='0'||v==='erase')return '1';if(/^[A-X]0$/.test(v))return v[0]+'1';return v;}
-function euclidApply(lane,cfg){
- if(!journalReady||state.playing||barRun||transportPreparation||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()||rhythmPreviewActive){toast('Stop playback / recording before applying Euclid.');return false;}
- const scope=window.ripperClipScope;if(scope&&scope.lane!==lane)return false;
+function euclidEditAllowed(lane,brush){
+ if(!journalReady||barRun||liveControlBlocked())return false;
+ if(!state.playing)return true;
+ if(window.ripperClipScope||selectedTransportOwner()!=='sequence')return false;
+ // Changing an owned PCM video's last cue can invalidate the audio owner.
+ // Keep that narrow route stopped-only; normal native AV cues stay editable.
+ if(precisionAV.active()){
+  const numbered=v=>/^(?:[0-9]|10)$/.test(v);
+  if(numbered(brush)||state.grid[lane]?.some(numbered))return false;
+  const slot=audioLetters.indexOf(dryStep(brush)?.[0]);
+  if(slot>=0&&(state.letterYoutube[slot]||stutterItem(slot)?.el?.tagName==='VIDEO'))return false;
+ }
+ return true;
+}
+function paintEuclidCells(lane,changes){
+ const matrix=$('matrix'),slot=state.assign[lane];
+ for(const [i,v] of changes){
+  const b=matrix.querySelector('.step[data-r="'+lane+'"][data-c="'+i+'"]');if(!b)continue;
+  b.textContent=laneStepText(v,lane);b.style.setProperty('--event-color',eventColor(v,slot));
+  b.classList.toggle('filled',!!v);b.classList.toggle('audio-event',audioStep(v));b.classList.toggle('stutter-on',Boolean(readStutter(v)||masterFxCue(v)));b.classList.toggle('piano-note',Boolean(readPianoNote(v)));
+  b.setAttribute('aria-label','Lane '+laneKeys[lane]+', step '+(i+1)+(visualFxCue(v)?', 3D FX '+visualFxName(visualFxCue(v)):imageCue(v)?', Image cue '+imageCue(v):textCue(v)?', Text cue '+textCue(v):masterFxCue(v)?', Master FX · '+masterFxCue(v).name:audioStep(v)?', '+audioEventLabel(v):v?', '+v:' empty')+(readStutter(v)?', stutter':''));
+ }
+ if(velocityOpen&&state.lane===lane)renderVelocityControls();
+ if(state.ins==='step'&&state.lane===lane&&changes.some(([i])=>i===state.step))renderInspector();
+}
+function euclidApply(lane,cfg,options={}){
+ const brush=euclidBrush(lane),scope=window.ripperClipScope;
+ if(!euclidEditAllowed(lane,brush)){if(!options.quiet)toast('Stop arrangement, recording or precise video before editing Euclid.');return false;}
+ if(scope&&scope.lane!==lane)return false;
  const {start,count}=euclidRegion();if(!count||!state.grid[lane])return false;
- const brush=euclidBrush(lane);if(!savedBarCell(brush)||!brush){toast('Assign a cue to this lane first.');return false;}
- const changes=euclidPattern(cfg.steps,cfg.pulses,cfg.offset,count).map((hit,i)=>[start+i,hit?brush:'']);
- if(!changes.some(([i,v])=>state.grid[lane][i]!==v)){toast('Euclid · pattern already matches');return true;}
+ if(!savedBarCell(brush)||!brush){if(!options.quiet)toast('Assign a cue to this lane first.');return false;}
+ const changes=euclidPattern(cfg.steps,cfg.pulses,cfg.offset,count).map((hit,i)=>{const at=start+i,old=state.grid[lane][at];return [at,hit?(options.live&&velocityBase(old)===brush?old:brush):''];}).filter(([i,v])=>state.grid[lane][i]!==v);
+ if(!changes.length)return true;
  if(scope){if(!scope.writeCells(changes))return false;}
- else{checkpoint();keepLaneBrush(lane);for(const [i,v] of changes)state.grid[lane][i]=v;timedWav.editChanged();renderAll();window.ripperDraft?.changed();}
- toast('Lane '+laneKeys[lane]+' · Euclid '+cfg.pulses+'/'+cfg.steps+' · offset '+cfg.offset+' · Undo available');return true;
+ else{
+  checkpoint();keepLaneBrush(lane);for(const [i,v] of changes)state.grid[lane][i]=v;
+  if(options.live||state.playing){timedWav.queueEditChanged();paintEuclidCells(lane,changes);updateUndo();}
+  else{timedWav.editChanged();renderAll();}
+  window.ripperDraft?.changed();
+ }
+ if(!options.quiet)toast('Lane '+laneKeys[lane]+' · Euclid '+cfg.pulses+'/'+cfg.steps+' · offset '+cfg.offset+' · Undo available');return true;
+}
+function cancelEuclidPending(key){
+ const item=euclidPending.get(key);if(item){clearTimeout(item.timer);euclidPending.delete(key);}
+}
+function queueEuclidLive(key,lane,cfg,controls,delay=65){
+ cancelEuclidPending(key);
+ const region=euclidRegion(),grid=state.grid,row=grid[lane],brush=euclidBrush(lane),epoch=clockEpoch;
+ const item={timer:null};euclidPending.set(key,item);
+ const commit=()=>{
+  if(euclidPending.get(key)!==item)return;
+  const now=euclidRegion();
+  if(!euclidLive||!euclidOpen||!controls.isConnected||window.ripperClipScope||state.grid!==grid||grid[lane]!==row||brush!==euclidBrush(lane)||region.start!==now.start||region.count!==now.count||clockEpoch!==epoch){cancelEuclidPending(key);return;}
+  if(!euclidEditAllowed(lane,brush)){cancelEuclidPending(key);controls.title='Stop arrangement, recording or precise video before live edits.';return;}
+  // Give the existing absolute-clock planner time to reserve newly added hits.
+  // Within 30ms of the next clock deadline, let that occurrence dispatch first.
+  if(state.playing){const remaining=clockDue-timedWav.transportNow();if(remaining<30){item.timer=setTimeout(commit,Math.max(8,Math.min(45,remaining+5)));return;}}
+  euclidPending.delete(key);euclidApply(lane,cfg,{live:true,quiet:true});
+ };
+ item.timer=setTimeout(commit,delay);
 }
 function renderEuclidControls(){
- const matrix=$('matrix'),toggle=$('euclidToggle');if(!matrix||!toggle)return;
- toggle.setAttribute('aria-pressed',String(euclidOpen));toggle.classList.toggle('active',euclidOpen);
+ const matrix=$('matrix'),toggle=$('euclidToggle'),live=$('euclidLiveToggle');if(!matrix||!toggle)return;
+ toggle.setAttribute('aria-pressed',String(euclidOpen));toggle.classList.toggle('active',euclidOpen);if(live){live.hidden=!euclidOpen||!!window.ripperClipScope;live.textContent=euclidLive?'Euclid Live':'Euclid Manual';live.setAttribute('aria-pressed',String(euclidLive));live.classList.toggle('active',euclidLive);}
  matrix.classList.toggle('euclid-open',euclidOpen&&!barRun);if(!euclidOpen||barRun)return;
  const title=matrix.querySelector('.matrix-heading.label');if(title)title.innerHTML='<span>Lane / source</span><span class="euclid-columns">Steps · Pulses · Offset</span>';
  const {count,start}=euclidRegion(),scope=window.ripperClipScope;
  for(const row of matrix.querySelectorAll('.lane[data-lane]')){
   const lane=+row.dataset.lane,key=(scope?.id??'pattern')+':'+lane,initial=Math.max(1,Math.min(16,count||16));
   const cfg=euclidDrafts.get(key)||{steps:initial,pulses:Math.min(4,initial),offset:0};euclidDrafts.set(key,cfg);
-  const doc=row.ownerDocument,controls=doc.createElement('span');controls.className='euclid-row';controls.title='Replace this lane in play range '+(start+1)+'–'+(start+count)+' with repeated Euclidean hits. Uses lane cue '+euclidBrush(lane)+'.';
+  const doc=row.ownerDocument,controls=doc.createElement('span');controls.className='euclid-row';controls.title='Replace this lane in play range '+(start+1)+'–'+(start+count)+' with repeated Euclidean hits. Uses lane cue '+euclidBrush(lane)+'. '+(euclidLive?'Live: type, use arrow keys or wheel on focused fields.':'Manual: press Apply.');
   const fields={};for(const [k,label,min,max] of [['steps','Steps',1,64],['pulses','Pulses',0,cfg.steps],['offset','Offset',0,cfg.steps-1]]){
    const input=doc.createElement('input');input.type='number';input.inputMode='numeric';input.min=min;input.max=max;input.step=1;input.value=cfg[k];input.className='euclid-number';input.dataset.euclidField=k;input.setAttribute('aria-label','Lane '+laneKeys[lane]+' Euclidean '+label);input.title=label;fields[k]=input;controls.append(input);
   }
   const apply=doc.createElement('button');apply.type='button';apply.className='euclid-apply';apply.textContent='↵';apply.setAttribute('aria-label','Apply Euclidean rhythm to lane '+laneKeys[lane]);apply.title='Apply to current play range (repeats cycle; Undo available)';controls.append(apply);
-  function read(){cfg.steps=euclidClamp(fields.steps.value,1,64);cfg.pulses=euclidClamp(fields.pulses.value,0,cfg.steps);cfg.offset=euclidClamp(fields.offset.value,0,cfg.steps-1);fields.pulses.max=cfg.steps;fields.offset.max=cfg.steps-1;for(const k of Object.keys(fields))fields[k].value=cfg[k];}
-  for(const input of Object.values(fields)){input.addEventListener('change',read);input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();read();euclidApply(lane,cfg);}});}
+  function read(normalize=true){
+   if(Object.values(fields).some(x=>x.value===''||!Number.isFinite(x.valueAsNumber)))return false;
+   cfg.steps=euclidClamp(fields.steps.value,1,64);cfg.pulses=euclidClamp(fields.pulses.value,0,cfg.steps);cfg.offset=euclidClamp(fields.offset.value,0,cfg.steps-1);
+   fields.pulses.max=cfg.steps;fields.offset.max=cfg.steps-1;
+   if(normalize)for(const k of Object.keys(fields))fields[k].value=cfg[k];
+   else{if(+fields.pulses.value>cfg.steps)fields.pulses.value=cfg.pulses;if(+fields.offset.value>=cfg.steps)fields.offset.value=cfg.offset;}
+   return true;
+  }
+  const liveChange=(delay,normalize)=>{if(!read(normalize))return;if(euclidLive&&!scope)queueEuclidLive(key,lane,{...cfg},controls,delay);};
+  for(const input of Object.values(fields)){
+   input.addEventListener('input',()=>liveChange(65,false));input.addEventListener('change',()=>liveChange(0,true));
+   input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();if(!read())return;cancelEuclidPending(key);euclidApply(lane,cfg,{live:euclidLive&&!scope});}});
+   input.addEventListener('wheel',e=>{if(doc.activeElement!==input)return;e.preventDefault();const n=Number(input.value);if(!Number.isFinite(n))return;input.value=euclidClamp(n+(e.deltaY<0?1:-1),Number(input.min),Number(input.max));liveChange(65,true);},{passive:false});
+  }
   for(const event of ['pointerdown','mousedown','touchstart','click','dblclick','contextmenu'])controls.addEventListener(event,e=>e.stopPropagation());
-  apply.onclick=e=>{e.stopPropagation();read();euclidApply(lane,cfg);};row.append(controls);
+  apply.onclick=e=>{e.stopPropagation();if(!read())return;cancelEuclidPending(key);euclidApply(lane,cfg,{live:euclidLive&&!scope});};row.append(controls);
  }
 }
-$('euclidToggle').onclick=()=>{euclidOpen=!euclidOpen;renderMatrix();if(euclidOpen)toast('Euclid · Steps / Pulses / Offset · ↵ fills the play range');};
+$('euclidToggle').onclick=()=>{euclidOpen=!euclidOpen;if(!euclidOpen)for(const key of [...euclidPending.keys()])cancelEuclidPending(key);renderMatrix();if(euclidOpen)toast('Euclid · Live updates the play range as you change values. Switch to Manual for Apply.');};
+$('euclidLiveToggle').onclick=()=>{euclidLive=!euclidLive;for(const key of [...euclidPending.keys()])cancelEuclidPending(key);renderMatrix();toast(euclidLive?'Euclid Live · numbers update the pattern':'Euclid Manual · press Apply to write the pattern');};
 
 let grooveLast='straight',grooveAmount=0;
 function currentSwing(){const v=Number(window.ripperBeatLab?.swing??50);return Number.isFinite(v)?Math.max(50,Math.min(66,Math.round(v))):50;}
@@ -18001,7 +18064,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 })();
 </script><style id="ripper-euclidean-style">
-#euclidToggle{white-space:nowrap}#matrix .euclid-row{display:flex;align-items:center;gap:2px;flex:none;margin-left:4px;padding-left:4px;border-left:1px solid var(--line);}
+#euclidToggle,#euclidLiveToggle{white-space:nowrap}#euclidLiveToggle[aria-pressed=true]{border-color:#9cba75;color:#b8e3a9;font-weight:750}#euclidLiveToggle[hidden]{display:none!important}#matrix .euclid-row{display:flex;align-items:center;gap:2px;flex:none;margin-left:4px;padding-left:4px;border-left:1px solid var(--line);}
 #matrix .euclid-number{font:10px var(--mono);width:32px;min-width:32px;height:20px;padding:0 2px;text-align:center;appearance:textfield;-moz-appearance:textfield;background:#111518;}
 #matrix .euclid-number::-webkit-inner-spin-button{appearance:none;}
 #matrix .euclid-row .euclid-apply{height:20px;min-width:20px;padding:0 3px;border-color:#536169;color:var(--txt);font-size:11px;}
@@ -18014,7 +18077,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.ripper-quick #ripperWorkspaceProfile{display:none!important}
 #app.studio-redesign[data-workspace-profile] #perfFocusToggle{display:none!important}
 /* Focus is presentation only: never alter media, transport, grid, clip or layout prefs. */
-#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] :is(#precisionTimingControls,#audioTimingCaptureControls,#ripperCompactToggle,#lsqCompactToggle,#ripperCompactTools,#lsqCompactDiagnostics,#lsqCompactHint,#editorPopOut,#inlineSong,#rhythmSelectAll,#generate,#euclidToggle,#alignLanes,#grooveButton,#mutate,#clear,#addVisualTracks,#cueDragCopy,#randomCue,#cueDetail,#cueDetailToggle,#ripperSpectrum,#studioVideoDock,#rdGroove,#rdShuffle,#rdShuffleOptions,#rdTools,#rmSynthMenu,#rCatalogOpen,#agentStudio,#originalDecks,#betaStarterVideos,#betaTestSources,#sourcePresets,#rdBomb20,#ripperLearnBtn,#clipArrangeOpen,#gamepadOpen,#pianoRollOpen,#help,#rpoControls,#studioScrollRail,#liveVfxStrip .optional){display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] :is(#precisionTimingControls,#audioTimingCaptureControls,#ripperCompactToggle,#lsqCompactToggle,#ripperCompactTools,#lsqCompactDiagnostics,#lsqCompactHint,#editorPopOut,#inlineSong,#rhythmSelectAll,#generate,#euclidToggle,#euclidLiveToggle,#alignLanes,#grooveButton,#mutate,#clear,#addVisualTracks,#cueDragCopy,#randomCue,#cueDetail,#cueDetailToggle,#ripperSpectrum,#studioVideoDock,#rdGroove,#rdShuffle,#rdShuffleOptions,#rdTools,#rmSynthMenu,#rCatalogOpen,#agentStudio,#originalDecks,#betaStarterVideos,#betaTestSources,#sourcePresets,#rdBomb20,#ripperLearnBtn,#clipArrangeOpen,#gamepadOpen,#pianoRollOpen,#help,#rpoControls,#studioScrollRail,#liveVfxStrip .optional){display:none!important;}
 #app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] :is(#matrix .euclid-row,#matrix .euclid-columns,#matrix .lane-rhythm-select,#matrix .ripper-choke-group,#linearTimeline .ripper-choke-group,#linkedSequence .ripper-choke-group){display:none!important;}
 #app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #sequenceView .seq-top .bar-workflow{display:none!important;}
 #app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #sequenceView .seq-top{padding:4px 6px;gap:4px;}
