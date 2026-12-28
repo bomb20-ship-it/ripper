@@ -1431,26 +1431,37 @@ function fxImpulse(ctx,seconds){
  for(let c=0;c<2;c++){let a=ir.getChannelData(c),seed=73471+c*9329;for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;a[i]=(seed/2147483648-1)*Math.pow(1-i/n,2.7);}}
  if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(key,ir);return ir;
 }
+const liveFxKeys=new Set(['filterHz','filterQ','eqLow','eqMid','eqHigh','compThreshold','compRatio','compAttack','compRelease','driveMix','modRate','modDepth','modMix','tremRate','tremDepth','delayBeats','delayFeedback','delayMix','verbMix']);
+function liveControlBlocked(){return !!(transportPreparation||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()||rhythmPreviewActive);}
+const mixerParamTargets=new WeakMap();
+function smoothMixerParam(param,value,ctx=synthContext){
+ if(!param||!ctx||!Number.isFinite(value))return;
+ const prior=mixerParamTargets.get(param);if(prior?.value===value&&prior.playing===state.playing)return;
+ mixerParamTargets.set(param,{value,playing:state.playing});
+ if(!state.playing){try{param.cancelScheduledValues(ctx.currentTime);param.setValueAtTime(value,ctx.currentTime)}catch{param.value=value;}return;}
+ try{const t=ctx.currentTime;if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(t);else param.cancelScheduledValues(t);param.setTargetAtTime(value,t,.009);}catch{param.value=value;}
+}
 function buildSynthChannelFx(ctx,cfg,dest,bpm){
  const nodes=[],osc=[],make=(v)=>{nodes.push(v);return v;},g=(v=1)=>{const a=make(ctx.createGain());a.gain.value=v;return a;};
- const input=g(),output=g(),chain={input,output,delay:null,beats:null,dispose(){for(const o of osc)try{o.stop()}catch{}for(const n of nodes)try{n.disconnect()}catch{}}};let last=input;
+ const input=g(),output=g(),chain={input,output,delay:null,beats:null,live:new Map(),dispose(){for(const o of osc)try{o.stop()}catch{}for(const n of nodes)try{n.disconnect()}catch{}}};let last=input;
+ const bind=(key,param,calc=v=>v)=>{if(!chain.live.has(key))chain.live.set(key,[]);chain.live.get(key).push(v=>smoothMixerParam(param,calc(v),ctx));};
  const serial=n=>{last.connect(n);last=n;};
  const bi=(type,f,q=.7,db=0)=>{const n=make(ctx.createBiquadFilter());n.type=type;n.frequency.value=Math.min(ctx.sampleRate*.45,f);n.Q.value=q;n.gain.value=db;return n;};
  // Dry/wet utility: parallel wet branch inside the current serial insert.
- const wet=(fraction,connect)=>{const start=last,end=g(),dry=g(1-fraction),wetGain=g(fraction);start.connect(dry).connect(end);connect(start,wetGain);wetGain.connect(end);last=end;};
- const lfo=(rate,depth,target)=>{const o=make(ctx.createOscillator()),a=g(depth);o.frequency.value=rate;o.connect(a).connect(target);o.start();osc.push(o);};
+ const wet=(fraction,connect,key)=>{const start=last,end=g(),dry=g(1-fraction),wetGain=g(fraction);start.connect(dry).connect(end);connect(start,wetGain);wetGain.connect(end);if(key){bind(key,dry.gain,v=>1-v/100);bind(key,wetGain.gain,v=>v/100);}last=end;};
+ const lfo=(rate,depth,target)=>{const o=make(ctx.createOscillator()),a=g(depth);o.frequency.value=rate;o.connect(a).connect(target);o.start();osc.push(o);return {o,a};};
  try{
- if(cfg.filter)serial(bi(cfg.filterMode,cfg.filterHz,cfg.filterQ));
- if(cfg.eq){serial(bi('lowshelf',180,.7,cfg.eqLow));serial(bi('peaking',1200,1,cfg.eqMid));serial(bi('highshelf',4800,.7,cfg.eqHigh));}
- if(cfg.comp){const n=make(ctx.createDynamicsCompressor());n.threshold.value=cfg.compThreshold;n.ratio.value=cfg.compRatio;n.knee.value=12;n.attack.value=cfg.compAttack/1000;n.release.value=cfg.compRelease/1000;serial(n);}
- if(cfg.drive&&cfg.driveMix&&cfg.driveAmount){wet(cfg.driveMix/100,(src,dst)=>{const n=make(ctx.createWaveShaper()),k=1+cfg.driveAmount*.16,curve=new Float32Array(4097);for(let z=0;z<curve.length;z++){const x=2*z/(curve.length-1)-1;curve[z]=Math.tanh(k*x)/Math.tanh(k);}n.curve=curve;n.oversample='2x';src.connect(n).connect(dst);});}
- if(cfg.mod&&cfg.modMix){wet(cfg.modMix/100,(src,dst)=>{
-  if(cfg.modMode==='phaser'){let p=src;for(let i=0;i<4;i++){const n=bi('allpass',[300,550,1000,1800][i],.6);lfo(cfg.modRate,n.frequency.value*.65*cfg.modDepth/100,n.frequency);p.connect(n);p=n;}p.connect(dst);}
-  else{const n=make(ctx.createDelay(.1)),base=cfg.modMode==='flanger'?.003:.019,depth=(cfg.modMode==='flanger'?.0025:.008)*cfg.modDepth/100;n.delayTime.value=base;lfo(cfg.modRate,depth,n.delayTime);src.connect(n).connect(dst);if(cfg.modMode==='flanger'){const feedback=g(.24);n.connect(feedback).connect(n);}}
- });}
- if(cfg.trem&&cfg.tremDepth){const depth=cfg.tremDepth/100/2,n=g(1-depth);lfo(cfg.tremRate,depth,n.gain);serial(n);}
- if(cfg.delay&&cfg.delayMix){wet(cfg.delayMix/100,(src,dst)=>{const n=make(ctx.createDelay(4.1)),fb=g(cfg.delayFeedback/100),damp=bi('lowpass',5500,.7);n.delayTime.value=Math.min(4,60/bpm*Number(cfg.delayBeats));chain.delay=n;chain.beats=Number(cfg.delayBeats);src.connect(n).connect(dst);n.connect(damp).connect(fb).connect(n);});}
- if(cfg.verb&&cfg.verbMix){wet(cfg.verbMix/100,(src,dst)=>{const n=make(ctx.createConvolver());n.buffer=fxImpulse(ctx,cfg.verbTime);n.normalize=true;src.connect(n).connect(dst);});}
+ if(cfg.filter){const n=bi(cfg.filterMode,cfg.filterHz,cfg.filterQ);serial(n);bind('filterHz',n.frequency,v=>Math.min(ctx.sampleRate*.45,v));bind('filterQ',n.Q);}
+ if(cfg.eq){for(const [type,hz,q,k] of [['lowshelf',180,.7,'eqLow'],['peaking',1200,1,'eqMid'],['highshelf',4800,.7,'eqHigh']]){const n=bi(type,hz,q,cfg[k]);serial(n);bind(k,n.gain);}}
+ if(cfg.comp){const n=make(ctx.createDynamicsCompressor());n.threshold.value=cfg.compThreshold;n.ratio.value=cfg.compRatio;n.knee.value=12;n.attack.value=cfg.compAttack/1000;n.release.value=cfg.compRelease/1000;serial(n);bind('compThreshold',n.threshold);bind('compRatio',n.ratio);bind('compAttack',n.attack,v=>v/1000);bind('compRelease',n.release,v=>v/1000);}
+ if(cfg.drive&&cfg.driveAmount){wet(cfg.driveMix/100,(src,dst)=>{const n=make(ctx.createWaveShaper()),k=1+cfg.driveAmount*.16,curve=new Float32Array(4097);for(let z=0;z<curve.length;z++){const x=2*z/(curve.length-1)-1;curve[z]=Math.tanh(k*x)/Math.tanh(k);}n.curve=curve;n.oversample='2x';src.connect(n).connect(dst);},'driveMix');}
+ if(cfg.mod){wet(cfg.modMix/100,(src,dst)=>{
+  if(cfg.modMode==='phaser'){let p=src;for(let i=0;i<4;i++){const hz=[300,550,1000,1800][i],n=bi('allpass',hz,.6),oscillator=lfo(cfg.modRate,hz*.65*cfg.modDepth/100,n.frequency);bind('modRate',oscillator.o.frequency);bind('modDepth',oscillator.a.gain,v=>hz*.65*v/100);p.connect(n);p=n;}p.connect(dst);}
+  else{const n=make(ctx.createDelay(.1)),base=cfg.modMode==='flanger'?.003:.019,depth=(cfg.modMode==='flanger'?.0025:.008)*cfg.modDepth/100;n.delayTime.value=base;const oscillator=lfo(cfg.modRate,depth,n.delayTime);bind('modRate',oscillator.o.frequency);bind('modDepth',oscillator.a.gain,v=>(cfg.modMode==='flanger'?.0025:.008)*v/100);src.connect(n).connect(dst);if(cfg.modMode==='flanger'){const feedback=g(.24);n.connect(feedback).connect(n);}}
+ },'modMix');}
+ if(cfg.trem){const depth=cfg.tremDepth/100/2,n=g(1-depth),oscillator=lfo(cfg.tremRate,depth,n.gain);bind('tremRate',oscillator.o.frequency);bind('tremDepth',oscillator.a.gain,v=>v/200);bind('tremDepth',n.gain,v=>1-v/200);serial(n);}
+ if(cfg.delay){wet(cfg.delayMix/100,(src,dst)=>{const n=make(ctx.createDelay(4.1)),fb=g(cfg.delayFeedback/100),damp=bi('lowpass',5500,.7);n.delayTime.value=Math.min(4,60/bpm*Number(cfg.delayBeats));chain.delay=n;chain.beats=Number(cfg.delayBeats);bind('delayFeedback',fb.gain,v=>v/100);chain.live.set('delayBeats',[v=>{chain.beats=Number(v);smoothMixerParam(n.delayTime,Math.min(4,60/getMasterBpm()*chain.beats),ctx)}]);src.connect(n).connect(dst);n.connect(damp).connect(fb).connect(n);},'delayMix');}
+ if(cfg.verb){wet(cfg.verbMix/100,(src,dst)=>{const n=make(ctx.createConvolver());n.buffer=fxImpulse(ctx,cfg.verbTime);n.normalize=true;src.connect(n).connect(dst);},'verbMix');}
  last.connect(output).connect(dest);return chain;
  }catch(e){chain.dispose();throw e;}
 }
@@ -1519,8 +1530,24 @@ function auditionChannelFx(slot){
  const el=item.el;routeMasterMedia(el,false,true);if(el.ended)el.currentTime=0;
  el.play()?.catch(()=>toast('Click again to preview media.'));
 }
+function applyLiveChannelFx(slot,key,value,begin=false){
+ if(!state.playing||liveControlBlocked()||!liveFxKeys.has(key))return false;
+ const old=state.channelFx[slot]||channelFxDefaults(),next={...old,[key]:value};
+ if(!validChannelFx(next))return false;if(old[key]===value)return true;
+ const module=channelFxModules.find(m=>m.fields.some(f=>f[0]===key));
+ if(!module)return false;
+ const rows=[...channelFxGraphCache.values()].filter(r=>r.slot===slot);
+ // An enabled dry-only drive with zero amount has no audible branch.
+ const needsBinding=old[module.key]&&!old.bypass&&!(module.key==='drive'&&!old.driveAmount);
+ if(needsBinding&&rows.some(r=>!r.graph.live.has(key)))return false;
+ if(begin)checkpoint();
+ state.channelFx[slot]=next;const sign=JSON.stringify(next);
+ for(const row of rows){for(const update of row.graph.live.get(key)||[])update(value);row.key=sign;}
+ return true;
+}
 function updateChannelFx(slot,next){
  if(!validChannelFx(next))throw Error('Invalid channel FX setting.');
+ if(state.playing||barRun||liveControlBlocked()){toast('Stop playback / recording to add, bypass or rebuild FX.');return false;}
  checkpoint();
  const media=slot<24?[slot<factoryPadCount?audioBank[slot]?.el:loopDecks[slot-factoryPadCount]?.el,synthSoundFiles[slot],audioPeekSlot===slot?audioPeek:null]:[videoDecks[slot-24]?.el];
  const active=media.filter(el=>el&&!el.paused);
@@ -1530,8 +1557,8 @@ function updateChannelFx(slot,next){
  window.ripperDraft?.changed();updateUndo();refreshSoundStrips();refreshVideoFxStrips();
 }
 function openSynthChannelFx(initial=0,back=null){
- if(hardDrumGuard()){toast('Stop Song / recording before editing channel FX.');return;}
- let slot=Math.max(0,Math.min(27,initial|0)),expanded=new Set(),previewSlot=null;const endPreview=()=>{if(previewSlot!==null){stopChannelFxPreview(previewSlot);previewSlot=null;}};
+ if(liveControlBlocked()){toast('Finish preparation / recording before editing channel FX.');return;}
+ let slot=Math.max(0,Math.min(27,initial|0)),expanded=new Set(),previewSlot=null;const endPreview=()=>{if(previewSlot!==null){if(!state.playing&&!barRun)stopChannelFxPreview(previewSlot);previewSlot=null;}};
  stopPresetAudition();
  dialog('CHANNEL FX · AUDIO / AV','<div id="channelFxRack"></div>');
  const box=$('channelFxRack');const shell=$('dialog');const observer=new MutationObserver(()=>{if(!box.isConnected||!shell.open){endPreview();observer.disconnect();}});observer.observe(shell,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
@@ -1543,15 +1570,31 @@ function openSynthChannelFx(initial=0,back=null){
   return '<label class="hard-drum-field"><span>'+label+' <output>'+cfg[k]+'</output></span><input type="range" aria-label="'+label+'" data-cfx-param="'+k+'" min="'+spec[0]+'" max="'+spec[1]+'" step="'+spec[2]+'" value="'+cfg[k]+'"></label>';
  }).join('')+'</div></section>').join('')+'</div>';
   $('cfxSlot').onchange=e=>{endPreview();slot=+e.target.value;expanded=new Set();render();};
-  const save=(k,v,redraw=false)=>{const next={...(state.channelFx[slot]||channelFxDefaults()),[k]:v};updateChannelFx(slot,next);if(redraw)render();else $('cfxStatus').textContent=next.bypass?'Bypassed':channelFxCount(next)+' active effects';};
+  const live=state.playing||!!barRun;
+  const help=document.createElement('p');help.className='tiny muted';help.textContent=live?'LIVE · sweep parameters of enabled effects. Stop to add / bypass / change topology, drive amount or reverb decay.':'Enable effects while stopped; supported parameters remain adjustable during playback.';box.prepend(help);
+  const save=(k,v,redraw=false)=>{const next={...(state.channelFx[slot]||channelFxDefaults()),[k]:v};if(state.playing||barRun){if(!applyLiveChannelFx(slot,k,v,true)){toast('This FX change requires stopped playback.');render();return;}window.ripperDraft?.changed();updateUndo();}else updateChannelFx(slot,next);if(redraw)render();else $('cfxStatus').textContent=next.bypass?'Bypassed':channelFxCount(next)+' active effects';};
+  if(live){for(const id of ['cfxBypass','cfxReset','cfxAudition','cfxStop'])$(id).disabled=true;box.querySelectorAll('[data-cfx-enable]').forEach(x=>x.disabled=true);}
   $('cfxBypass').onclick=()=>save('bypass',!cfg.bypass,true);
   $('cfxReset').onclick=()=>{updateChannelFx(slot,null);render();};
-  $('cfxAudition').onclick=()=>{endPreview();previewSlot=slot;auditionChannelFx(slot);};
-  $('cfxStop').onclick=()=>{stopChannelFxPreview(slot);previewSlot=null;};
+  $('cfxAudition').onclick=()=>{if(state.playing)return;endPreview();previewSlot=slot;auditionChannelFx(slot);};
+  $('cfxStop').onclick=()=>{if(state.playing)return;stopChannelFxPreview(slot);previewSlot=null;};
   $('cfxDone').onclick=()=>{endPreview();if(back&&slot<24)back(slot);else close();};
   box.querySelectorAll('[data-cfx-enable]').forEach(x=>x.onchange=()=>{if(x.checked)expanded.add(x.dataset.cfxEnable);save(x.dataset.cfxEnable,x.checked,true);});
   box.querySelectorAll('[data-cfx-expand]').forEach(x=>x.onclick=()=>{const k=x.dataset.cfxExpand;if(expanded.has(k))expanded.delete(k);else expanded.add(k);render();});
-  box.querySelectorAll('[data-cfx-param]').forEach(x=>{if(x.type==='range')x.oninput=()=>x.parentElement.querySelector('output').value=x.value;x.onchange=()=>save(x.dataset.cfxParam,x.type==='range'?+x.value:x.value);});
+  box.querySelectorAll('[data-cfx-param]').forEach(x=>{
+   const k=x.dataset.cfxParam;let touched=false;
+   if(live&&!liveFxKeys.has(k)){x.disabled=true;x.title='Stop playback to change this parameter.';}
+   if(x.type==='range'){
+    x.oninput=()=>{
+     x.parentElement.querySelector('output').value=x.value;
+     if(!state.playing)return;
+     if(applyLiveChannelFx(slot,k,+x.value,!touched)){touched=true;}
+     else {x.value=String((state.channelFx[slot]||channelFxDefaults())[k]);x.parentElement.querySelector('output').value=x.value;}
+    };
+    x.onchange=()=>{if(state.playing||barRun){if(!touched)save(k,+x.value);else{window.ripperDraft?.changed();updateUndo();}touched=false;}else save(k,+x.value);};
+    x.onpointercancel=()=>{if(touched){window.ripperDraft?.changed();touched=false;}};
+   }else x.onchange=()=>save(k,x.value);
+  });
  }
  render();
 }
@@ -3037,8 +3080,8 @@ function stopLoop(i){
  if(item){item.owner=null;item.el.pause();}
 }
 function syncLoopMix(){
- for(let i=0;i<6;i++)if(synthChannels[i])synthChannels[i].gain.value=(soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing'))?0:soundLevel(i)/100*groupGain('backing');
- for(let i=6;i<24;i++)if(synthChannels[i])synthChannels[i].gain.value=(soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing'))?0:soundLevel(i)/100*groupGain('backing');
+ for(let i=0;i<6;i++)if(synthChannels[i])smoothMixerParam(synthChannels[i].gain,(soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing'))?0:soundLevel(i)/100*groupGain('backing'));
+ for(let i=6;i<24;i++)if(synthChannels[i])smoothMixerParam(synthChannels[i].gain,(soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing'))?0:soundLevel(i)/100*groupGain('backing'));
  syncLetterYT();
  syncStutterVolumes();syncAudioPeekMute();
  for(const [i,item] of loopDecks.entries())if(item){
@@ -5847,7 +5890,7 @@ const precisionFactory=(()=>{
   if(slot<0||slot>=factoryPadCount||instrumentOn(slot)||state.letterYoutube[slot]||(typeof audioChokeGroup==='function'&&audioChokeGroup(slot)))return null;
   const mode=state.soundModes[slot];
   if(!mode||mode.loop||mode.stretch||stutterActive.has(slot))return null;
-  const item=stutterItem(slot),fx=JSON.stringify(state.channelFx?.[slot]??null);
+  const item=stutterItem(slot),cfg=state.channelFx?.[slot],fx=JSON.stringify(cfg?Object.fromEntries(Object.entries(cfg).filter(([k])=>!liveFxKeys.has(k))):null);
   if(hardDrumOn(slot)){
    const patch={...state.hardDrums[slot]},buffer=synthSamples[hardDrumVoices[patch.voice]?.source];
    if(!buffer)return null;
@@ -9752,17 +9795,32 @@ function renderMasterStepInspector(index){
 // Velocity graph uses existing clip projection, regular cell strings and undo.
 let velocityOpen=false;
 function velocityEditAllowed(){
- return !state.playing&&!barRun&&!transportPreparation&&!rhythmPreviewActive&&!window.ripperRecorder?.isBusy()&&!window.ripperLiveNotes?.busy();
+ return !barRun&&!liveControlBlocked()&&(!state.playing||(!window.ripperClipScope&&selectedTransportOwner()==='sequence'));
+}
+function applyVelocityChanges(r,changes){
+ if(!velocityEditAllowed()||!Array.isArray(changes)||!state.grid[r])return false;
+ const row=state.grid[r],scope=window.ripperClipScope,len=scope?.length()??SEQUENCE_STEPS;
+ if(scope&&scope.lane!==r)return false;const plan=[];
+ for(const [i,n] of changes){if(!Number.isInteger(i)||i<0||i>=len||!Number.isInteger(n)||n<1||n>127||!velocityAssignable(row[i]))continue;const val=encodeVelocity(row[i],n);if(val!==row[i])plan.push([i,val]);}
+ if(!plan.length)return true;
+ checkpoint();for(const [i,v] of plan)row[i]=v;
+ if(scope?.sync()===false){renderAll();return false;}
+ timedWav.queueEditChanged?.();window.ripperDraft?.changed();updateUndo();
+ if(state.playing){
+  for(const [i,v] of plan){const b=$('matrix').querySelector('.step[data-r="'+r+'"][data-c="'+i+'"]');if(b)b.setAttribute('aria-label','Lane '+laneKeys[r]+', step '+(i+1)+', '+audioEventLabel(v));}
+  renderVelocityControls();const exact=$('stepVelocityExact');if(exact&&state.lane===r)exact.value=String(stepVelocity(row[state.step]));
+ }else{renderMatrix();renderInspector();}
+ return true;
 }
 function renderStepVelocity(r,c){
  const event=state.grid[r]?.[c];if(!velocityAssignable(event))return;
  const host=$('inspector'),box=document.createElement('div');box.className='field velocity-inspector';
- box.innerHTML='<span class="label">Step velocity (1–127)</span><div style="display:flex;gap:6px;align-items:center"><input aria-label="Step velocity" id="stepVelocityExact" type="number" min="1" max="127" step="1" value="'+stepVelocity(event)+'"><button type="button" id="stepVelocityReset">127</button></div><p class="tiny muted">Per-hit gain, independent of cue volume.</p>';host.append(box);
+ box.innerHTML='<span class="label">Step velocity (1–127)</span><div style="display:flex;gap:6px;align-items:center"><input aria-label="Step velocity" id="stepVelocityExact" type="number" min="1" max="127" step="1" value="'+stepVelocity(event)+'"><button type="button" id="stepVelocityReset">127</button></div><p class="tiny muted">Per-hit gain, independent of cue volume. Pattern edits update future, uncommitted hits.</p>';host.append(box);
  const input=$('stepVelocityExact');input.disabled=$('stepVelocityReset').disabled=!velocityEditAllowed();
  const apply=n=>{
   if(!velocityEditAllowed()||!Number.isInteger(n)||n<1||n>127){input.value=String(stepVelocity(state.grid[r][c]));return;}
   const old=state.grid[r][c],next=encodeVelocity(old,n);if(next===old)return;
-  checkpoint();state.grid[r][c]=next;window.ripperClipScope?.sync();renderAll();window.ripperDraft?.changed();
+  applyVelocityChanges(r,[[c,n]]);
  };
  input.onchange=()=>apply(input.valueAsNumber);$('stepVelocityReset').onclick=()=>apply(127);
 }
@@ -9785,18 +9843,14 @@ function renderVelocityControls(){
   el.onkeydown=e=>{
    let n=stepVelocity(row[i]);if(e.key==='Home')n=1;else if(e.key==='End')n=127;else if(e.key==='ArrowUp'||e.key==='ArrowRight')n+=e.shiftKey?10:1;else if(e.key==='ArrowDown'||e.key==='ArrowLeft')n-=e.shiftKey?10:1;else return;
    e.preventDefault();e.stopPropagation();if(!velocityEditAllowed()||!velocityAssignable(row[i]))return;
-   const val=encodeVelocity(row[i],Math.min(127,Math.max(1,n)));if(val===row[i])return;
-   checkpoint();row[i]=val;commit(i);
+   applyVelocityChanges(r,[[i,Math.min(127,Math.max(1,n))]]);
    $('matrix').querySelector('[data-vel-step="'+i+'"]')?.focus({preventScroll:true});
   };
  }
- function commit(i){
-  if(window.ripperClipScope?.sync()===false){renderAll();return;}
-  timedWav.queueEditChanged?.();renderMatrix();renderInspector();window.ripperDraft?.changed();updateUndo();
- }
+ 
  label.querySelector('button').disabled=!editable||!row.slice(0,len).some(v=>velocityAssignable(v)&&stepVelocity(v)!==127);
  label.querySelector('button').onclick=()=>{
-  if(!velocityEditAllowed())return;checkpoint();for(let i=0;i<len;i++)if(velocityAssignable(row[i]))row[i]=encodeVelocity(row[i],127);commit();
+  if(!velocityEditAllowed())return;applyVelocityChanges(r,row.slice(0,len).flatMap((v,i)=>velocityAssignable(v)?[[i,127]]:[]));
  };
  let gesture=null;
  function point(e){
@@ -9809,19 +9863,19 @@ function renderVelocityControls(){
   const from=Math.min(a.i,p.i),to=Math.max(a.i,p.i);
   for(let i=from;i<=to;i++){
    if(!velocityAssignable(row[i]))continue;const mix=a.i===p.i?1:(i-a.i)/(p.i-a.i),n=Math.round(a.n+(p.n-a.n)*mix),val=encodeVelocity(row[i],n);
-   if(val===row[i])continue;if(!gesture.changed){checkpoint();gesture.changed=true;}row[i]=val;paint(graph.children[i],i,val);
+   if(val===row[i]){gesture.changes.delete(i);paint(graph.children[i],i,val);continue;}gesture.changes.set(i,n);paint(graph.children[i],i,val);
   }
   gesture.last=p;
  }
  graph.onpointerdown=e=>{
   if(e.button!==0||!velocityEditAllowed()||gesture)return;
-  e.preventDefault();e.stopPropagation();gesture={id:e.pointerId,row,last:null,changed:false};try{graph.setPointerCapture(e.pointerId)}catch{}apply(e);
+  e.preventDefault();e.stopPropagation();gesture={id:e.pointerId,row,last:null,changes:new Map()};try{graph.setPointerCapture(e.pointerId)}catch{}apply(e);
  };
  graph.onpointermove=e=>{if(gesture?.id===e.pointerId){e.preventDefault();e.stopPropagation();apply(e)}};
- function finish(e){if(!gesture||e.pointerId!==gesture.id)return;const d=gesture;gesture=null;try{if(graph.hasPointerCapture(e.pointerId))graph.releasePointerCapture(e.pointerId)}catch{}if(d.changed)commit(d.last?.i);}
+ function finish(e){if(!gesture||e.pointerId!==gesture.id)return;const d=gesture;gesture=null;try{if(graph.hasPointerCapture(e.pointerId))graph.releasePointerCapture(e.pointerId)}catch{}if(d.changes.size&&d.row===state.grid[r])applyVelocityChanges(r,[...d.changes]);else renderVelocityControls();}
  graph.onpointerup=finish;graph.onpointercancel=finish;graph.onlostpointercapture=finish;
 }
-document.addEventListener('DOMContentLoaded',()=>{$('velocityToggle').onclick=()=>{velocityOpen=!velocityOpen;renderMatrix();if(velocityOpen)toast('Velocity · select an audio lane, drag bars or use arrow keys');};});
+document.addEventListener('DOMContentLoaded',()=>{$('velocityToggle').onclick=()=>{velocityOpen=!velocityOpen;renderMatrix();if(velocityOpen)toast('Velocity · draw bars · Pattern live edits affect future hits');};});
 
 const stutterPattern=/^([A-X](?:10|[1-9])?)~(8|16|32|64)\.([1-4])\.(0|[1-9][0-9]?|100)$/;
 const stutterSteps=[8,16,32,64];
@@ -10851,7 +10905,7 @@ function synthSoundFile(i){
 }
 function audioBankMuted(i){return soundSuppressed(i)}
 function syncAudioBank(){
- for(let i=6;i<24;i++)if(synthChannels[i])synthChannels[i].gain.value=(soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing'))?0:soundLevel(i)/100*groupGain('backing');
+ for(let i=6;i<24;i++)if(synthChannels[i])smoothMixerParam(synthChannels[i].gain,(soundSuppressed(i)||window.ripperBeatLab?.isGroupMuted?.('backing'))?0:soundLevel(i)/100*groupGain('backing'));
  syncLetterYT();
  syncStutterVolumes();syncAudioPeekMute();
   for(let i=0;i<6;i++){
@@ -10861,7 +10915,7 @@ function syncAudioBank(){
       configureSound(el,i);el.volume=gain*(el.ripperVelocity??1);
       if(audioBankMuted(i))el.pause();
     }
-    if(synthChannels[i])synthChannels[i].gain.value=gain;
+    if(synthChannels[i])smoothMixerParam(synthChannels[i].gain,gain);
   }
  refreshChannelFxGates();
 }
@@ -13768,7 +13822,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  for(const control of [presets,tools,options,clip,mobile])control.setAttribute('aria-haspopup','dialog');
  const back=btn('↶',undoAction,'rdUndo'),forward=btn('↷',redoAction,'rdRedo'),recover=btn('Autosave on',()=>window.ripperDraft?.recover(),'rdDraft');
  back.title='Undo (Ctrl+Z)';back.setAttribute('aria-label','Undo');forward.title='Redo (Ctrl+Shift+Z or Ctrl+Y)';forward.setAttribute('aria-label','Redo');recover.disabled=true;
- const timing=btn('Swing · Straight',openGrooveDialog,'rdGroove','rd-desktop');dock.append(play,stopButton,time,timing,mobile,combo,back,forward,recover,clip);app.append(dock);window.ripperTimingUi?.();updateUndo();
+ const timing=btn('Swing · Straight',openGrooveDialog,'rdGroove','rd-desktop');const liveFx=btn('Live FX',()=>{const key=sourceFocusKey(),slot=audioLetters.indexOf(key);openSynthChannelFx(slot>=0?slot:24+Math.max(0,Math.min(3,state.assign[state.lane]??state.source)));},'rdLiveFx');liveFx.title='Sweep selected channel FX during playback';dock.append(play,stopButton,time,timing,mobile,combo,back,forward,recover,liveFx,clip);app.append(dock);window.ripperTimingUi?.();updateUndo();
  function update(){
   play.textContent=state.playing?'❚❚ '+(barRun&&!barRun.audition?'Song playing':'Pattern playing'):'▶ Play';play.classList.toggle('transport-playing',state.playing);play.setAttribute('aria-pressed',String(state.playing));
   if(document.activeElement!==tempo)tempo.value=getMasterBpm();
@@ -17514,7 +17568,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#liveNoteSounds,#pads) button:active,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pads button.held{background:var(--pf-pad-color,var(--deck,#ffc570));color:#111;border-color:#fff;transform:scale(.97)}
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDockStack{position:static;min-height:0;max-height:none!important;overflow:visible!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdPads{display:none!important}
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock{justify-content:center;flex-wrap:nowrap;gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom));overflow-x:auto;min-width:0}
-#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>*:not(#rdPlay):not(#rdStop):not(.rd-bpm):not(#rdVfxPanel):not(#rdClip):not(#ripperWorkspaceProfile){display:none!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdStop,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>.rd-bpm{display:inline-flex!important;flex:none;align-items:center}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdPlay{flex:1 1 auto;min-width:90px;max-width:225px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdTempo{width:64px;min-height:35px;padding:3px 5px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock button{min-height:38px;padding-inline:8px;white-space:nowrap}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>*:not(#rdPlay):not(#rdStop):not(.rd-bpm):not(#rdVfxPanel):not(#rdClip):not(#rdLiveFx):not(#ripperWorkspaceProfile){display:none!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdStop,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>.rd-bpm{display:inline-flex!important;flex:none;align-items:center}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdPlay{flex:1 1 auto;min-width:90px;max-width:225px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdTempo{width:64px;min-height:35px;padding:3px 5px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock button{min-height:38px;padding-inline:8px;white-space:nowrap}
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on]:not([data-studio-vfx-panel=open])>#liveVfxStrip{display:none!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveVfxStrip{min-height:32px;height:auto;padding-block:4px}
 @media(max-width:720px) and (orientation:portrait){#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performView:not(.hidden){grid-template:"toolbar" auto "video" minmax(145px,1fr) "bank" auto "head" auto "pads" minmax(190px,1.2fr) / minmax(0,1fr);min-height:449px!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar strong{font-size:11px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar button{font-size:11px;padding:5px;min-height:40px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfPosition{display:none}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock{justify-content:flex-start}}
 @media(max-height:520px) and (orientation:landscape){#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performView:not(.hidden){min-height:280px!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar{min-height:33px;padding:0 4px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar button{min-height:32px;font-size:11px;padding:3px 6px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performBankSelect button{min-height:30px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveNoteRecord .live-note-top{gap:3px;padding-bottom:2px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveNoteRecord .live-note-top [role=status]{flex:1 1 0;min-width:80px;font-size:9px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pads{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(44px,1fr))}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#pads,#liveNoteSounds){gap:3px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#pads,#liveNoteSounds) button{font-size:12px;padding:4px 3px}}
