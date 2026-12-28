@@ -1,0 +1,12 @@
+# RIPPER LOCAL experimental verification
+## Verified
+- Exact source baseline: current Precision Beta main file at commit 55c84c5; compiled experimental HTML SHA-256 ee7397e414d4ec822569146a7c9d5d01d7d32945d248809e2007a45bc47b50c4.
+- Official Go 1.27.5 Linux toolchain downloaded and checksum verified; no global installation. Companion six tests pass, race and vet pass; current Linux/Windows x64 binaries built from source. Windows only cross-compiled.
+- FFmpeg/FFprobe 7.1.6 synthetic 997 Hz diagnostics, video test pattern. Actual local API converted WAV (PCM), MP3, MP4 (H.264/AAC), WebM (VP9/Opus), probed duration and verified SHA256 downloads. Actual FFmpeg cancellation stopped worker before publishing an asset. Restart metadata/asset persistence verified. Origin, host, unauthenticated calls, traversal, pairing reuse, restricted URL/format, private directory/storage gates tested.
+- Actual executable local demo server served the exact frontend HTML from loopback. Separate companion API was independently exercised with local demo's exact Origin header; this is HTTP integration, not web browser pairing.
+- Frontend JS parsed and 15 helper assertions passed; 10 mocked Freeze transaction scenarios passed: success, duration mismatch, staging concurrency, backup concurrency, inactive cue-bank and missing-asset refusal, unexpected install rollback, failed-save rollback, concurrent-edit conditional rollback. Mocked cases do not prove native browser offline save/reload.
+- Chrome launched full experimental frontend, verified settings flag off by default, enabled it, opened the local media dialog after fixing the lexical scope bug; localhost health correctly reported unavailable. Browser's separate localhost network prevented real job/Freeze/reopen. No production modification.
+## Not yet verified
+- Actual same-machine Chrome/Windows pairing, Native Freeze/relink + offline reload, physical playback/latency, hosted HTTPS local-network permission, direct external authorized HTTPS transfer with a controlled file. No production release authorized.
+- This bundle is an experimental candidate, not a fully validated MVP. Existing app default remote content not bundled; demo has synthetic fixtures only.
+Detailed Go results: companion/TEST-RESULTS.txt. API data: test/results/api-integration.json. Native FFmpeg smoke: test/results/native-format-smoke.json. Source and tests in companion/, frontend/, demo-server/, test/.
