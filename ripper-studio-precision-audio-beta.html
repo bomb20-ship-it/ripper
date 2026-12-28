@@ -1638,15 +1638,15 @@ function takeToneWarmVoice(i,lane,p,ctx){
 }
 function preparePrecisionToneVoices(owner){
  clearToneWarmVoices();
- const scope=precisionToneScopes(owner.run),ctx=synthContext;
+ const scope=owner.run?timedWav.arrangementToneScope(owner.run):precisionToneScopes(null),ctx=synthContext;
  if(!scope.allowed.size||!ctx||ctx.state!=='running')return {created:0,cold:false};
  const cold=!instrumentToneContext||instrumentToneRawCtx!==ctx,started=performance.now(),candidates=[];
- const start=state.rangeStart,length=state.range,head=state.playhead>=start&&state.playhead<start+length?state.playhead-start:0;
+ const run=owner.run,start=run?0:state.rangeStart,length=run?run.total:state.range,head=run?run.step:(state.playhead>=start&&state.playhead<start+length?state.playhead-start:0);
  // Warm one first-occurrence voice per participating audible lane. Order
  // earliest first; at most 16 graph constructors / 300ms cooperative budget.
  for(const [lane,slots] of scope.allowed)if(!laneSilent(lane)){
   for(let distance=0;distance<length;distance++){
-   const event=precisionToneEvent(state.grid[lane]?.[start+(head+distance)%length]);
+   const absolute=head+distance;if(run&&!run.loop&&absolute>=length)break;const target=transportTarget(start+absolute%length,run),event=precisionToneEvent(target?.grid[lane]?.[target.step]);
    if(event&&slots.has(event.slot)){candidates.push({lane,slot:event.slot,distance});break;}
   }
  }
@@ -1667,7 +1667,7 @@ function preparePrecisionToneVoices(owner){
 function preparedToneVoicesCurrent(owner,warm){
  if(!warm.created)return true;
  if(toneWarmOwner!==owner||synthContext!==warm.ctx||warm.ctx.state!=='running')return false;
- const scope=precisionToneScopes(owner.run),signature=JSON.stringify([...scope.allowed].map(([lane,slots])=>[lane,laneSilent(lane),[...slots].map(slot=>[slot,scope.signatures.get(slot)])]));
+ const scope=owner.run?timedWav.arrangementToneScope(owner.run):precisionToneScopes(null),signature=JSON.stringify([...scope.allowed].map(([lane,slots])=>[lane,laneSilent(lane),[...slots].map(slot=>[slot,scope.signatures.get(slot)])]));
  return signature===warm.signature;
 }
 let presetAudition=null;
@@ -4979,6 +4979,7 @@ let clockBpm=110,clockDue=0;
 let clipClockFrame=null,clipClockView=null,clipClockRAF=0;
 function clipClockPosition(now=performance.now()){
  const f=clipClockFrame;if(!state.playing||!f)return null;
+ now=timedWav.transportNow(now);
  const fraction=Math.max(0,Math.min(.999999,(now-f.due)/Math.max(1,f.end-f.due)));
  return {...f,fraction};
 }
@@ -5081,7 +5082,7 @@ function setMasterBpm(bpm,source=-1){
  $('syncDisplay').textContent=index<0?'SEQ':'V'+(index+1);
  if($('syncMaster'))$('syncMaster').selectedIndex=index+1;
  if(state.playing&&previous!==next){
-   const now=performance.now();
+   const now=timedWav.transportNow();
    clockDue=heldDue??(now+Math.max(0,clockDue-now)*previous/next);retimeClipClock(now);
    timedWav.timelineChanged();scheduleClock();
  }
@@ -5211,7 +5212,7 @@ const precisionAV=(()=>{
  }
  function status(){return {enabled,active:owned.size,missed,message:progress,cachedBytes:[...cache.values()].reduce((s,c)=>s+c.bytes,0)};}
  function open(){
-  dialog('Precision AV audio (experimental)','<p><b>Shared audio clock for eligible local video, factory drums, hard drums and Tone instruments.</b></p><p>Drum and synth timing: dedicated homogeneous lanes, Layer mode, original one-shot settings. Tone instruments currently use Pattern only. Live fills, mixed lanes, unsupported sources and normal recording retain their original route. The Audio clock row reports eligible sources and missed deadlines; normal video route status remains separate.</p><p>First slice: Pattern playback, short local MP4/WebM files or the built-in TV sync signal, original video speed, straight timing (zero swing, groove and alignment), independent Layer playback. Native video picture still seeks independently. Stored cue positions are used directly; video dice and cue focus cannot reroute precise hits. No browser video audio is mixed with its PCM copy.</p><p>Cover/choke interactions, shared video slots, other streamed video, tempo-matched video, clip/song transport and in-app capture use normal browser playback. If a live edit changes audio ownership, playback stops; press Play again. This setting is temporary and does not change saved sessions.</p><p id="precisionStatus" role="status"></p><label><input id="precisionEnable" type="checkbox"> Use Precision AV audio on the next play</label><div class="row"><button id="precisionDone">Done</button><button id="precisionTVTest" type="button">Choose built-in TV test…</button></div>');
+  dialog('Precision AV audio (experimental)','<p><b>Shared audio clock for eligible local video, factory drums, hard drums and Tone instruments.</b></p><p>Drum and synth timing: dedicated homogeneous lanes, Layer mode, original one-shot settings. Straight audio-only linear arrangements with independently prepared Tone/factory lanes use the audio clock as transport master. Mixed AV or unsupported arrangements retain the original native Tone route and wall clock. Live fills, mixed lanes, unsupported sources and normal recording retain their original route. The Audio clock row reports eligible sources and missed deadlines; normal video route status remains separate.</p><p>First slice: Pattern playback, short local MP4/WebM files or the built-in TV sync signal, original video speed, straight timing (zero swing, groove and alignment), independent Layer playback. Native video picture still seeks independently. Stored cue positions are used directly; video dice and cue focus cannot reroute precise hits. No browser video audio is mixed with its PCM copy.</p><p>Cover/choke interactions, shared video slots, other streamed video, tempo-matched video, clip/song transport and in-app capture use normal browser playback. If a live edit changes audio ownership, playback stops; press Play again. This setting is temporary and does not change saved sessions.</p><p id="precisionStatus" role="status"></p><label><input id="precisionEnable" type="checkbox"> Use Precision AV audio on the next play</label><div class="row"><button id="precisionDone">Done</button><button id="precisionTVTest" type="button">Choose built-in TV test…</button></div>');
   $('precisionStatus').textContent=progress;$('precisionEnable').checked=enabled;$('precisionEnable').onchange=e=>{if(!setEnabled(e.target.checked))e.target.checked=enabled;$('precisionStatus').textContent=progress;};$('precisionDone').onclick=close;$('precisionTVTest').onclick=()=>openAVTestSignals('video',0);
  }
  function nativeItem(index,item){
@@ -5979,12 +5980,13 @@ function precisionToneEvent(event){
  if(typeof event!=='string'||!(/^[A-X](?:10|[1-9])?$/.test(event)))return null;
  const slot=audioLetters.indexOf(event[0]);return instrumentOn(slot)?{slot,cue:+event.slice(1)||0,piano:null}:null;
 }
-function precisionToneScopes(run=barRun){
+let precisionArrangementOwner=null;
+function precisionToneScopes(run=barRun,allowCandidate=false){
  const allowed=new Map(),blockedLanes=new Set(),blockedSlots=new Set(),signatures=new Map();
- if(!window.Tone||!state.instruments?.some(Boolean)||typeof precisionAV==='undefined'||!precisionAV.enabled()||synthContext?.state!=='running'||chokeSelect.value!=='layer'||window.ripperRecorder?.isBusy?.()||window.ripperBeatLab?.precisionPending?.()||videoStarterHold||run||window.ripperClipScope||typeof selectedTransportOwner==='function'&&selectedTransportOwner()!=='sequence')return {allowed,signatures};
+ if(!window.Tone||!state.instruments?.some(Boolean)||typeof precisionAV==='undefined'||!precisionAV.enabled()||synthContext?.state!=='running'||chokeSelect.value!=='layer'||window.ripperRecorder?.isBusy?.()||window.ripperBeatLab?.precisionPending?.()||videoStarterHold||(run&&(!allowCandidate&&precisionArrangementOwner!==run||run.audition))||window.ripperClipScope||(!run&&typeof selectedTransportOwner==='function'&&selectedTransportOwner()!=='sequence'))return {allowed,signatures};
  // Inspect the entire selected arrangement/pattern, including muted lanes.
  // Do not mix browser-clock and absolute-clock chokes on a lane.
- const grids=[state.grid],seen=new Map();
+ const grids=run?[...new Set(run.entries.map(e=>e.set.grid))]:[state.grid],seen=new Map();
  for(const grid of grids)for(const [lane,row] of grid.entries())for(const ev of new Set(row))if(ev){
   if(!seen.has(lane))seen.set(lane,new Set());
   const e=precisionToneEvent(ev);if(e&&!(typeof audioChokeGroup==='function'&&audioChokeGroup(e.slot))&&cueVolume('audio',e.slot,e.cue)>0&&!soundSuppressed(e.slot)&&!window.ripperBeatLab?.isGroupMuted?.('backing')&&!stutterActive.has(e.slot))seen.get(lane).add(e.slot);else{
@@ -6009,6 +6011,38 @@ const timedWav=(()=>{
  const queued=new Map(), voices=new Set(), deferred=new Map(), immediateClaims=new Map();
  const lookaheadMs=110, pollMs=16,commitMargin=.004;
  let pulse=null, anchor=null, dispatch=null, observedContext=null, editToken=null, tempoHold=null,audioUiLast=0,audioUiBase={factory:0,tone:0},audioUiScopes=null;
+ // Only a finite compiled audio-only linear timeline with homogeneous prepared
+ // lanes may use the audio clock as transport master. AV and mixed keep wall.
+ let audioMaster=null;
+ function transportNow(wall=performance.now()){
+  return audioMaster&&anchor&&synthContext?.state==='running'?anchor.wall+(synthContext.currentTime-anchor.time)*1000:wall;
+ }
+ function audioMasterSpec(run,factory,tone){
+  if(!run||run.audition||!run.entries.every(e=>e.linearStart!=null)||videoStarterHold||state.alignment.some(x=>x!==0)||window.ripperRecorder?.isBusy?.()||window.ripperLiveNotes?.busy?.())return null;
+  const requirements=new Map();
+  for(const entry of run.entries){
+   if(entry.set.masterSteps?.some(Boolean)||entry.set.grooves?.some(g=>g&&g[0]!=='straight'&&g[1]))return null;
+   for(const [lane,row] of entry.set.grid.entries())for(const ev of new Set(row)){
+    if(!ev)continue;
+    const e=precisionToneEvent(ev);
+    if(e&&tone.allowed.get(lane)?.has(e.slot)){requirements.set(lane+':'+e.slot,{lane,slot:e.slot,tone:true});continue;}
+    const raw=velocityBase(ev),slot=typeof raw==='string'?audioLetters.indexOf(raw[0]):-1;
+    if(/^[A-F](?:10|[1-9])?$/.test(raw)&&precisionFactory.source(slot,lane,factory)){requirements.set(lane+':'+slot,{lane,slot,tone:false});continue;}
+    return null;
+   }
+  }
+  return requirements.size?{run,requirements:[...requirements.values()],lanes:new Set([...requirements.values()].map(x=>x.lane)).size}:null;
+ }
+ function arrangementToneScope(run){
+  const tone=precisionToneScopes(run,true),factory=precisionFactory.scope(run);
+  return audioMasterSpec(run,factory,tone)?tone:{allowed:new Map(),signatures:new Map()};
+ }
+ function masterRouteValid(factory,tone){
+  if(!audioMaster)return true;
+  if(audioMaster.run!==barRun||!meter()||state.alignment.some(x=>x!==0)||window.ripperBeatLab?.precisionPending?.())return false;
+  return audioMaster.requirements.every(r=>laneSilent(r.lane)||soundSuppressed(r.slot)||window.ripperBeatLab?.isGroupMuted?.('backing')||
+   (r.tone?tone.allowed.get(r.lane)?.has(r.slot):!!precisionFactory.source(r.slot,r.lane,factory)));
+ }
  const stats={reserved:0,consumed:0,fallback:0,manualBufferHits:0,manualBufferPreviews:0,cancelled:0,reanchors:0,staleDropped:0,deferredCancelled:0,duplicateSuppressed:0,tempoHolds:0,factoryReserved:0,factoryCutoffs:0,factoryMisses:0,factoryBuildFailures:0,toneReserved:0,toneMisses:0,toneUnsupported:0};
  function paintAudioClock(scopes=null,toneScopes=null,force=false){
   if(typeof document==='undefined'||typeof document.getElementById!=='function')return;
@@ -6020,7 +6054,7 @@ const timedWav=(()=>{
    if(!state.playing)label='Audio clock · ready on Play';
    else{
     const f=audioUiScopes?.factory??precisionFactory.status(),tone=audioUiScopes?.tone??0,drums=f.builtin+f.beatLab+f.hardDrum,missed=Math.max(0,stats.factoryMisses-audioUiBase.factory)+Math.max(0,stats.toneMisses-audioUiBase.tone);
-    label='Audio clock · '+(drums||tone?('Drums '+drums+' · Tone lanes '+tone+' · eligible'):'No eligible drum/synth lanes')+(missed?' · '+missed+' deadline'+(missed===1?'':'s')+' missed':'')+(f.fallbackLanes?' · '+f.fallbackLanes+' factory lane(s) native':'');
+    label=(audioMaster?'Audio-master transport · ':'Audio clock · ')+(drums||tone?('Drums '+drums+' · Tone lanes '+tone+' · eligible'):'No eligible drum/synth lanes')+(missed?' · '+missed+' deadline'+(missed===1?'':'s')+' missed':'')+(f.fallbackLanes?' · '+f.fallbackLanes+' factory lane(s) native':'');
    }
   }
   if(typeof audioChokeLane==='function'&&state.playing&&state.audioChokeGroups?.some(Boolean)&&state.grid.some((_,i)=>audioChokeLane(i,barRun)))label+=' · Choke lanes: legacy';
@@ -6109,6 +6143,8 @@ const timedWav=(()=>{
   for(const v of queued.values())if(v.status==='reserved'&&v.when>c?.currentTime)dropReservation(v);
  }
  function contextStateChanged(){
+  // Retain a continuous sample clock only while it is actually running.
+  if(audioMaster){if(synthContext?.state!=='running'&&state.playing){stop();toast('Audio clock suspended. Press Play again.');}return;}
   // Wall clock continues; do not replay events missed while audio was absent.
   // Stop old reservations even after resume, because audio time paused.
   invalidateAudioAnchor();
@@ -6163,7 +6199,7 @@ const timedWav=(()=>{
   for(const rec of [...deferred.values()])if(rec.item===item)cancelDeferred(rec);
  }
  function reset(){
-  clearInterval(pulse);pulse=null;anchor=null;dispatch=null;editToken=null;tempoHold=null;immediateClaims.clear();clearDeferred();cancelGrooveHits();
+  clearInterval(pulse);pulse=null;anchor=null;audioMaster=null;precisionArrangementOwner=null;dispatch=null;editToken=null;tempoHold=null;immediateClaims.clear();clearDeferred();cancelGrooveHits();
   observedContext?.removeEventListener?.('statechange',contextStateChanged);observedContext=null;
   for(const v of voices)stopEntry(v);
   queued.clear();
@@ -6238,17 +6274,20 @@ const timedWav=(()=>{
  function plan(){
   if(!state.playing)return;globalThis.ripperTimingCapture?.verify();if(typeof precisionAV!=='undefined'&&!precisionAV.verify())return;
   const c=synthContext;
-  if(!meter()){if(anchor&&(c?.state!=='running'||chokeSelect.value!=='layer'))invalidateAudioAnchor();return;}
-  const now=performance.now();
-  // AudioContext.currentTime advances on the audio thread, not during
-  // suspension. State-change handles normal interruption; this also catches
-  // a missed state-change or large device-clock discontinuity.
-  if(anchor&&Math.abs(c.currentTime-(anchor.time+(now-anchor.wall)/1000))>.050)invalidateAudioAnchor();
-  if(!anchor)anchor={wall:now,time:c.currentTime};
-  const scopes=precisionFactory.scope(barRun),toneScopes=precisionToneScopes(barRun);reconcile(scopes,toneScopes);paintAudioClock(scopes,toneScopes);
+  if(!meter()){if(audioMaster){stop();toast('Audio-master route changed. Press Play again.');return;}if(anchor&&(c?.state!=='running'||chokeSelect.value!=='layer'))invalidateAudioAnchor();return;}
+  const wall=performance.now();
+  // Wall-led native media needs realignment; a running audio-led timeline has
+  // no wall correction because its musical deadlines are sample-clock times.
+  if(!audioMaster&&anchor&&Math.abs(c.currentTime-(anchor.time+(wall-anchor.wall)/1000))>.050)invalidateAudioAnchor();
+  if(!anchor)anchor={wall,time:c.currentTime};
+  const now=transportNow(wall);
+  const scopes=precisionFactory.scope(barRun),toneScopes=precisionToneScopes(barRun);
+  if(!masterRouteValid(scopes,toneScopes)){stop();toast('Audio-master route changed. Press Play again.');return;}
+  reconcile(scopes,toneScopes);paintAudioClock(scopes,toneScopes);
   const run=barRun,ms=15000/clockBpm,frames=[],expected=new Map();
   let cursor=transportCurrent(run);
-  for(let n=0;n<16&&cursor.due<=now+lookaheadMs+1&&cursor.target;n++){
+  const horizonMs=audioMaster?Math.max(lookaheadMs,Math.min(240,(Math.floor(48/audioMaster.lanes)-1)*(15000/clockBpm))):lookaheadMs;
+  for(let n=0;n<16&&cursor.due<=now+horizonMs+1&&cursor.target;n++){
    frames.push(cursor);expected.set(cursor.serial,cursor);cursor=transportNext(cursor,run);
   }
   // Only reconcile the future part of the musical ledger. A queued scene
@@ -6312,7 +6351,10 @@ const timedWav=(()=>{
   const run=barRun,grids=run?run.entries.map(e=>e.set.grid):[state.grid];const slotsUsed=new Set();for(const grid of grids)for(const row of grid)for(const v of row){if(/^[A-X](?:10|[1-9])?$/.test(velocityBase(v))){const slot=audioLetters.indexOf(v[0]);if(schedulableOneShot(stutterItem(slot))&&!state.soundModes[slot]?.stretch)slotsUsed.add(slot);}}
   slotsUsed.forEach(warmStutter);
   const factory=precisionFactory.scope(run),factoryReady=factory?.lanes.some(Boolean)&&factory.used.size>0;
-  const toneReady=precisionToneScopes(run).allowed.size>0;
+  const toneScope=precisionToneScopes(run,true);
+  audioMaster=audioMasterSpec(run,factory,toneScope);precisionArrangementOwner=audioMaster?run:null;
+  if(run&&!audioMaster)clearToneWarmVoices();
+  const toneReady=(!run||audioMaster)&&toneScope.allowed.size>0;
   if(lead&&toneReady)clockDue=Math.max(clockDue,performance.now())+85;else if(lead&&typeof precisionAV!=='undefined'&&precisionAV.active())clockDue+=85;else if(factoryReady&&lead)clockDue=Math.max(clockDue,performance.now())+(run?85:35);else if(slotsUsed.size&&lead&&!(run&&window.ripperRecorder?.isBusy()))clockDue+=run?85:35;
   observedContext=synthContext;observedContext?.addEventListener?.('statechange',contextStateChanged);
   plan();globalThis.ripperTimingCapture?.onAnchor(anchor,clockDue,clockEpoch,clockSerial);pulse=setInterval(plan,pollMs);
@@ -6387,7 +6429,7 @@ const timedWav=(()=>{
   const token={epoch:clockEpoch};editToken=token;
   queueMicrotask(()=>{if(editToken!==token)return;editToken=null;if(state.playing&&clockEpoch===token.epoch)plan();});
  }
- function diagnostics(){return {...stats,reservations:[...queued.values()].filter(v=>v.status==='reserved').length,receipts:queued.size,deferred:deferred.size,voices:voices.size,anchor:anchor&&{...anchor},serial:clockSerial,epoch:clockEpoch};}
+ function diagnostics(){return {...stats,audioMaster:!!audioMaster,reservations:[...queued.values()].filter(v=>v.status==='reserved').length,receipts:queued.size,deferred:deferred.size,voices:voices.size,anchor:anchor&&{...anchor},serial:clockSerial,epoch:clockEpoch};}
  // Fallback for an unscheduled first/late hit or an arrangement hit.
  // Do not seek a decoding media element for a local buffer that is ready to play.
  function playNow(slot,cue,lane,velocity){
@@ -6454,7 +6496,7 @@ const timedWav=(()=>{
  function syncManualVoices(){for(const v of voices)if(v.manualPad)syncManualEntry(v);}
  function stopScheduledInstruments(){for(const v of [...voices])if(v.scheduledInstrument)stopVoice(v,true);}
  function playingSlot(slot){return Array.from(voices).some(v=>!v.stopped&&!v.manualPreview&&v.slot===slot&&v.when<=synthContext?.currentTime);}
- return {start,reset,reconcile,begin,end,consume,timelineChanged,seek,requestScene,editChanged,queueEditChanged,defer,holdTempo,occurrenceBpm,diagnostics,stopSlot,stopOccurrence,stopItem,stopLane,releaseLaneLoops,playNow,playManual,syncManualVoices,playingSlot,stopScheduledInstruments,hasActivePrecisionAudio:()=>[...voices].some(v=>!v.stopped&&(v.factoryVoice||v.scheduledInstrument)),paintAudioClock:()=>paintAudioClock(null,null,true),meterVoices:()=>voices};
+ return {start,reset,reconcile,begin,end,consume,timelineChanged,seek,requestScene,editChanged,queueEditChanged,defer,holdTempo,occurrenceBpm,transportNow,arrangementToneScope,diagnostics,stopSlot,stopOccurrence,stopItem,stopLane,releaseLaneLoops,playNow,playManual,syncManualVoices,playingSlot,stopScheduledInstruments,hasActivePrecisionAudio:()=>[...voices].some(v=>!v.stopped&&(v.factoryVoice||v.scheduledInstrument)),paintAudioClock:()=>paintAudioClock(null,null,true),meterVoices:()=>voices};
 })();
 
 if(typeof window!=='undefined'){window.ripperAudioClockPaint=()=>timedWav.paintAudioClock();window.ripperAudioClockPaint();}
@@ -6576,11 +6618,11 @@ window.ripperLiveNotes=liveNotes;
 
 function scheduleClock(){
  clearTimeout(timer);
- timer=setTimeout(runClock,Math.max(0,Math.ceil(clockDue-performance.now())));
+ timer=setTimeout(runClock,Math.max(0,Math.ceil(clockDue-timedWav.transportNow())));
 }
 function runClock(){
  if(!state.playing)return;
- const now=performance.now(),ms=15000/clockBpm;
+ const now=timedWav.transportNow(),ms=15000/clockBpm;
  if(liveNotes.countClock(now,ms))return;
  if(!barRun&&videoStarterHold&&isVideoStarter()){
    if(now<videoStarterHold.until&&(!videoStarterHold.loaded||!starterVideosReady())){clockDue=now+100;scheduleClock();return}
@@ -10168,7 +10210,7 @@ function triggerStepWithChoke(grid,step,cues=null,timing=null){
    if(timing)timedWav.begin(due,step,runPos,run,serial,epoch,target);
    try{triggerLane(lane,event,false,cues?.[lane],feel.velocity);}finally{if(timing)timedWav.end()}
   };
-  const target=due+feel.delay*ms+(timing?laneOffset(lane):0),wait=target-performance.now();
+  const target=due+feel.delay*ms+(timing?laneOffset(lane):0),wait=target-timedWav.transportNow();
   if(wait>1&&timing)timedWav.defer(lane,event,due,serial,epoch,target,fire);else if(wait>1)grooveAfter(wait,fire);else fire();
  };
  for(let lane=0;lane<grid.length;lane++){
