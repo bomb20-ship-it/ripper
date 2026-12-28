@@ -667,7 +667,7 @@ body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-
 <nav class="nav"><button class="workspace" data-view="perform">Perform</button><button class="workspace selected" data-view="sequence">Sequence</button><button class="workspace" data-view="mixer">Mixer</button><div class="nav-end"><button type="button" class="small studio-panel-toggle" id="studioSources" aria-expanded="false" aria-controls="studioSourcePanel">Sources</button><button type="button" class="small studio-panel-toggle" id="studioInspector" aria-expanded="false" aria-controls="studioInspectorPanel">Inspector</button><button type="button" class="small" id="studioVideoDock" aria-pressed="false" title="Move the output preview above the Inspector">Video: center</button><button type="button" class="small" id="studioLowFi" aria-pressed="false" title="Low-Fi mode: single video preview, reduced rendering, single video; YouTube controls stream quality">Low-Fi Off</button><button class="small" id="mode">Studio ▾</button><button class="small" id="help">? &nbsp; Shortcuts</button></div></nav>
 <div class="shell">
 <aside class="left" id="studioSourcePanel"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close sources">× Close</button>
- <div class="section-head"><span class="label">Video sources</span><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button><button type="button" class="small" id="betaStarterVideos">Load starter videos</button><button type="button" class="small" id="betaTestSources">AV test signals</button><a class="tiny muted" href="./ripper-beta-video-credits.txt" target="_blank" rel="noopener">Starter video credits</a></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
+ <div class="section-head"><span class="label">Video sources</span><button id="ytQuickFind" type="button" class="small" title="Search YouTube and link a video to the selected source">⌕ Find video</button><button id="load" class="small">＋ Load</button></div><div class="legacy-presets"><button class="primary small" id="originalDecks">Load original decks</button><button class="small" id="sourcePresets">YouTube presets</button><button type="button" class="small" id="betaStarterVideos">Load starter videos</button><button type="button" class="small" id="betaTestSources">AV test signals</button><a class="tiny muted" href="./ripper-beta-video-credits.txt" target="_blank" rel="noopener">Starter video credits</a></div><p class="tiny muted drop-help">Drop audio or video on any source.</p><div id="decks"></div>
  <div class="audio-list"><div class="section-head"><span class="label">Audio bank</span><button id="audioSetup" class="small" title="Browse one-shots and loops">Browse</button><button id="b20SourceOpen" class="small" type="button">BOMB20 Library</button><button id="rdDriveOpen" type="button" class="small">Cloud Kits</button><button id="audioLoad" class="small" aria-label="Load audio sample">＋</button></div><p class="tiny muted drop-help">Drop files or public direct audio links onto any sound A–X.</p><details id="cloudShelf"><summary>Sample shelf · drag to pads or lanes</summary><div class="row"><select id="cloudShelfBank" aria-label="Sample shelf bank"></select><select id="cloudShelfTarget" aria-label="Click-to-load destination"></select></div><input id="cloudShelfSearch" type="search" aria-label="Search samples" placeholder="Find sound…"><div id="cloudShelfList" aria-label="Draggable samples"></div><div id="cloudShelfOwn" hidden><textarea id="cloudShelfLinks" rows="3" maxlength="4500" aria-label="My Cloud links" placeholder="Name | https://example.com/audio.wav"></textarea><button type="button" class="small" id="cloudShelfApply">Use links</button><small>Up to six direct HTTPS audio or video URLs; no sign-in or upload. Google Drive share pages aren’t direct files.</small></div><p id="cloudShelfStatus" class="tiny muted" role="status"></p></details><div id="samples"></div></div>
  <div id="sourceFocusVisual" class="source-follow-visual" hidden><span class="label">Visual source</span><div class="source-follow-visual-row"><b id="sourceFocusVisualType"></b><strong id="sourceFocusVisualName"></strong></div><button type="button" class="small" id="sourceFocusVisualEdit">Show cue map</button></div>
  <div class="left-bottom"><span class="label">Beat patterns</span><button id="browse" title="Load and play a built-in music preset">▤ &nbsp; Beat presets <span class="muted" style="float:right">29</span></button><button id="savePattern">＋ &nbsp; Name current pattern</button></div>
@@ -9674,11 +9674,13 @@ function chooseMedia(kind,initialSlot=state.source,initialURL='',sourceChoice='a
  dialog(isVideo?'Load number pad (audio / video)':'Load letter pad (audio / video)',
   '<p class="muted">Choose a local file or stream directly from a public HTTPS audio/video file URL. '+'YouTube links also work. Use media you own or are authorized to use.'+' Nothing uploads.</p>'+
   '<label for="mediaSlot">Slot</label><select id="mediaSlot">'+Array.from({length:count},(_,i)=>'<option value="'+i+'"'+(i===initialSlot?' selected':'')+'>'+slotLabel(kind,i)+'</option>').join('')+'</select>'+
+  '<button id="mediaFindYT" type="button" class="small">⌕ Find on YouTube</button>'+
   '<label for="mediaURL">'+'YouTube or direct media URL'+'</label><input id="mediaURL" type="text" inputmode="url" placeholder="https://…/clip.mp4"><label for="mediaURLType">Media type</label><select id="mediaURLType"><option value="auto">Auto</option><option value="video">Video</option><option value="audio">Audio</option></select><button type="button" class="primary" id="mediaApplyURL">Load URL</button><p class="tiny muted">Public file URL, not a webpage or private/signed link. The media host must permit browser access.</p>'+
   '<label for="mediaFile">Local media file(s)</label><input id="mediaFile" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.ogg,.flac,.m4a,.mp4,.webm,.mov,.m4v">'+
   '<div class="row" style="margin-top:13px"><button class="primary" id="mediaApply">Load file(s)</button><button type="button" id="mediaFolder">Folder…</button><button type="button" id="mediaAVTest">AV test signals…</button>'+(!isVideo?'<button type="button" id="mediaInstrument">Synth instrument…</button><button type="button" id="mediaBomb20">BOMB20 Library</button>':'')+'<button onclick="actions.close()">Cancel</button></div><p id="mediaStatus" role="status"></p>');
  const field=$('mediaURL'),apply=$('mediaApplyURL'),status=$('mediaStatus');field.value=initialURL;
  const alive=()=>$('mediaApplyURL')===apply&&$('dialog').open;
+ $('mediaFindYT').onclick=()=>openYoutubeFinder((isVideo?'V':'')+(isVideo?(+ $('mediaSlot').value+1):audioLetters[+ $('mediaSlot').value]));
  apply.onclick=async()=>{
   const url=field.value.trim(),slot=+$('mediaSlot').value,choice=$('mediaURLType').value;
   if(!url){status.textContent='Paste a public direct media URL first.';return;}
@@ -10576,10 +10578,10 @@ function parseYouTube(input){
 function clearLetterYT(slot,revert=false){if(revert)mediaSelectionChanged(slot);disableInstrument(slot);const prev=state.letterYoutube[slot];if(!prev)return;stopLetterYT(slot,true);state.letterYoutube[slot]=null;if(revert&&prev.previous){state.audioCues[slot]=prev.previous.cues.slice();state.soundModes[slot]={...prev.previous.mode};if(slot>=6)state.loopMix[slot-6].bpm=prev.previous.mode.bpm;}}
 function restoreLetterYT(refs){stopAllLetterYT(true);state.letterYoutube=Array.from({length:24},(_,i)=>refs?.[i]?{...refs[i]}:null);}
 function pruneLetterYT(){for(const [slot,p] of letterYTPlayers){const d=state.letterYoutube[slot];if(!d||p.id!==d.id||p.start!==d.start)stopLetterYT(slot,true);}}
-function setLetterYT(slot,parsed){
+function setLetterYT(slot,parsed,keepCues=false){
  if(slot<0||slot>=24||!parsed||!/^[-\w]{11}$/.test(parsed.id)||!Number.isFinite(parsed.start)||parsed.start<0||parsed.start>43200){toast('Invalid video URL or start time.');return;}
- const previous=state.letterYoutube[slot]?.previous||{cues:state.audioCues[slot].slice(),mode:{...state.soundModes[slot]}};bumpMediaSource(slot);checkpoint();stopSound(slot);stopAudioPeek();clearLetterYT(slot);state.letterYoutube[slot]={id:parsed.id,start:parsed.start,previous};
- state.audioCues[slot].fill(parsed.start);state.soundModes[slot]={bpm:getMasterBpm(),loop:false,stretch:false};if(slot>=6)state.loopMix[slot-6].bpm=getMasterBpm();
+ const retained=keepCues?folderCueState("audio",slot):null;const previous=state.letterYoutube[slot]?.previous||{cues:state.audioCues[slot].slice(),mode:{...state.soundModes[slot]}};bumpMediaSource(slot);checkpoint();stopSound(slot);stopAudioPeek();clearLetterYT(slot);state.letterYoutube[slot]={id:parsed.id,start:parsed.start,previous};
+ if(retained)restoreFolderCues("audio",slot,retained);else state.audioCues[slot].fill(parsed.start);state.soundModes[slot]={bpm:getMasterBpm(),loop:false,stretch:false};if(slot>=6)state.loopMix[slot-6].bpm=getMasterBpm();
  renderAll();if(state.view==='mixer')renderMix();window.ripperDraft?.changed();
  toast('YouTube linked to '+audioLetters[slot]+'. Press ▶ once to prepare the player.');
 }
@@ -10776,20 +10778,23 @@ function pauseYouTube(keepMonitor){
     for(const [where,p] of entry.players)if(where!==keepMonitor&&p.ready)p.player.pauseVideo();
   }
 }
-function loadYouTube(index,parsed,direct=false){
+function loadYouTube(index,parsed,direct=false,finderOptions=null){
   const tx=beginSlotLoad('video',index,direct);
   tx.progress('Connecting to YouTube…');
   return ensureYouTube().then(()=>{
     if(!tx.active())return;
+    if(finderOptions&&(state.playing||hardDrumGuard()||!finderOptions.current()))throw Error('Project or transport changed; no video replaced.');
+    const retained=finderOptions?.keepCues?folderCueState('video',index):null;
+    if(finderOptions)checkpoint();
     disposeMedia(videoDecks[index]);
     videoDecks[index]={kind:'youtube',...parsed,players:new Map(),manualTempo:false};
     sources[index].bpm=getMasterBpm();
     sources[index].name='YouTube · '+parsed.id;sources[index].detail='YouTube URL';sources[index].duration=0;sources[index].thumb='';
     focusSourceCues(index);
-    state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);
+    if(retained)restoreFolderCues('video',index,retained);else{state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);if(finderOptions)state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);}
     if(!activeMonitor())switchView('sequence');
-    renderAll();tx.close();toast('YouTube link loaded in source '+slotLabel('video',index)+' · press ▶ in the player');
-  }).catch(e=>tx.fail(e.message+' You can still load a local file.')).finally(()=>tx.finish());
+    renderAll();tx.close();if(finderOptions)window.ripperDraft?.changed();toast('YouTube link loaded in source '+slotLabel('video',index)+' · press ▶ in the player');return true;
+  }).catch(e=>{tx.fail(e.message+' You can still load a local file.');if(finderOptions)throw e;}).finally(()=>tx.finish());
 }
 function mountYouTube(entry,index,tile,monitorID){
   if(entry.players.has(monitorID))return;
@@ -15050,6 +15055,7 @@ function youtubeDropLink(dt){
  }
  return null;
 }
+window.ripperParseYoutubeDrop=youtubeDropLink;
 function hasDropURL(dt){return Array.from(dt?.types||[]).some(t=>['text/uri-list','text/plain','text/html','text/x-moz-url','URL'].includes(t))}
 function nativeDroppedFiles(dt){return Array.from(dt?.files||[]).filter(f=>nativeMediaType(f))}
 function firstDropURL(dt){
@@ -18433,4 +18439,39 @@ document.addEventListener('DOMContentLoaded',()=>{
 #ltScroll.lt-panning,#ltScroll.lt-panning *{cursor:grabbing!important;user-select:none!important}
 </style>
 <style id="ripper-new-project-style">#app.rd-ready>.header>#rdNewProject{white-space:nowrap;min-height:32px;font-weight:650} @media(max-width:760px){#app.rd-ready>.header>#rdNewProject{display:inline-flex!important;min-height:38px}}</style>
+<style id="ripper-yt-finder-css">
+#dialog:has(#ytFinder){width:min(510px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
+#ytFinder{display:grid;gap:8px;min-width:0}#ytFinder label{margin:0}#ytFinder .row{flex-wrap:wrap;gap:6px}#ytFinder .row input[type=search]{flex:1;min-width:130px}#ytFinder a{color:var(--txt);text-decoration:underline}#ytFinder textarea{width:100%;min-height:54px;resize:vertical;box-sizing:border-box}#ytFinder .yt-drop{border:1px dashed var(--line);border-radius:4px;padding:8px}#ytFinder .yt-drop[data-over="yes"]{border-color:var(--focus);background:rgba(255,255,255,.07)}#ytFinder #ytFindPreview[hidden]{display:none}#ytFindPreview{width:100%;aspect-ratio:16/9;border:0;display:block}#ytQuickFind{white-space:nowrap;margin-left:auto}
+</style>
+<script id="ripper-yt-finder">
+function openYoutubeFinder(initial=sourceFocusKey()){
+ const dest=/^(?:V[1-4]|[A-X])$/.test(initial)?initial:'V'+(Math.min(3,Math.max(0,state.source||0))+1);
+ dialog('Find on YouTube','<section id="ytFinder"><p class="tiny muted">Search in a small YouTube window. Drag a result here or copy its Share link. No API key, downloads or server needed.</p><label for="ytFindQuery">Search YouTube</label><div class="row"><input id="ytFindQuery" type="search" maxlength="240" placeholder="Search videos…" autocomplete="off"><button type="button" id="ytFindSearch" class="primary">Search ↗</button></div><a id="ytFindFallback" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="tiny">Open YouTube in a normal tab instead</a><label for="ytFindSlot">Load to pad</label><select id="ytFindSlot"><optgroup label="Video sources">'+Array.from({length:4},(_,i)=>'<option value="V'+(i+1)+'">Video '+(i+1)+'</option>').join('')+'</optgroup><optgroup label="Sound pads">'+[...audioLetters].map(l=>'<option value="'+l+'">Sound '+l+'</option>').join('')+'</optgroup></select><div id="ytFindDrop" class="yt-drop"><label for="ytFindURL">Drop / paste YouTube link</label><textarea id="ytFindURL" rows="2" maxlength="2048" placeholder="https://youtu.be/…"></textarea></div><label class="row"><input id="ytFindKeep" type="checkbox" checked> Keep cue positions when replacing source</label><p class="tiny muted" style="margin:0">Patterns and FX stay. Old cue times may exceed a shorter video. Use only material you are authorized to use.</p><div class="row"><button id="ytFindPreviewBtn" type="button">Preview</button><button id="ytFindLoad" type="button" class="primary">Load to pad</button><button id="ytFindClose" type="button">Close</button></div><p id="ytFindStatus" class="tiny muted" role="status" style="margin:0"></p><div id="ytFindFrame"></div></section>');
+ const root=$('ytFinder'),q=$('ytFindQuery'),slot=$('ytFindSlot'),url=$('ytFindURL'),drop=$('ytFindDrop'),status=$('ytFindStatus'),frame=$('ytFindFrame'),load=$('ytFindLoad'),fallback=$('ytFindFallback');
+ slot.value=dest;let busy=false;
+ const alive=()=>$('ytFinder')===root&&$('dialog').open;
+ function searchURL(){const t=q.value.trim();return t?'https://www.youtube.com/results?search_query='+encodeURIComponent(t):'https://www.youtube.com/';}
+ function search(){fallback.href=searchURL();window.open(fallback.href,'_blank','popup,width=700,height=850,noopener,noreferrer');status.textContent='Select a video in YouTube, then drag or paste its link here. If no window opens, use the normal-tab link.';}
+ function parsed(){const p=parseYouTube(url.value.trim());if(!p||p.start<0||p.start>43200){status.textContent='Enter a YouTube video link or ID (start time up to 12 hours).';return null}return p}
+ function changed(){frame.replaceChildren();status.textContent='';}
+ q.addEventListener('input',()=>{fallback.href=searchURL()});
+ q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search();}});
+ $('ytFindSearch').onclick=search;
+ url.addEventListener('input',changed);
+ drop.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer?.types||[]).some(t=>["text/uri-list","text/plain","text/html","text/x-moz-url","URL"].includes(t))){e.preventDefault();e.stopPropagation();drop.dataset.over='yes';e.dataTransfer.dropEffect='copy';}});
+ drop.addEventListener('dragleave',e=>{if(!drop.contains(e.relatedTarget))delete drop.dataset.over;});
+ drop.addEventListener('drop',e=>{delete drop.dataset.over;e.preventDefault();e.stopPropagation();const p=window.ripperParseYoutubeDrop?.(e.dataTransfer);if(!p){status.textContent='Drop a YouTube video link, not a local file or channel.';return;}url.value='https://www.youtube.com/watch?v='+p.id+(p.start?'&t='+p.start:'');changed();status.textContent='Link ready. Choose Preview or Load to pad.';});
+ $('ytFindPreviewBtn').onclick=()=>{const p=parsed();if(!p)return;frame.replaceChildren();const iframe=document.createElement('iframe');iframe.id='ytFindPreview';iframe.title='YouTube video preview';iframe.allow='encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+p.id+'?start='+p.start;frame.append(iframe);status.textContent='Official YouTube preview. Press play or open it on YouTube if embedding is unavailable.';};
+ load.onclick=async()=>{if(busy)return;const p=parsed();if(!p)return;if(state.playing||hardDrumGuard()||window.ripperLiveNotes?.busy()){status.textContent='Stop playback or recording before replacing a pad.';return;}try{const target=slot.value,requestedKeep=$('ytFindKeep').checked;const index=/^V[1-4]$/.test(target)?+target[1]-1:audioLetters.indexOf(target);const keep=requestedKeep&&(/^V[1-4]$/.test(target)?!!videoDecks[index]||folderCueState('video',index).some(c=>c&&(c[0]!==0||c[1].some(Number.isFinite)||c[2].some(Number.isFinite))):!!state.letterYoutube[index]||!!window.ripperSoundDrop?.item(index)||synthSourceOn(index)||state.audioCues[index]?.some(t=>t!==0)||index<6);frame.replaceChildren();busy=true;load.disabled=true;status.textContent='Linking '+target+'…';
+ if(/^V[1-4]$/.test(target)){const ok=await loadYouTube(+target[1]-1,p,true,{keepCues:keep,current:alive});if(!ok)throw Error('The destination changed. No source was replaced.');}else if(/^[A-X]$/.test(target))setLetterYT(audioLetters.indexOf(target),p,keep);else throw Error('Select a pad first.');
+ if(alive())close();
+ }catch(e){if(alive())status.textContent=e.message;}finally{busy=false;if(alive())load.disabled=false;}};
+ $('ytFindClose').onclick=close;
+ // Dispose the independent preview on Escape, Close or replacement.
+ $('dialog').addEventListener('close',()=>frame.replaceChildren(),{once:true});
+ q.focus();
+}
+$('ytQuickFind').onclick=()=>openYoutubeFinder();
+</script>
+
 </body></html>
