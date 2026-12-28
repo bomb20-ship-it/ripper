@@ -714,7 +714,7 @@ body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-
  <div class="tools"><span class="label" id="videoPaletteLabel">Video cues</span><div class="palette" id="videoPalette"></div><div class="divider"></div><span class="label">Audio</span><div class="palette" id="audioPalette"></div><button class="small" id="loopOptions" title="Browse one-shots and original loops">Sample Bank</button><button class="small" id="videoLoopOptions" title="Fit a local video loop to the sequencer tempo" hidden>Video Loop Fit</button><button class="small erase" id="erase" title="Toggle Erase for this lane" aria-pressed="false">⌫ Erase</button><button type="button" class="small" id="stepMoveMode" aria-pressed="false" title="Drag to move or swap a step; Alt still copies">Move</button><button type="button" class="small drag-copy-toggle" id="stepDragCopy" aria-pressed="false" title="Drag a step, selected block, ruler column or loop middle to copy it without Alt. Ctrl-drag moves.">Drag Copy</button><div class="range-edit-controls" role="group" aria-label="Edit selected steps"><button type="button" class="small" id="stepBoxMode" aria-pressed="false" title="Select Range (or Shift-drag): cyan cells show the selected edit block. Drag the ruler to select all lanes in those columns. Does not change the playback loop.">Select Range</button><button type="button" class="small" id="stepCopy" disabled title="Copy selected cells, including empty cells">Copy</button><button type="button" class="small" id="stepPaste" disabled title="Replace destination cells, including empty cells, starting from the selected top-left step">Paste</button><button type="button" class="small danger" id="stepDelete" disabled title="Delete notes in the selected cells only; master FX unchanged · Undo available">Delete</button><span class="range-edit-divider" aria-hidden="true"></span><button type="button" class="small" id="selectWholeLane" title="Select every step in the active lane">Select lane</button><button type="button" class="small danger" id="clearWholeLane" title="Clear every step of the named lane only; retain source, cues, mixer, other lanes and master FX · Undo available">Clear lane</button><span id="stepSelectionStatus" class="tiny muted" aria-live="polite"></span></div><div class="spacer"></div><span class="tiny muted">Pick a cue or sample, then click or drag on the grid.</span></div>
  <div id="ripperEditContext" role="status" aria-live="polite" class="ripper-edit-context"></div>
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="64 step sequencer"></div></div>
- <div class="grid-bottom"><button id="ripperFitGridHeight" type="button" class="small" title="Reset only the sequencer height to fit its rows; keep other layout preferences">Fit height</button><button id="patternSendArrangement" class="small primary" type="button" hidden>Send Pattern to Arrangement</button><div id="ripperCompactTools" role="group" aria-label="Compact grid controls"><label>View <select id="ripperCompactFit" aria-label="Bars visible in sequencer"><option value="1">Fit 1 bar</option><option value="2">Fit 2 bars</option><option value="4">Fit 4 bars</option></select></label><span id="ripperCompactHint" class="tiny muted" aria-live="polite"></span><button type="button" id="ripperCompactDiagnostics" class="small" aria-expanded="false" aria-controls="precisionTimingControls audioTimingCaptureControls">Timing tests ▸</button></div><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–64</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 64 steps · 4 bars</span></div>
+ <div class="grid-bottom"><button id="ripperFitGridHeight" type="button" class="small" title="Reset only the sequencer height to fit its rows; keep other layout preferences">Fit height</button><button id="patternSendArrangement" class="small" type="button" hidden>Append Pattern to Arrangement</button><div id="patternUpdateGroup" hidden role="group" aria-label="Update existing Arrangement range"><label>Bar <input id="patternUpdateBar" type="number" min="1" max="128" value="1" step="1" aria-label="Arrangement destination bar"></label><button id="patternUpdateArrangement" class="small primary" type="button">Update Arrangement</button></div><div id="ripperCompactTools" role="group" aria-label="Compact grid controls"><label>View <select id="ripperCompactFit" aria-label="Bars visible in sequencer"><option value="1">Fit 1 bar</option><option value="2">Fit 2 bars</option><option value="4">Fit 4 bars</option></select></label><span id="ripperCompactHint" class="tiny muted" aria-live="polite"></span><button type="button" id="ripperCompactDiagnostics" class="small" aria-expanded="false" aria-controls="precisionTimingControls audioTimingCaptureControls">Timing tests ▸</button></div><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–64</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 64 steps · 4 bars</span></div>
  </section></div>
  <div id="performView" class="other-view hidden"><div id="perfToolbar" aria-label="Performance workspace"><strong>PERFORM</strong><span id="perfPosition" aria-label="Play position">01.01</span><button type="button" id="perfExit">← Arrangement steps</button><button type="button" id="perfMixer">Mixer</button><button type="button" id="perfMapToggle" aria-pressed="false" title="Map any performance pad to a channel and cue (Alt+M)" aria-keyshortcuts="Alt+M">Map cues</button><button type="button" id="perfFocusToggle" aria-pressed="false">More controls</button></div><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><section class="card live-note-card" id="liveNoteRecord" aria-label="Live sequencer recording"><div id="performBankSelect" role="group" aria-label="Performance pad bank"><button type="button" data-pf-bank="sources" aria-pressed="true" aria-controls="liveNoteSounds">Video / audio</button><button type="button" data-pf-bank="lanes" aria-pressed="false" aria-controls="performLaneBank">Mapped lanes</button><div id="pfLayout" role="group" aria-label="Visible pads"><span class="tiny muted">PADS</span><button type="button" data-pf-size="4" aria-pressed="false">4</button><button type="button" data-pf-size="8" aria-pressed="false">8</button><button type="button" data-pf-size="12" aria-pressed="true">12</button><button type="button" data-pf-size="16" aria-pressed="false">16</button></div><div id="pfPage" role="group" aria-label="Pad bank pages"><button type="button" id="pfPrev" aria-label="Previous pad bank">‹</button><span id="pfPageStatus" role="status" aria-live="polite"></span><button type="button" id="pfNext" aria-label="Next pad bank">›</button></div></div><div class="live-note-top"><button type="button" class="primary" id="liveNoteRecordButton" aria-pressed="false" title="Restart the active loop with four metronome clicks, then overdub hits">● Record hits</button><div class="live-note-count" id="liveNoteCount" aria-label="Count-in" hidden><span data-beat="1">1</span><span data-beat="2">2</span><span data-beat="3">3</span><span data-beat="4">4</span></div><label>Cue <select id="liveNoteCue" aria-label="Video cue to play"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><span id="liveNoteRecordStatus" role="status" class="muted" aria-live="polite">Record the active loop · 1 bar count-in · existing hits are kept.</span></div><div class="live-note-sounds" id="liveNoteSounds" aria-label="Video, sound and loop performance pads"></div></section><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card" id="performLaneBank"><div class="spread"><h3>Lane pads</h3><span class="muted tiny">Use Shift on marked shortcuts · lane routes in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(64)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
@@ -10618,7 +10618,8 @@ function parseYouTube(input){
       id=p[0]==='watch'?u.searchParams.get('v'):['shorts','embed','live'].includes(p[0])?p[1]:null;
     }
     if(!id||!/^[-\w]{11}$/.test(id))return null;
-    const t=u.searchParams.get('t')||u.searchParams.get('start')||'0';
+    const hash=new URLSearchParams(u.hash.slice(1));
+    const t=u.searchParams.get('t')||u.searchParams.get('start')||u.searchParams.get('time_continue')||hash.get('t')||hash.get('start')||'0';
     let start=0;
     if(/^\d+$/.test(t))start=Number(t);
     else if(/^(?=\d)(?:\d+h)?(?:\d+m)?(?:\d+s)?$/.test(t))start=['h','m','s'].reduce((sum,unit,i)=>sum+(Number(t.match(new RegExp('(\\d+)'+unit))?.[1]||0)*[3600,60,1][i]),0);
@@ -10633,9 +10634,9 @@ function pruneLetterYT(){for(const [slot,p] of letterYTPlayers){const d=state.le
 function setLetterYT(slot,parsed,keepCues=false){
  if(slot<0||slot>=24||!parsed||!/^[-\w]{11}$/.test(parsed.id)||!Number.isFinite(parsed.start)||parsed.start<0||parsed.start>43200){toast('Invalid video URL or start time.');return;}
  const retained=keepCues?folderCueState("audio",slot):null;const previous=state.letterYoutube[slot]?.previous||{cues:state.audioCues[slot].slice(),mode:{...state.soundModes[slot]}};bumpMediaSource(slot);checkpoint();stopSound(slot);stopAudioPeek();clearLetterYT(slot);state.letterYoutube[slot]={id:parsed.id,start:parsed.start,previous};
- if(retained)restoreFolderCues("audio",slot,retained);else state.audioCues[slot].fill(parsed.start);state.soundModes[slot]={bpm:getMasterBpm(),loop:false,stretch:false};if(slot>=6)state.loopMix[slot-6].bpm=getMasterBpm();
+ if(retained)restoreFolderCues("audio",slot,retained);else state.audioCues[slot].fill(parsed.start);if(parsed.start>0)state.audioCues[slot][0]=parsed.start;state.soundModes[slot]={bpm:getMasterBpm(),loop:false,stretch:false};if(slot>=6)state.loopMix[slot-6].bpm=getMasterBpm();
  renderAll();if(state.view==='mixer')renderMix();window.ripperDraft?.changed();
- toast('YouTube linked to '+audioLetters[slot]+'. Press ▶ once to prepare the player.');
+ toast('YouTube linked to '+audioLetters[slot]+(parsed.start>0?' · Cue 1 = '+parsed.start+' s':'')+'. Press ▶ once to prepare the player.');
 }
 function stopLetterYT(slot,dispose=false){
  const p=letterYTPlayers.get(slot);if(!p)return;
@@ -10830,22 +10831,51 @@ function pauseYouTube(keepMonitor){
     for(const [where,p] of entry.players)if(where!==keepMonitor&&p.ready)p.player.pauseVideo();
   }
 }
+function youtubeTimestampCuePlan(index,start){
+ const timeline=state.linearTimeline;if(!timeline||!Number.isFinite(start)||start<0||start>43200||!start)return timeline;
+ const numbered=v=>/^(?:[1-9]|10)$/.test(dryStep(v)||'');
+ const clips=timeline.clips.map(c=>{
+  const matches=c.source==='V'+(index+1)||(c.cue?.[0]===index&&c.cells.some(numbered));
+  if(!matches)return c;
+  const prior=c.cue?.[0]===index?c.cue:linearCueFor(c.lane,index),overrides=prior[2]?.slice()||Array(10).fill(null),fractions=prior[3]?.slice()||Array(10).fill(null);
+  overrides[0]=start;fractions[0]=null;
+  return {...c,cue:[index,prior[1],overrides,fractions]};
+ });
+ const next={...timeline,clips};
+ if(!validLinearTimeline(next))throw Error('Arrangement too large to update timestamped Cue 1. No source replaced.');
+ return next;
+}
+function applyYoutubeCueImport(index,start,retained=null){
+ if(retained)restoreFolderCues('video',index,retained);
+ else{
+  state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);
+  state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);
+  state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);
+ }
+ if(Number.isFinite(start)&&start>0&&start<=43200){
+  for(const [lane,src] of state.assign.entries())if(src===index){state.cueOverrides[lane][0]=start;state.cueFractions[lane][0]=null;}
+  state.segment=1;
+ }
+}
 function loadYouTube(index,parsed,direct=false,finderOptions=null){
   const tx=beginSlotLoad('video',index,direct);
   tx.progress('Connecting to YouTube…');
   return ensureYouTube().then(()=>{
     if(!tx.active())return;
     if(finderOptions&&(state.playing||hardDrumGuard()||!finderOptions.current()))throw Error('Project or transport changed; no video replaced.');
+    if(!parsed||!Number.isFinite(parsed.start)||parsed.start<0||parsed.start>43200)throw Error('Invalid video start time (maximum 12 hours).');
+    if(parsed.start>0&&(state.playing||hardDrumGuard()||window.ripperClipScope))throw Error('Stop playback / leave the clip editor to import timestamped Cue 1.');
     const retained=finderOptions?.keepCues?folderCueState('video',index):null;
-    if(finderOptions)checkpoint();
+    const timestampedTimeline=youtubeTimestampCuePlan(index,parsed.start);
+    if(finderOptions||parsed.start>0)checkpoint();
     disposeMedia(videoDecks[index]);
     videoDecks[index]={kind:'youtube',...parsed,players:new Map(),manualTempo:false};
     sources[index].bpm=getMasterBpm();
     sources[index].name='YouTube · '+parsed.id;sources[index].detail='YouTube URL';sources[index].duration=0;sources[index].thumb='';
     focusSourceCues(index);
-    if(retained)restoreFolderCues('video',index,retained);else{state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);if(finderOptions)state.cueFractions=state.cueFractions.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);}
+    if(parsed.start>0||finderOptions)applyYoutubeCueImport(index,parsed.start,retained);else{state.pos=state.pos.map((v,r)=>state.assign[r]===index?0:v);state.cueOverrides=state.cueOverrides.map((v,r)=>state.assign[r]===index?Array(10).fill(null):v);}if(timestampedTimeline!==state.linearTimeline)state.linearTimeline=timestampedTimeline;
     if(!activeMonitor())switchView('sequence');
-    renderAll();tx.close();if(finderOptions)window.ripperDraft?.changed();toast('YouTube link loaded in source '+slotLabel('video',index)+' · press ▶ in the player');return true;
+    renderAll();tx.close();if(finderOptions||parsed.start>0)window.ripperDraft?.changed();toast('YouTube link loaded in source '+slotLabel('video',index)+(parsed.start>0?' · Cue 1 = '+parsed.start+' s':'')+' · press ▶ in the player');return true;
   }).catch(e=>{tx.fail(e.message+' You can still load a local file.');if(finderOptions)throw e;}).finally(()=>tx.finish());
 }
 function mountYouTube(entry,index,tile,monitorID){
@@ -11816,11 +11846,12 @@ function migrateLinearTimeline(){
  return t;
 }
 function linearEnsure(){if(!state.linearTimeline){state.linearTimeline=migrateLinearTimeline();}return state.linearTimeline;}
-function planPatternArrangementTransfer(){
+function planPatternArrangementTransfer(target=null){
  const first=state.rangeStart,length=state.range,fail=reason=>({ok:false,reason});
  if(!barInt(first,0,SEQUENCE_STEPS-1)||!barInt(length,1,SEQUENCE_STEPS-first))return fail('Invalid Pattern play range.');
  const rows=state.grid.map(row=>row.slice(first,first+length)),fx=state.masterSteps.slice(first,first+length);
- if(!rows.some(row=>row.some(Boolean))&&!fx.some(Boolean))return fail('No notes or master FX in the current Pattern range.');
+ const hasNotes=rows.some(row=>row.some(Boolean))||fx.some(Boolean),updating=target!==null;
+ if(!hasNotes&&!updating)return fail('No notes or master FX in the current Pattern range.');
  let base=state.linearTimeline;
  // Do not call linearEnsure(): creating a timeline from the scratchpad here
  // would copy the same Pattern once during migration and again during send.
@@ -11828,9 +11859,27 @@ function planPatternArrangementTransfer(){
  catch(e){return fail(e.message||'Cannot migrate the existing song.');}
  if(!validLinearTimeline(base))return fail('Invalid or over-capacity Arrangement. Nothing changed.');
  const occupied=Math.max(0,...base.clips.map(c=>c.start+c.length),...base.master.map(([i])=>i+1));
- const start=Math.ceil(occupied/16)*16,finish=start+length;
- if(finish>LINEAR_LIMIT)return fail('Not enough room after the last occupied bar (128-bar limit).');
- let id=linearId(base);const copies=[],master=[];
+ const start=updating?target:Math.ceil(occupied/16)*16,finish=start+length;
+ if(!barInt(start,0,LINEAR_LIMIT-1)||start%16||finish>LINEAR_LIMIT)return fail('Pattern range does not fit at this bar (128-bar limit).');
+ let id=linearId(base);const copies=[],master=[],kept=[],keptMaster=[],overlap=[];
+ if(updating){
+  for(const c of base.clips){
+   const end=c.start+c.length;
+   if(c.start>=finish||end<=start){kept.push(c);continue;}
+   overlap.push(c);
+   // Exact slices of the existing repeating event cycle. Phase follows the
+   // original elapsed clip time, so neither repeat nor groove is reset.
+   const left=c.start<start,right=end>finish;
+   if(left)kept.push({...c,length:start-c.start});
+   if(right){
+    const shift=finish-c.start,offset=shift%c.cells.length;
+    kept.push({...c,id:left?id++:c.id,start:finish,length:end-finish,
+      cells:[...c.cells.slice(offset),...c.cells.slice(0,offset)],phase:((c.phase||0)+shift)%16});
+   }
+  }
+  for(const m of base.master)if(m[0]<start||m[0]>=finish)keptMaster.push(m);
+  if(!hasNotes&&!overlap.length&&keptMaster.length===base.master.length)return fail('Nothing in Pattern or the target Arrangement range.');
+ }else{kept.push(...base.clips);keptMaster.push(...base.master);}
  const phase=((state.groovePhase??0)+first)%16;
  for(let lane=0;lane<16;lane++){
   const cells=rows[lane],event=cells.find(Boolean);if(!event)continue;
@@ -11838,10 +11887,10 @@ function planPatternArrangementTransfer(){
   copies.push({id:id++,lane,start,length,name:String(state.pattern||source).trim().slice(0,64)||source,source,cells:cells.slice(),cue:structuredClone(cue),groove:structuredClone(state.grooves[lane]||null),phase});
  }
  for(const [i,v] of fx.entries())if(v)master.push([start+i,structuredClone(v)]);
- if(base.clips.length+copies.length>LINEAR_MAX_CLIPS)return fail('Not enough clip slots (384-clip limit).');
- const next={...base,end:Math.max(base.end,Math.ceil(finish/16)*16),clips:[...base.clips,...copies],master:[...base.master,...master]};
+ if(kept.length+copies.length>LINEAR_MAX_CLIPS)return fail('Not enough clip slots (384-clip limit).');
+ const next={...base,end:Math.max(base.end,Math.ceil(finish/16)*16),clips:[...kept,...copies],master:[...keptMaster,...master]};
  if(!validLinearTimeline(next))return fail('Arrangement exceeds its size limit or contains invalid Pattern events. Nothing changed.');
- return {ok:true,next,start,finish,length,copies,master,first};
+ return {ok:true,next,start,finish,length,copies,master,first,updating,overlap:overlap.length,removedMaster:base.master.length-keptMaster.length};
 }
 function linearCommit(next){
  if(state.playing||hardDrumGuard()){toast('Stop playback / recording before changing clips.');return false;}
@@ -17060,41 +17109,51 @@ document.addEventListener('DOMContentLoaded',()=>{
  function refreshPatternTransferUi(){
   patternTransferFrame=0;const b=$('patternSendArrangement'),heading=$('patternScratchHeading');if(!b)return;
   const scratch=!active&&!window.ripperClipScope;
-  b.hidden=!scratch;
+  b.hidden=!scratch;const group=$('patternUpdateGroup'),update=$('patternUpdateArrangement'),target=$('patternUpdateBar');if(group)group.hidden=!scratch;
   if(heading)heading.textContent=window.ripperClipScope?'Clip pattern':'Pattern scratchpad';
   if(!scratch)return;
   // Do not perform planning work during realtime playback.
   if(state.playing||transportPreparation||hardDrumGuard()||window.ripperLiveNotes?.busy()){
-   b.textContent='Send Pattern to Arrangement';b.title='Stop playback or recording first.';return;
+   b.textContent='Append Pattern to Arrangement';b.title='Stop playback or recording first.';if(update){update.title=b.title;update.setAttribute('aria-disabled','true');}return;
   }
   const plan=planPatternArrangementTransfer();
-  b.textContent=plan.ok?'Send Pattern → Arrangement · Bar '+(plan.start/16+1)+' · '+plan.length+' steps':'Send Pattern to Arrangement';
+  b.textContent=plan.ok?'Append Pattern · Bar '+(plan.start/16+1)+' · '+plan.length+' steps':'Append Pattern to Arrangement';
   b.title=plan.ok?('Copy '+plan.length+' steps from Pattern '+(plan.first+1)+'–'+(plan.first+plan.length)+' as '+plan.copies.length+' clip(s) and '+plan.master.length+' master FX step(s) at Arrangement bar '+(plan.start/16+1)+'. Existing content and Pattern kept. Undo removes the copy.'):plan.reason;
   b.setAttribute('aria-label',b.textContent+'. '+b.title);
   // A blocked send explains the reason on click (including on touch).
   b.setAttribute('aria-disabled',String(!plan.ok));
+  if(update&&target){const u=planPatternArrangementTransfer((Number(target.value)-1)*16);
+   update.textContent=u.ok?'Update Arrangement · '+u.length+' steps':'Update Arrangement';
+   update.title=u.ok?'Replace ALL tracks and master FX in the target range with Pattern, including blank steps. Outside the range is kept. Undo available.':u.reason;
+   update.setAttribute('aria-label',update.textContent+' at bar '+target.value+'. '+update.title);
+   update.setAttribute('aria-disabled',String(!u.ok));
+  }
  }
  function queuePatternTransferUi(){if(!patternTransferFrame)patternTransferFrame=requestAnimationFrame(refreshPatternTransferUi);}
  function selectPatternTransferDestination(plan){
-  loopSelection=false;loopRange=[plan.start,plan.finish];cursor=plan.start;
+  editRange=null;editRangeDrag=null;loopSelection=false;loopRange=[plan.start,plan.finish];cursor=plan.start;
   const clip=plan.copies.find(c=>c.lane===state.lane)||plan.copies[0];
   selected=clip?.id??null;if(clip)track=clip.lane;
   show(true);scrollCursor();
  }
- function sendPatternToArrangement(){
+ function sendPatternToArrangement(update=false){
   if(active||window.ripperClipScope){toast('Open the Pattern scratchpad to send its current play range.');return false;}
   if(state.playing||transportPreparation||hardDrumGuard()||window.ripperLiveNotes?.busy()){
    toast('Stop playback / recording before sending Pattern.');return false;
   }
-  const wasAbsent=!state.linearTimeline,plan=planPatternArrangementTransfer();
+  const wasAbsent=!state.linearTimeline,plan=planPatternArrangementTransfer(update?(Number($('patternUpdateBar').value)-1)*16:null);
   if(!plan.ok){toast(plan.reason);refreshPatternTransferUi();return false;}
+  if(update&&(plan.overlap||plan.removedMaster)){
+   const last=Math.ceil(plan.finish/16);
+   if(!confirmInEditor('Update Arrangement from Pattern at bar '+(plan.start/16+1)+' through bar '+last+'? This replaces ALL tracks and master FX within the selected '+plan.length+' steps, including blank Pattern steps. Content outside this range is kept. Undo is available.'))return false;
+  }
   if(!linearCommit(plan.next))return false;
   // The normally implicit first migration must not run again when Undo
   // restores null. Keep the receipt only for a first send from an old session.
   if(wasAbsent)patternTransferReceipt={next:JSON.stringify(plan.next),plan,undone:false};
   if(editorPop)redockEditor();
-  switchView('sequence',true);selectPatternTransferDestination(plan);
-  toast('Copied '+plan.length+' Pattern steps · '+plan.copies.length+' clip(s), '+plan.master.length+' master FX step(s) · Arrangement bar '+(plan.start/16+1)+' · Undo available.');
+  switchView('sequence',true);selectPatternTransferDestination(plan);refreshPatternTransferUi();
+  toast((update?'Updated Arrangement from ':'Appended ')+plan.length+' Pattern steps · '+plan.copies.length+' clip(s), '+plan.master.length+' master FX step(s) · Arrangement bar '+(plan.start/16+1)+' · Undo available.');
   return true;
  }
  const pulseUntil=Array(16).fill(0),cueUntil=new Map();
@@ -17759,8 +17818,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   const nav=app()?.querySelector('.nav'),seq=nav?.querySelector('[data-view="sequence"]'),view=by('sequenceView');if(!seq||!view)return;
   const b=document.createElement('button');b.id='linearTimelineOpen';b.textContent='Arrangement';b.title='Independent clip arrangement';b.onclick=()=>{switchView('sequence',true);show(true);};seq.before(b);
   seq.title='Detailed steps of the same Arrangement';seq.hidden=true;seq.setAttribute('aria-hidden','true');seq.tabIndex=-1;
-  const legacy=document.createElement('button');legacy.id='legacyPatternOpen';legacy.type='button';legacy.className='workspace';legacy.textContent='Pattern';legacy.title='Pattern scratchpad · separate from Arrangement and Sequence. Use Send Pattern to Arrangement to copy the active range.';
-  legacy.onclick=()=>{if(window.ripperClipScope&&window.ripperClipScope.leave(true,false)===false)return;if(state.playing||transportPreparation)stop();switchView('sequence',true);show(false);};
+  const legacy=document.createElement('button');legacy.id='legacyPatternOpen';legacy.type='button';legacy.className='workspace';legacy.textContent='Pattern';legacy.title='Pattern scratchpad · use Update Arrangement to replace the target bars, or Append Pattern to copy after the song.';
+  legacy.onclick=()=>{if(window.ripperClipScope&&window.ripperClipScope.leave(true,false)===false)return;if(state.playing||transportPreparation)stop();const target=$('patternUpdateBar');if(active&&target)target.value=String(Math.floor(cursor/16)+1);switchView('sequence',true);show(false);};
   seq.after(legacy);seq.addEventListener('click',showDetail);
   nav.querySelectorAll('[data-view="perform"],[data-view="mixer"]').forEach(x=>x.addEventListener('click',()=>{b.classList.remove('selected');legacy.classList.remove('selected');}));
   const panel=document.createElement('section');panel.id='linearTimeline';panel.className='field';
@@ -17770,7 +17829,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const steps=document.createElement('button');steps.id='ltStepsView';steps.type='button';steps.textContent='Steps →';steps.title='Detailed live steps of these same arrangement clips';steps.onclick=()=>seq.click();panel.querySelector('.lt-header>div').append(steps);
   const clips=document.createElement('button');clips.id='lsqClipsView';clips.type='button';clips.textContent='← Clips';clips.title='Return to the same Arrangement';clips.onclick=()=>b.click();by('linkedSequence').querySelector('.lsq-head>div').append(clips);
   const patternSend=$('patternSendArrangement');
-  if(patternSend){patternSend.onclick=sendPatternToArrangement;
+  if(patternSend){patternSend.onclick=()=>sendPatternToArrangement(false);$('patternUpdateArrangement').onclick=()=>sendPatternToArrangement(true);$('patternUpdateBar').addEventListener('input',queuePatternTransferUi);
    // Direct pointer edits alter existing step text; full render and range edits
    // alter child lists. Never observe playhead/animation class changes.
    const watch=new MutationObserver(queuePatternTransferUi);
@@ -18554,4 +18613,4 @@ function openYoutubeFinder(initial=sourceFocusKey()){
 $('ytQuickFind').onclick=()=>openYoutubeFinder();
 </script>
 
-</body></html>
+<style>#patternUpdateGroup:not([hidden]){display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}#patternUpdateGroup[hidden]{display:none!important}#patternUpdateGroup label{display:flex;align-items:center;gap:4px}#patternUpdateBar{width:4.2em;min-width:3.3em;padding:3px 4px}#patternUpdateArrangement{white-space:nowrap}#patternUpdateGroup{border-left:1px solid var(--line);padding-left:7px}</style></body></html>
