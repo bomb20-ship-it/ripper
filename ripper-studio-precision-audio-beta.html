@@ -17673,6 +17673,15 @@ document.addEventListener('DOMContentLoaded',()=>{
  #app.studio-redesign.rl-ready[data-studio-view=sequence]:not(.ripper-practice-simple):not(.rl-custom-gridheight):not([data-clip-scope=on]):not([data-linear-view=on]):not([data-rl-grid=off]):not([data-rl-output=off][data-rl-cue=off]) #sequenceView:has(>#rlSequencer)>#rlSequencer.seq:not(:fullscreen)>.grid-wrap {
   flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:max(360px,calc(100dvh - 180px))!important;overflow:auto!important;
  }
+ /* A stored manual height is a ceiling, not a demand for unused canvas.
+    Budget the grid after the real toolbar/footer heights have been measured.
+    A very short preference cannot hide either the rows or footer. */
+ #app.studio-redesign.rl-ready.rl-custom-gridheight[data-studio-view=sequence]:not(.ripper-practice-simple):not([data-clip-scope=on]):not([data-linear-view=on]):not([data-rl-grid=off]) #sequenceView:has(>#rlSequencer)>#rlSequencer.seq:not(:fullscreen) {
+  flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+ }
+ #app.studio-redesign.rl-ready.rl-custom-gridheight[data-studio-view=sequence]:not(.ripper-practice-simple):not([data-clip-scope=on]):not([data-linear-view=on]):not([data-rl-grid=off]) #sequenceView:has(>#rlSequencer)>#rlSequencer.seq:not(:fullscreen)>.grid-wrap {
+  flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:max(128px,calc(var(--rl-grid-height) - var(--ripper-grid-chrome, 300px)))!important;overflow:auto!important;
+ }
  /* The old resize setting may be intentional. Never silently clear it;
     expose the exact existing one-field reset in the grid's existing footer. */
  #app.studio-redesign.rl-ready.rl-custom-gridheight[data-studio-view=sequence]:not(.ripper-practice-simple):not([data-clip-scope=on]):not([data-linear-view=on]) #sequenceView>#rlSequencer.seq:not(:fullscreen) #ripperFitGridHeight {
@@ -17687,6 +17696,24 @@ document.addEventListener('DOMContentLoaded',()=>{
   const button=document.getElementById('ripperFitGridHeight');
   const app=document.getElementById('app');
   if(!button||!app)return;
+  // Measure only non-grid chrome. No row observers or transport work.
+  const seq=document.getElementById('rlSequencer');
+  if(seq&&typeof ResizeObserver==='function'){
+   let frame=0,last=-1;const observed=new Set();
+   function measure(){
+    frame=0;if(!seq.isConnected||!seq.getClientRects().length)return;
+    const style=getComputedStyle(seq),px=v=>parseFloat(v)||0;
+    const visible=[...seq.children].filter(el=>getComputedStyle(el).display!=='none'&&getComputedStyle(el).position!=='absolute'&&getComputedStyle(el).position!=='fixed');
+    let chrome=px(style.paddingTop)+px(style.paddingBottom)+px(style.borderTopWidth)+px(style.borderBottomWidth)+Math.max(0,visible.length-1)*px(style.rowGap);
+    for(const el of visible)if(!el.classList.contains('grid-wrap')){const st=getComputedStyle(el);chrome+=el.getBoundingClientRect().height+px(st.marginTop)+px(st.marginBottom);}
+    const n=Math.ceil(chrome);if(n!==last){last=n;seq.style.setProperty('--ripper-grid-chrome',n+'px');}
+   }
+   function queue(){if(!frame)frame=requestAnimationFrame(measure)}
+   const resize=new ResizeObserver(queue);
+   function refresh(){for(const el of [...observed])if(el.parentElement!==seq){resize.unobserve(el);observed.delete(el);}for(const el of seq.children)if(!el.classList.contains('grid-wrap')&&!observed.has(el)){observed.add(el);resize.observe(el);}queue();}
+   new MutationObserver(refresh).observe(seq,{childList:true});
+   window.addEventListener('resize',queue);refresh();
+  }
   button.addEventListener('click',()=>{
    // Same event as double-clicking the existing grid splitter. The existing
    // layout controller resets just gridHeight; no duplicated preference state.
