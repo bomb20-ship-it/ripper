@@ -8418,6 +8418,36 @@ function draftBegin(){
  try{draftBaseline=projectComparable(capture());const stored=JSON.parse(localStorage.getItem(draftKey)||'null');draftPending=stored?.scope===draftScope&&stored.comparable!==draftBaseline?stored:null;draftSaved=stored?.scope===draftScope;}catch{draftPending=null}
  journalReady=true;journalBaseline=snapshot();updateUndo();draftStatus();
 }
+// An explicit blank project gets its own URL/draft scope; never reloads a
+// starter, replaces a named save, deletes media-shelf files, or clears storage.
+function blankProjectSession(){
+ const d={version:1,type:'session',pattern:'Untitled project',bpm:120,grid:Array.from({length:16},blankSequence),range:SEQUENCE_STEPS,rangeStart:0,
+  assign:Array.from({length:16},(_,i)=>i%4),pos:Array(16).fill(0),cueOverrides:emptyCueFractions(),cueFractions:emptyCueFractions(),mutes:Array(16).fill(false),sampleMute:Array(6).fill(false),sampleSolo:Array(6).fill(false),sampleVolume:Array(6).fill(80),
+  tempoSource:-1,video:Array(4).fill(null),audio:Array(6).fill(false),mix:Array.from({length:4},()=>({vol:100,bpm:120,mute:false,solo:false})),chains:Array.from({length:2},()=>Array(16).fill(0)),
+  arrangement:emptyArrangement(),linearTimeline:{version:1,end:64,loop:false,clips:[],master:[]},beatLab:{swing:50,pads:Array(6).fill(null)},imageCues:Array(8).fill(null),textCues:Array(8).fill('')};
+ return check(d,'session');
+}
+function applyBlankProject(){
+ const d=blankProjectSession();
+ pendingSlotLoads.clear();for(let i=0;i<28;i++)bumpMediaSource(i);
+ if(universalVideo){const v=universalVideo;v.muted=true;v.pause();hideUniversalVideo(v);}
+ apply(d,'New project · 120 BPM · ready');
+ sources.forEach((v,i)=>{Object.assign(v,{name:'Empty video '+(i+1),detail:'Load a URL or file',duration:0,thumb:''});});
+ restoreGroupVolumes({video:100,backing:100});if(chokeSelect.value!=='layer'){chokeSelect.value='layer';chokeSelect.onchange();}
+ clearTextCue();window.ripperStepSelection?.clear();window.ripperLinearChooseOwner?.('sequence');renderAll();window.ripperTimingUi?.();cleanSession=capture();toast('New project · empty Pattern and Arrangement · 120 BPM');
+}
+window.ripperNewProject=()=>{
+ if(!journalReady||window.ripperJungleStarterPending||localProjectBusy||batchMediaBusy||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()){toast('Wait for loading, recording or saving to finish first.');return;}
+ if(!confirmInEditor('New project? This clears the current Pattern, Arrangement, source assignments and effects. Save local first if needed. Named saves, Media Rack and sample libraries are kept.'))return;
+ if(window.ripperClipScope&&window.ripperClipScope.leave(true,false)===false)return;
+ stop();clearTimeout(draftTimer);draftSave();clearTimeout(draftTimer);
+ // The hash marker also prevents legacy global pattern-bank writes from
+ // replacing a prior project's unscoped song order.
+ const url=new URL(location.pathname,location.origin);const current=new URL(location.href);
+ for(const k of ['precision','v'])if(current.searchParams.has(k))url.searchParams.set(k,current.searchParams.get(k));
+ url.searchParams.set('song','blank');url.hash='new='+crypto.randomUUID().replaceAll('-','');
+ history.replaceState(null,'',url.href);applyBlankProject();draftBegin();
+};
 function draftSave(){
  draftTimer=0;
  if(window.ripperPractice||!journalReady||barRun||rhythmPreviewActive||draftIdentity()!==draftScope||draftPending)return;
@@ -8449,6 +8479,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    const opened=await openSharedRemix(initialURL,()=>location.href===initialURL);if(window.ripperPractice)window.ripperPracticeOpened=Boolean(opened);return;
   }
   const requestedPreset=new URLSearchParams(location.search).get('song');
+  if(requestedPreset==='blank'){applyBlankProject();return;}
   if(requestedPreset?.startsWith('original-')){
    window.ripperJungleStarterPending=true;
    initOriginalSongs();
@@ -13918,7 +13949,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   ['YouTube presets',()=>native('sourcePresets')]
  ]),'rdPresets');
  const tools=btn('⋯',()=>list('Ripper tools',[
-  ['Save local song',()=>native('localSave')],['Open local songs',()=>native('localOpen')],
+  ['New project',()=>window.ripperNewProject?.()],['Save local song',()=>native('localSave')],['Open local songs',()=>native('localOpen')],
   ['Project import / export',()=>native('project')],
   ['Live Spectrum',()=>window.openRipperSpectrum?.()],
   ['Pop out / return Output',()=>native('outWindow')],
@@ -13931,7 +13962,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  tools.setAttribute('aria-label','More Ripper tools');
  const b20Shortcut=btn('BOMB20',()=>{const letter=soundBrush(savedLaneBrush(state.lane));const slot=letter?audioLetters.indexOf(letter):0;window.ripperOpenBomb20?.(Math.max(0,slot));},'rdBomb20');
  b20Shortcut.title='BOMB20 samples · one-shots, kicks, BRAAMs and kits';b20Shortcut.setAttribute('aria-haspopup','dialog');b20Shortcut.setAttribute('aria-label','Open BOMB20 Sample Library');
- header.append(presets,b20Shortcut,by('localSave'),by('localOpen'),tools);
+ const newProject=btn('New',()=>window.ripperNewProject?.(),'rdNewProject');newProject.title='New empty project · keeps saved projects and libraries';newProject.setAttribute('aria-label','New project');
+ header.append(newProject,presets,b20Shortcut,by('localSave'),by('localOpen'),tools);
  const dock=document.createElement('section');dock.id='rdDock';dock.setAttribute('aria-label','Playback and clipping');
  const play=btn('Play',()=>native(quick()?'rqPlay':'play'),'rdPlay');
  const stopButton=btn('Stop',()=>{native('rqStop')},'rdStop','rd-desktop');
@@ -16810,6 +16842,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 (()=>{
  const by=id=>document.getElementById(id),app=()=>by('app');
  let active=true,selected=null,cursor=0,track=0,zoom='all',unit=1,modelRef=null,frame=0,lastPaint=-1,drag=null,ignoreClick=false,fitObserver=null,patternMode=true,patternCue='1',paintDrag=null;
+ let rowHeight=42,panDrag=null,navigationUntil=0,renderedLabelWidth=184;
+ const rowLevels=[30,36,42,54,70,90,120],zoomLevels=[1,2,4,8,16,32];
  let patternTransferReceipt=null,patternTransferFrame=0;
  function refreshPatternTransferUi(){
   patternTransferFrame=0;const b=$('patternSendArrangement'),heading=$('patternScratchHeading');if(!b)return;
@@ -16896,7 +16930,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    const f=clipClockPosition(now),entry=barRun?.frame?.entry;
    const step=entry?.linearStart!=null&&f?entry.linearStart+f.step+f.fraction:cursor;const rulerHead=by('ltRulerHead');if(rulerHead)rulerHead.style.transform='translate3d('+(step*unit)+'px,0,0)';
    head.style.transform='translate3d('+(step*unit)+'px,0,0)';head.classList.toggle('playing',!!entry&&state.playing);
-   if(state.playing&&entry?.linearStart!=null){const sc=by('ltScroll'),x=step*unit+148;if(x>sc.scrollLeft+sc.clientWidth-48||x<sc.scrollLeft+148)sc.scrollLeft=Math.max(0,x-148-sc.clientWidth*.3);}
+   if(state.playing&&entry?.linearStart!=null&&!panDrag&&now>=navigationUntil){const sc=by('ltScroll'),label=renderedLabelWidth,x=step*unit+label;if(x>sc.scrollLeft+sc.clientWidth-48||x<sc.scrollLeft+label)sc.scrollLeft=Math.max(0,x-label-sc.clientWidth*.3);}
    if(modelRef!==state.linearTimeline&&!state.playing)render();
    const pos=clockStepText(Math.floor(step));if(pos!==lastPaint){lastPaint=pos;by('ltPosition').textContent=pos;if(!state.playing||barRun?.linear)by('clockPos').textContent=pos;}
    const playButton=by('ltPlay'),playLabel=state.playing?'■ Stop':'▶ Play arrangement',isPressed=String(state.playing);
@@ -16949,7 +16983,43 @@ document.addEventListener('DOMContentLoaded',()=>{
  const miniTiles=new WeakMap(),MINI_TILE_EDGE=2048,MINI_TILE_HEIGHT=96,MINI_OVERSCAN=128;
  function queueMiniPatterns(){if(!miniFrame)miniFrame=requestAnimationFrame(()=>{miniFrame=0;paintVisiblePatterns();});}
  function miniViewport(sc){const b=sc.getBoundingClientRect();return {left:b.left+sc.clientLeft,top:b.top+sc.clientTop,right:b.left+sc.clientLeft+sc.clientWidth,bottom:b.top+sc.clientTop+sc.clientHeight};}
- function fit(){const sc=by('ltScroll'),t=state.linearTimeline,canvas=by('ltCanvas');if(!sc||!t||!canvas||!sc.clientWidth)return;const bars=zoom==='all'?Math.max(1,Math.ceil(t.end/16)):+zoom;unit=Math.max(.35,(sc.clientWidth-148-8)/(bars*16));const bar=unit*16+'px',width=t.end*unit+'px';if(canvas.style.getPropertyValue('--lt-bar')!==bar)canvas.style.setProperty('--lt-bar',bar);if(canvas.style.getPropertyValue('--lt-width')!==width)canvas.style.setProperty('--lt-width',width);queueMiniPatterns();}
+ function labelWidth(){return by('ltCanvas')?.querySelector('.lt-rulerlabel')?.getBoundingClientRect().width||184;}
+ function fit(){const sc=by('ltScroll'),t=state.linearTimeline,canvas=by('ltCanvas');if(!sc||!t||!canvas||!sc.clientWidth)return;const bars=zoom==='all'?Math.max(1,Math.ceil(t.end/16)):+zoom;const label=renderedLabelWidth=labelWidth();unit=Math.max(.35,(sc.clientWidth-label-8)/(bars*16));const bar=unit*16+'px',width=t.end*unit+'px';if(canvas.style.getPropertyValue('--lt-bar')!==bar)canvas.style.setProperty('--lt-bar',bar);if(canvas.style.getPropertyValue('--lt-width')!==width)canvas.style.setProperty('--lt-width',width);canvas.style.setProperty('--lt-label-width',label+'px');canvas.style.setProperty('--lt-row-height',rowHeight+'px');queueMiniPatterns();}
+ // View-only navigation: preserve the musical point under the pointer. Neither
+ // zoom nor pan touches the project, playback cursor, loop or history.
+ function bindArrangeNavigation(sc){
+  const wheelAt={h:0,v:0};
+  const nextLevel=(levels,current,down)=>down?levels.find(x=>x>current):[...levels].reverse().find(x=>x<current);
+  const on=()=>active&&!detailActive&&state.view==='sequence'&&!by('linearTimeline')?.hidden;
+  function paintNavigation(){queueMiniPatterns();wake();}
+  sc.addEventListener('wheel',e=>{
+   const ctrl=e.ctrlKey||e.metaKey,vertical=e.altKey||(ctrl&&e.shiftKey);if(!on()||(!ctrl&&!vertical))return;
+   e.preventDefault();e.stopPropagation();if(drag||paintDrag||transportDrag||panDrag)return;
+   const delta=e.deltaY||e.deltaX;if(!delta)return;const axis=vertical?'v':'h',now=performance.now();if(now-wheelAt[axis]<65&&wheelAt[axis])return;wheelAt[axis]=now;
+   const box=sc.getBoundingClientRect(),canvas=by('ltCanvas');if(!canvas)return;
+   if(vertical){
+    const next=delta>0?[...rowLevels].reverse().find(x=>x<rowHeight):rowLevels.find(x=>x>rowHeight);if(next==null)return;
+    const rows=canvas.querySelector('.lt-rows'),offset=rows?.offsetTop||0,local=Math.max(0,Math.min(sc.clientHeight,e.clientY-box.top-sc.clientTop)),at=Math.max(0,(sc.scrollTop+local-offset)/rowHeight);
+    rowHeight=next;canvas.style.setProperty('--lt-row-height',rowHeight+'px');sc.scrollTop=offset+at*rowHeight-local;
+   } else {
+    const t=state.linearTimeline;if(!t)return;const full=Math.max(1,Math.ceil(t.end/16)),current=zoom==='all'?full:+zoom,levels=[...new Set([...zoomLevels,full])].sort((a,b)=>a-b);
+    const next=nextLevel(levels,current,delta>0);if(next==null)return;
+    const label=labelWidth(),local=Math.max(0,Math.min(sc.clientWidth-label,e.clientX-box.left-sc.clientLeft-label)),at=(sc.scrollLeft+local)/unit;
+    zoom=next===full?'all':String(next);by('ltZoom').value=zoom;fit();sc.scrollLeft=at*unit-local;
+   }
+   navigationUntil=now+1200;paintNavigation();
+  },{passive:false});
+  sc.addEventListener('pointerdown',e=>{
+   if(e.button!==1||!on()||drag||paintDrag||transportDrag)return;e.preventDefault();e.stopPropagation();
+   panDrag={pointer:e.pointerId,x:e.clientX,y:e.clientY,left:sc.scrollLeft,top:sc.scrollTop};sc.classList.add('lt-panning');
+   try{sc.setPointerCapture(e.pointerId)}catch{}navigationUntil=performance.now()+1200;
+  },true);
+  sc.addEventListener('mousedown',e=>{if(e.button===1&&on())e.preventDefault();},true);
+  sc.addEventListener('auxclick',e=>{if(e.button===1&&on()){e.preventDefault();e.stopPropagation();}},true);
+  sc.addEventListener('pointermove',e=>{if(panDrag?.pointer!==e.pointerId)return;e.preventDefault();e.stopPropagation();sc.scrollLeft=panDrag.left-(e.clientX-panDrag.x);sc.scrollTop=panDrag.top-(e.clientY-panDrag.y);navigationUntil=performance.now()+1200;paintNavigation();},true);
+  function finish(e){if(panDrag?.pointer!==e.pointerId)return;panDrag=null;sc.classList.remove('lt-panning');navigationUntil=performance.now()+1200;if(sc.hasPointerCapture(e.pointerId))sc.releasePointerCapture(e.pointerId);}
+  sc.addEventListener('pointerup',finish,true);sc.addEventListener('pointercancel',finish,true);sc.addEventListener('lostpointercapture',finish,true);
+ }
  function paintVisiblePatterns(){const sc=by('ltScroll'),canvas=by('ltCanvas'),t=state.linearTimeline;if(!sc||!canvas||!t)return;const viewport=miniViewport(sc),clips=new Map(t.clips.map(c=>[c.id,c]));
   // Batch layout reads before raster writes. Do not retain obsolete DOM nodes.
   const work=[];for(const node of canvas.querySelectorAll('[data-lt-pattern]')){const c=clips.get(+node.dataset.ltPattern);if(c){const preview=paintDrag?.clip===c.id;work.push([preview?{...c,cells:paintDrag.cells}:c,node,node.getBoundingClientRect(),preview?(paintDrag.revision||0):-1]);}}
@@ -17005,7 +17075,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  function paintModeControls(){const b=by('ltPatternMode'),sel=by('ltPatternCue');if(b){b.textContent=patternMode?'Patterns: ON':'Patterns: OFF';b.classList.toggle('active',patternMode);b.setAttribute('aria-pressed',String(patternMode));}if(sel)sel.closest('label').hidden=!patternMode;by('linearTimeline')?.classList.toggle('lt-pattern-mode',patternMode);}
  function selectForPaint(c){selected=c.id;track=c.lane;renderSelection();if(!loopSelection)loopRange=[c.start,c.start+c.length];paintLoop();}
- function zoomForStep(at){cursor=Math.max(0,Math.min(linearEnsure().end-1,at));const sc=by('ltScroll'),avail=Math.max(16,sc.clientWidth-156),bars=avail>=16*8*4?'4':avail>=16*8*2?'2':'1';zoom=bars;by('ltZoom').value=zoom;render();scrollCursor();toast('Zoomed to steps · click or drag to draw.');}
+ function zoomForStep(at){cursor=Math.max(0,Math.min(linearEnsure().end-1,at));const sc=by('ltScroll'),avail=Math.max(16,sc.clientWidth-labelWidth()-8),bars=avail>=16*8*4?'4':avail>=16*8*2?'2':'1';zoom=bars;by('ltZoom').value=zoom;render();scrollCursor();toast('Zoomed to steps · click or drag to draw.');}
  function miniValue(c,old){if(patternCue==='erase')return '';const cue=patternCue==='stop'?0:Math.max(1,Math.min(8,+patternCue||1));if(/^V[1-4]$/.test(c.source))return String(cue);
   if(c.source==='FX')return cue?'FX'+Math.min(3,cue):'';
   if(/^(TX|IM|VX)$/.test(c.source))return cue?c.source+cue:'';
@@ -17344,9 +17414,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     const cap=document.createElement('strong');cap.textContent=c.name;cap.title='Drag to move · double-click to open full editor';clip.append(cap);if(patternMode)miniPattern(c,clip);else if(!waveform(c,clip)&&!thumbnail(c,clip))patternMarks(c,clip);
     const grip=document.createElement('span');grip.className='lt-grip';grip.title='Drag to shorten or repeat';clip.append(grip);
     clip.onclick=e=>{e.stopPropagation();if(!ignoreClick)setSelected(c);};clip.ondblclick=e=>{e.stopPropagation();if(guard())openEditor(c.id);};clip.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();openEditor(c.id)}};
-    clip.onpointerdown=e=>{if(e.target.closest('.lt-pattern')||e.button!==0||!guard())return;drag={id:c.id,x:e.clientX,y:e.clientY,resize:e.target===grip,copy:e.ctrlKey||e.altKey||e.metaKey,node:clip,before:c,move:false,pointer:e.pointerId};clip.setPointerCapture(e.pointerId);};
-    clip.onpointermove=e=>{if(!drag||drag.pointer!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.move&&Math.hypot(dx,dy)<7)return;drag.move=true;const delta=Math.round(dx/(16*unit))*16;clip.style.opacity='.76';if(drag.resize){clip.style.width='calc(var(--lt-bar) * '+(Math.max(16,c.length+delta)/16)+' - 2px)';}else clip.style.transform='translate('+delta*unit+'px,'+Math.round(dy/42)*42+'px)';queueMiniPatterns();};
-    clip.onpointercancel=()=>{drag=null;render();};clip.onpointerup=e=>{if(!drag||drag.pointer!==e.pointerId)return;const d=drag;drag=null;if(!d.move)return;ignoreClick=true;setTimeout(()=>ignoreClick=false,300);const delta=Math.round((e.clientX-d.x)/(unit*16))*16;let patch;if(d.resize)patch={length:Math.max(1,c.length+delta)};else patch={start:Math.max(0,c.start+delta),lane:Math.max(0,Math.min(15,c.lane+Math.round((e.clientY-d.y)/42)))};if(Object.keys(patch).every(k=>patch[k]===c[k])&&!d.copy){render();return;}const moved=linearReplaceClip(c.id,patch,d.copy&&!d.resize);if(moved)setSelected(moved);render();};
+    clip.onpointerdown=e=>{if(e.target.closest('.lt-pattern')||e.button!==0||!guard())return;drag={id:c.id,x:e.clientX,y:e.clientY,resize:e.target===grip,copy:e.ctrlKey||e.altKey||e.metaKey,node:clip,before:c,move:false,pointer:e.pointerId,rowHeight};clip.setPointerCapture(e.pointerId);};
+    clip.onpointermove=e=>{if(!drag||drag.pointer!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.move&&Math.hypot(dx,dy)<7)return;drag.move=true;const delta=Math.round(dx/(16*unit))*16;clip.style.opacity='.76';if(drag.resize){clip.style.width='calc(var(--lt-bar) * '+(Math.max(16,c.length+delta)/16)+' - 2px)';}else clip.style.transform='translate('+delta*unit+'px,'+Math.round(dy/drag.rowHeight)*drag.rowHeight+'px)';queueMiniPatterns();};
+    clip.onpointercancel=()=>{drag=null;render();};clip.onpointerup=e=>{if(!drag||drag.pointer!==e.pointerId)return;const d=drag;drag=null;if(!d.move)return;ignoreClick=true;setTimeout(()=>ignoreClick=false,300);const delta=Math.round((e.clientX-d.x)/(unit*16))*16;let patch;if(d.resize)patch={length:Math.max(1,c.length+delta)};else patch={start:Math.max(0,c.start+delta),lane:Math.max(0,Math.min(15,c.lane+Math.round((e.clientY-d.y)/d.rowHeight)))};if(Object.keys(patch).every(k=>patch[k]===c[k])&&!d.copy){render();return;}const moved=linearReplaceClip(c.id,patch,d.copy&&!d.resize);if(moved)setSelected(moved);render();};
     line.append(clip);
    }row.append(line);rows.append(row);}
   const head=document.createElement('div');head.className='lt-playhead';head.id='ltPlayhead';const shade=document.createElement('div');shade.id='ltLoopShade';shade.hidden=true;rows.append(shade,head);canvas.append(rows);fit();paintLoop();sc.scrollLeft=left;sc.scrollTop=top;renderSelection();wake();
@@ -17456,7 +17526,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   seq.after(legacy);seq.addEventListener('click',showDetail);
   nav.querySelectorAll('[data-view="perform"],[data-view="mixer"]').forEach(x=>x.addEventListener('click',()=>{b.classList.remove('selected');legacy.classList.remove('selected');}));
   const panel=document.createElement('section');panel.id='linearTimeline';panel.className='field';
-  panel.innerHTML='<header class="lt-header"><div><strong>ARRANGEMENT</strong><small> Independent clips · drag / resize · double-click to edit</small></div><span id="ltPosition">Bar 1</span></header><div class="lt-toolbar"><button id="ltPlay" class="primary">▶ Play arrangement</button><button id="ltStop">■ Stop</button><button id="ltTiming" title="Global swing and groove templates">Timing · Straight</button><label><input id="ltLoop" type="checkbox"> Loop song</label><button id="ltLoopSelection">Loop selection · Ctrl+L</button><label>Length <input id="ltLength" type="number" min="1" max="128" value="4"> bars</label><label>Zoom <select id="ltZoom"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="32">32 bars</option><option value="all" selected>Fit all</option></select></label><label>Jump <input id="ltBar" type="number" min="1" max="128" value="1"></label><button id="ltLayers">Layers: OFF</button><button id="ltImport" title="Rebuild timeline from the legacy pattern/song">Import old song</button></div><div class="lt-toolbar lt-edit"><button id="ltPatternMode" aria-pressed="true" title="Show and edit individual step patterns inside clips">Patterns: ON</button><label>Draw <select id="ltPatternCue" aria-label="Inline cue brush"><option value="1">Cue 1</option><option value="2">Cue 2</option><option value="3">Cue 3</option><option value="4">Cue 4</option><option value="5">Cue 5</option><option value="6">Cue 6</option><option value="7">Cue 7</option><option value="8">Cue 8</option><option value="stop">Stop cue</option><option value="erase">Erase</option></select></label><button id="ltAdd">＋ Clip</button><button id="ltEdit">Edit</button><button id="ltPreview">▶ Clip</button><button id="ltDuplicate">Duplicate</button><button id="ltDelete">Delete</button><input id="ltRename" maxlength="64" placeholder="Selected clip name" aria-label="Clip name"><button id="ltUndo">Undo</button><button id="ltRedo">Redo</button></div><div id="ltLayersPanel" class="lt-layer-picker" hidden></div><div id="ltHint" role="status"></div><div id="ltScroll" tabindex="0"><div id="ltCanvas"></div></div><footer>Pattern body: click/drag steps · Shift replaces cues · clip header: drag / double-click for full editor · Ctrl/Alt-drag header to copy · right edge to repeat.</footer>';
+  panel.innerHTML='<header class="lt-header"><div><strong>ARRANGEMENT</strong><small> Independent clips · Ctrl+wheel horizontal zoom · Alt+wheel vertical zoom · middle drag pan</small></div><span id="ltPosition">Bar 1</span></header><div class="lt-toolbar"><button id="ltPlay" class="primary">▶ Play arrangement</button><button id="ltStop">■ Stop</button><button id="ltTiming" title="Global swing and groove templates">Timing · Straight</button><label><input id="ltLoop" type="checkbox"> Loop song</label><button id="ltLoopSelection">Loop selection · Ctrl+L</button><label>Length <input id="ltLength" type="number" min="1" max="128" value="4"> bars</label><label>Zoom <select id="ltZoom"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="32">32 bars</option><option value="all" selected>Fit all</option></select></label><label>Jump <input id="ltBar" type="number" min="1" max="128" value="1"></label><button id="ltLayers">Layers: OFF</button><button id="ltImport" title="Rebuild timeline from the legacy pattern/song">Import old song</button></div><div class="lt-toolbar lt-edit"><button id="ltPatternMode" aria-pressed="true" title="Show and edit individual step patterns inside clips">Patterns: ON</button><label>Draw <select id="ltPatternCue" aria-label="Inline cue brush"><option value="1">Cue 1</option><option value="2">Cue 2</option><option value="3">Cue 3</option><option value="4">Cue 4</option><option value="5">Cue 5</option><option value="6">Cue 6</option><option value="7">Cue 7</option><option value="8">Cue 8</option><option value="stop">Stop cue</option><option value="erase">Erase</option></select></label><button id="ltAdd">＋ Clip</button><button id="ltEdit">Edit</button><button id="ltPreview">▶ Clip</button><button id="ltDuplicate">Duplicate</button><button id="ltDelete">Delete</button><input id="ltRename" maxlength="64" placeholder="Selected clip name" aria-label="Clip name"><button id="ltUndo">Undo</button><button id="ltRedo">Redo</button></div><div id="ltLayersPanel" class="lt-layer-picker" hidden></div><div id="ltHint" role="status"></div><div id="ltScroll" tabindex="0" title="Ctrl + mouse wheel: horizontal zoom. Alt or Ctrl+Shift + mouse wheel: vertical zoom. Middle drag: pan. Wheel down zooms out."><div id="ltCanvas"></div></div><footer>Pattern body: click/drag steps · Shift replaces cues · clip header: drag / double-click for full editor · Ctrl/Alt-drag header to copy · right edge to repeat.</footer>';
   const grid=by('rlSequencer');if(grid)grid.before(panel);else view.prepend(panel);
   installDetailPanel(view,grid);
   const steps=document.createElement('button');steps.id='ltStepsView';steps.type='button';steps.textContent='Steps →';steps.title='Detailed live steps of these same arrangement clips';steps.onclick=()=>seq.click();panel.querySelector('.lt-header>div').append(steps);
@@ -17476,7 +17546,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   by('ltPatternMode').onclick=()=>{patternMode=!patternMode;render()};by('ltPatternCue').onchange=e=>{patternCue=e.target.value};by('ltAdd').onclick=addAt;by('ltEdit').onclick=()=>{if(selected)openEditor(selected)};by('ltDuplicate').onclick=duplicate;by('ltDelete').onclick=remove;by('ltRename').onchange=rename;by('ltUndo').onclick=()=>{undoAction();render()};by('ltRedo').onclick=()=>{redoAction();render()};by('ltPreview').onclick=()=>{const c=selectedClip();if(!c)return;const entries=linearEntries({...linearEnsure(),clips:[c],master:[]},c.start,c.start+c.length);startBarPlayback(entries,true);if(barRun)barRun.linear=true;wake();};
   by('ltImport').onclick=()=>{if(!guard())return;if(state.linearTimeline?.clips.length&&!confirmInEditor('Replace the timeline with the legacy patterns? Existing legacy song and media remain unchanged.'))return;try{linearCommit(migrateLinearTimeline());selected=null;cursor=0;render()}catch(e){toast(e.message)}};
   document.addEventListener('keydown',e=>{if(window.ripperClipScope&&state.view==='sequence'&&!by('dialog')?.open&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'){e.preventDefault();e.stopPropagation();window.ripperClipScope.rangeLoop();return;}if(!active||state.view!=='sequence'||by('dialog')?.open||e.target.closest?.('input,textarea,select'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'){e.preventDefault();e.stopPropagation();toggleLoop();}else if(e.ctrlKey&&e.shiftKey&&['1','2','3','4'].includes(e.key)){e.preventDefault();seekTimeline(Math.floor((+e.key-1)*Math.ceil(linearEnsure().end/64))*16);scrollCursor();}else if(e.key==='Delete'&&selected){e.preventDefault();remove();}else if(e.key==='Enter'&&selected&&e.target===by('ltScroll')){e.preventDefault();openEditor(selected);}});
-  fitObserver=new ResizeObserver(()=>fit());fitObserver.observe(by('ltScroll'));by('ltScroll').addEventListener('scroll',queueMiniPatterns,{passive:true});
+  bindArrangeNavigation(by('ltScroll'));fitObserver=new ResizeObserver(()=>fit());fitObserver.observe(by('ltScroll'));by('ltScroll').addEventListener('scroll',queueMiniPatterns,{passive:true});
   const ready=()=>{if(!journalReady){setTimeout(ready,80);return;}show(active);};ready();
  },{once:true});
 })();
@@ -18198,4 +18268,16 @@ document.addEventListener('DOMContentLoaded',()=>{
 #ltStepsView,#lsqClipsView{margin-left:8px;white-space:nowrap;min-height:30px}
 #clipArrangeOpen{white-space:nowrap}
 </style>
+<style id="ripper-arrange-navigation">
+#ltCanvas{--lt-row-height:42px;--lt-label-width:184px;width:calc(var(--lt-label-width) + var(--lt-width));}
+#ltCanvas .lt-row{height:var(--lt-row-height)}
+#ltCanvas .lt-trackline{height:calc(var(--lt-row-height) - 1px)}
+#ltCanvas .lt-track{grid-template-rows:minmax(12px,1fr) minmax(12px,1fr);height:calc(var(--lt-row-height) - 1px);overflow:hidden}
+#ltCanvas .lt-clip{height:calc(var(--lt-row-height) - 8px)}
+#ltCanvas :is(.lt-wave,.lt-thumb,.lt-marks){height:calc(100% - 17px)}
+#ltCanvas .lt-playhead{left:var(--lt-label-width)}
+#ltCanvas #ltLoopShade{margin-left:var(--lt-label-width)}
+#ltScroll.lt-panning,#ltScroll.lt-panning *{cursor:grabbing!important;user-select:none!important}
+</style>
+<style id="ripper-new-project-style">#app.rd-ready>.header>#rdNewProject{white-space:nowrap;min-height:32px;font-weight:650} @media(max-width:760px){#app.rd-ready>.header>#rdNewProject{display:inline-flex!important;min-height:38px}}</style>
 </body></html>
