@@ -7811,6 +7811,159 @@ function localProjectAction(action,value){
   };
  });
 }
+// Portable browser-local library backup. No external storage, no raw origin dump.
+const fullBackupMagic='RIPBACK1',fullBackupMax=1024*1024*1024,fullBackupHeaderMax=8*1024*1024;
+const backupStores={project:{db:localProjectDB,store:'projects',keyPath:'id'},link:{db:'ripper.beat-lab.local-remixes',store:'remixes',keyPath:null},visual:{db:'ripper.studio.visual-media.v1',store:'files',keyPath:'id'}};
+const backupPrefs=new Set(['ripper.studio.lowFi.v1','ripper.studio.overlayQuality.v1','ripper.beat-lab.lane-keys.v1','ripper.studio.source-dice.v1','ripper.choke.mode.v1','ripper.cue-preview.v1','ripper.beat-lab.mode.v1','ripper.shuffle-recipe.v1','ripper.beat-pool.v1','ripper.chyron.v1','ripper.studio.videoDock.v1','ripper.mobile.gridZoom.v1','ripper.piano.zoom.v1','ripper.controller.follow.v2','ripper.desktop.compact.v1','ripper.perform.cueMap.v1','ripper.workspace.profile.v1','ripper.workspace.layout.v1','ripper.quick.layout.v2','ripper.outputBrand.v1','ripper.beat-lab.master-options.v1','ripper.clip.format.v1','ripper.shuffle-group.v1','ripper.shuffle-slot-genres.v1','ripper.theme.v1']);
+const backupProjectKey=k=>k===key||k===barSetsKey||/^ripper\.precision-audio-beta\.autosave\.v1\.[a-z0-9]+$/.test(k);
+const backupWidthKey=k=>/^ripper\.studio\.workspaceWidth\.v1\.(?:[A-Za-z0-9_-]{1,30})$/.test(k);
+function validBackupSetting(k,v){
+ if(typeof k!=='string'||typeof v!=='string'||v.length>2*1024*1024)return false;
+ try{
+  if(k===key){check(JSON.parse(v),'session');return true;}
+  if(k===barSetsKey)return validArrangement(JSON.parse(v));
+  if(backupProjectKey(k)){const d=JSON.parse(v);return typeof d.scope==='string'&&d.scope.length<=300000&&draftStorageKey(d.scope)===k&&Number.isFinite(d.saved)&&typeof d.session==='string'&&d.session.length<=262144&&check(JSON.parse(d.session),'session')&&projectComparable(d.session)===d.comparable;}
+  if(backupWidthKey(k))return Number.isFinite(+v)&&v.trim()!==''&&Math.abs(+v)<=10000;
+  return backupPrefs.has(k)&&v.length<=65536;
+ }catch{return false;}
+}
+function backupSettings(){
+ const pairs=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!backupPrefs.has(k)&&!backupWidthKey(k)&&!backupProjectKey(k))continue;const v=localStorage.getItem(k);if(validBackupSetting(k,v))pairs.push({key:k,value:v});}
+ return pairs;
+}
+// The file format is a bounded UTF-8 manifest followed by immutable Blob slices.
+// No base64 inflation; no media decoding/network fetch during import validation.
+function backupStore(kind,action,entries=[]){
+ return new Promise((ok,bad)=>{
+  const spec=backupStores[kind];let req;try{req=indexedDB.open(spec.db,1)}catch(e){bad(e);return}
+  req.onupgradeneeded=()=>req.result.createObjectStore(spec.store,spec.keyPath?{keyPath:spec.keyPath}:{});
+  req.onerror=()=>bad(req.error);req.onblocked=()=>bad(Error('Browser storage is blocked.'));
+  req.onsuccess=()=>{const db=req.result;let tx,report={added:0,skipped:0,copies:0},rows=[];
+   try{
+    tx=db.transaction(spec.store,action==='read'?'readonly':'readwrite');const store=tx.objectStore(spec.store);
+    if(action==='read'){const op=store.openCursor();op.onsuccess=()=>{const c=op.result;if(c){rows.push({id:c.key,value:c.value});if(rows.length>512){tx.abort();return;}c.continue();}}}
+    else{
+     let i=0;
+     function next(){if(i>=entries.length)return;const e=entries[i++],op=store.get(e.id);
+      op.onsuccess=()=>{const prior=op.result;
+       if(prior!==undefined){
+        if(kind!=='project'||(localProjectVersion(prior)===localProjectVersion(e.value)&&prior.size===e.value.size)){report.skipped++;next();return;}
+        const copy={...e.value,id:crypto.randomUUID().replaceAll('-',''),name:localProjectName(e.value.name.slice(0,66)+' (restored)'),revision:crypto.randomUUID()};
+        const add=store.add(copy);add.onsuccess=()=>{report.copies++;next();};return;
+       }
+       const add=spec.keyPath?store.add(e.value):store.add(e.value,e.id);add.onsuccess=()=>{report.added++;next();};
+      };
+     }next();
+    }
+    tx.oncomplete=()=>{db.close();ok(action==='read'?rows:report)};
+    tx.onabort=()=>{db.close();bad(Error(tx.error?.name==='QuotaExceededError'?'Not enough browser storage. Existing saves were not overwritten.':'Backup storage operation failed or exceeded its limit.'))};
+   }catch(e){db.close();bad(e)}
+  };
+ });
+}
+async function buildFullBackup(includeCurrent=true,progress=()=>{}){
+ const parts=[],entries=[],settings=backupSettings();let size=12;
+ function add(kind,id,blob,meta={}){
+  if(!(blob instanceof Blob)||!blob.size||blob.size>archiveMax||entries.length>=512||size+blob.size>fullBackupMax)throw Error('Backup exceeds 1 GiB / 512 entries or a file is unavailable. Export large projects individually.');
+  size+=blob.size;entries.push({kind,id,size:blob.size,...meta});parts.push(blob);
+ }
+ progress('Reading named saves…');
+ for(const {id,value:r} of await backupStore('project','read'))add('project',id,r.archive,{name:localProjectName(r.name),updated:r.updated||Date.now(),revision:localProjectVersion(r)});
+ progress('Reading browser-only links…');
+ for(const {id,value} of await backupStore('link','read'))add('link',id,value);
+ progress('Reading local Visual Cycler files…');
+ for(const {id,value:r} of await backupStore('visual','read'))add('visual',id,r.file,{name:String(r.file.name||id).slice(0,180),mime:String(r.file.type||'').slice(0,100),lastModified:r.file.lastModified||0});
+ if(includeCurrent){progress('Packing current project…');const blob=await buildArchive(true);add('project',crypto.randomUUID().replaceAll('-',''),blob,{name:localProjectName(state.pattern.slice(0,58)+' (current backup)'),updated:Date.now(),revision:crypto.randomUUID()});}
+ const manifest=new TextEncoder().encode(JSON.stringify({version:1,created:Date.now(),settings,entries}));
+ if(manifest.length>fullBackupHeaderMax||size+manifest.length>fullBackupMax)throw Error('Backup is too large.');
+ const header=new Uint8Array(12);header.set(new TextEncoder().encode(fullBackupMagic));new DataView(header.buffer).setUint32(8,manifest.length,true);
+ return {blob:new Blob([header,manifest,...parts],{type:'application/octet-stream'}),entries,settings};
+}
+// Backups preserve earlier Ripper saves byte-for-byte, even if a newer
+// project validator cannot open them. Verify the archive framing independently;
+// it remains an opaque saved file, not executable or applied session data.
+async function validateBackupArchive(bytes){
+ if(bytes.size<13||bytes.size>archiveMax)throw Error('Invalid archived project size.');
+ const h=await bytes.slice(0,12).arrayBuffer(),dec=new TextDecoder('utf-8',{fatal:true});
+ if(dec.decode(h.slice(0,8))!==archiveMagic)throw Error('Invalid archived project magic.');
+ const n=new DataView(h).getUint32(8,true);if(!n||n>archiveHeaderMax||12+n>bytes.size)throw Error('Damaged archived project header.');
+ let a;try{a=JSON.parse(dec.decode(await bytes.slice(12,12+n).arrayBuffer()));}catch{throw Error('Damaged archived project metadata.');}
+ if(a?.version!==1||a.song?.version!==1||a.song?.type!=='session'||!a.kit||!Array.isArray(a.files)||a.files.length>64)throw Error('Archive does not contain a saved song.');
+ let total=12+n;const seen=new Set();
+ for(const f of a.files){if(!f||typeof f.slot!=='string'||! /^(?:[A-X]|V[1-4]|R[0-9]{1,2})$/.test(f.slot)||seen.has(f.slot)||!Number.isSafeInteger(f.size)||f.size<=0||f.size>bytes.size-total||typeof f.name!=='string'||f.name.length>100)throw Error('Damaged archived media entries.');seen.add(f.slot);total+=f.size;}
+ if(total!==bytes.size)throw Error('Archived project has missing or extra bytes.');
+ try{const data=await readArchive(bytes);return {legacy:false,missing:data.missing};}
+ catch(e){
+  if(!/^(?:Invalid Ripper |Invalid (?:linear timeline|modular synth settings|drum synth settings|audio choke groups|channel FX settings|letter YouTube assignments|saved video cue data)\.)/.test(e.message))throw e;
+  return {legacy:true,missing:Array.isArray(a.missing)?a.missing.filter(v=>typeof v==='string'&&/^(?:[A-X]|V[1-4])$/.test(v)).slice(0,28):[]};
+ }
+}
+async function readFullBackup(blob,progress=()=>{}){
+ if(!(blob instanceof Blob)||blob.size<13||blob.size>fullBackupMax)throw Error('Choose a .ripper-backup file under 1 GiB.');
+ const header=await blob.slice(0,12).arrayBuffer(),decoder=new TextDecoder('utf-8',{fatal:true});
+ if(decoder.decode(header.slice(0,8))!==fullBackupMagic)throw Error('Not a full Ripper backup.');
+ const len=new DataView(header).getUint32(8,true);if(!len||len>fullBackupHeaderMax||12+len>blob.size)throw Error('Invalid backup header.');
+ let m;try{m=JSON.parse(decoder.decode(await blob.slice(12,12+len).arrayBuffer()))}catch{throw Error('Damaged backup manifest.');}
+ if(m?.version!==1||!Array.isArray(m.entries)||m.entries.length>512||!Array.isArray(m.settings)||m.settings.length>2048)throw Error('Unsupported backup format.');
+ const groups={project:[],link:[],visual:[]},seen=new Set(),settingKeys=new Set();let offset=12+len,legacy=0;
+ for(const x of m.settings){if(!x||settingKeys.has(x.key)||!validBackupSetting(x.key,x.value))throw Error('Invalid or unsupported Ripper setting.');settingKeys.add(x.key);}
+ for(const [i,e] of m.entries.entries()){
+  progress('Checking entry '+(i+1)+' / '+m.entries.length+'…');
+  if(!e||!Object.hasOwn(groups,e.kind)||!Number.isSafeInteger(e.size)||e.size<1||e.size>archiveMax||e.size>blob.size-offset||typeof e.id!=='string'||!(e.kind==='visual'?/^[a-zA-Z0-9_-]{1,60}$/:/^[a-f0-9]{32}$/).test(e.id)||seen.has(e.kind+':'+e.id))throw Error('Invalid or duplicate backup entry.');
+  seen.add(e.kind+':'+e.id);const bytes=blob.slice(offset,offset+e.size);offset+=e.size;
+  if(e.kind==='visual'){
+   if(typeof e.name!=='string'||!e.name||e.name.length>180||typeof e.mime!=='string'||e.mime.length>100||!(/^(?:image|video)\/[\w.+-]+$/.test(e.mime)||e.mime==='')||!Number.isFinite(e.lastModified))throw Error('Invalid local visual file.');
+   groups.visual.push({id:e.id,value:{id:e.id,file:new File([bytes],e.name,{type:e.mime,lastModified:e.lastModified})}});
+  }else{
+   const data=await validateBackupArchive(bytes);if(data.legacy)legacy++;
+   if(e.kind==='link')groups.link.push({id:e.id,value:bytes});
+   else{
+    if(typeof e.name!=='string'||!e.name.trim()||e.name.length>80||!Number.isFinite(e.updated)||typeof e.revision!=='string'||e.revision.length>100)throw Error('Invalid saved project record.');
+    groups.project.push({id:e.id,value:{id:e.id,name:e.name,updated:e.updated,revision:e.revision,size:e.size,archive:bytes,missing:data.missing}});
+   }
+  }
+ }
+ if(offset!==blob.size)throw Error('Backup has unexpected extra data.');
+ return {groups,settings:m.settings,legacy};
+}
+async function mergeFullBackup(data,restorePrefs,progress=()=>{}){
+ const results={},settings={added:0,updated:0,kept:0,failed:0};
+ // Each database uses a non-overwriting transaction. Validate everything first;
+ // if a later store hits quota, report which transactions already succeeded.
+ for(const kind of ['visual','link','project']){
+  progress('Merging '+kind+'…');
+  try{results[kind]=await backupStore(kind,'merge',data.groups[kind]);}catch(e){throw Error(e.message+' Completed stores: '+(Object.keys(results).join(', ')||'none')+'.');}
+ }
+ for(const x of data.settings){
+  try{const prior=localStorage.getItem(x.key);
+   if(prior===x.value){settings.kept++;continue;}
+   if(backupProjectKey(x.key)&&prior!==null){settings.kept++;continue;}
+   if(!backupProjectKey(x.key)&&!restorePrefs){settings.kept++;continue;}
+   localStorage.setItem(x.key,x.value);settings[prior===null?'added':'updated']++;
+  }catch{settings.failed++;}
+ }
+ return {results,settings};
+}
+function fullBackupDialog(){
+ if(localProjectBusy)return;
+ dialog('Local backup & restore','<p class="tiny muted">One .ripper-backup file: named local songs, browser-only saves, Visual Cycler files, project defaults and recognized layout/controller preferences. The optional open project becomes another named save. No uploads. Linked sources remain links; missing files still need relinking. Maximum 1 GiB / 512 entries.</p><div class="row"><label><input id="fbCurrent" type="checkbox" checked> Include current project</label><button id="fbExport" class="primary">Export full backup</button><button id="fbChoose">Choose backup to restore…</button><input id="fbInput" type="file" accept=".ripper-backup,application/octet-stream" hidden></div><p id="fbStatus" role="status"></p><div id="fbPreview" hidden><label><input id="fbSettings" type="checkbox" checked> Restore browser preferences (reload to apply)</label><p class="tiny muted">Named saves are merged, differing versions are copied, and existing browser-only links/visual IDs and existing draft/default data are kept on collision. Current workspace is not replaced.</p><button id="fbMerge" class="primary">Merge backup</button></div>');
+ const status=$('fbStatus'),file=$('fbInput'),preview=$('fbPreview'),merge=$('fbMerge'),exportButton=$('fbExport'),choose=$('fbChoose');let candidate=null,busy=false;
+ const alive=()=>$('dialog')?.open&&$('fbStatus')===status,say=s=>{if(alive())status.textContent=s;};
+ function lock(v){busy=v;exportButton.disabled=choose.disabled=merge.disabled=v;}
+ const guard=()=>journalReady&&!window.ripperJungleStarterPending&&!localProjectBusy&&!batchMediaBusy&&!barRun&&!state.playing&&!transportPreparation&&!window.ripperRecorder?.isBusy()&&!window.ripperLiveNotes?.busy();
+ exportButton.onclick=async()=>{if(busy)return;if(!guard()){say('Stop playback, recording or saving first.');return;}lock(true);localProjectBusy=true;localProjectButtons();
+  try{const r=await buildFullBackup($('fbCurrent').checked,say);if(!alive())return;const a=document.createElement('a'),url=URL.createObjectURL(r.blob);a.href=url;a.download='RIPPER-local-backup-'+new Date().toISOString().slice(0,10)+'.ripper-backup';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);say('Downloaded '+r.entries.length+' entries, '+r.settings.length+' settings · '+(r.blob.size/1048576).toFixed(1)+' MiB.');}
+  catch(e){say(e.message)}finally{localProjectBusy=false;localProjectButtons();lock(false);}
+ };
+ choose.onclick=()=>{if(!busy){file.value='';file.click();}};
+ file.onchange=async()=>{const f=file.files[0];if(!f||busy)return;candidate=null;preview.hidden=true;lock(true);
+  try{candidate=await readFullBackup(f,say);if(!alive())return;const g=candidate.groups;say('Verified: '+g.project.length+' named projects, '+g.link.length+' browser-only links, '+g.visual.length+' visual files, '+candidate.settings.length+' settings. '+(candidate.legacy?candidate.legacy+' older archives preserved as-is (may need the original Ripper version). ':'')+'Ready to merge.');preview.hidden=false;}catch(e){say(e.message)}finally{lock(false);}
+ };
+ merge.onclick=async()=>{if(busy||!candidate)return;if(!guard()){say('Stop playback, recording or saving first.');return;}lock(true);localProjectBusy=true;localProjectButtons();
+  try{const r=await mergeFullBackup(candidate,$('fbSettings').checked,say);say('Merged: '+Object.values(r.results).reduce((n,x)=>n+x.added+x.copies,0)+' restored / copied, '+Object.values(r.results).reduce((n,x)=>n+x.skipped,0)+' existing records kept; '+(r.settings.added+r.settings.updated)+' settings restored, '+r.settings.kept+' settings kept, '+r.settings.failed+' settings failed. Open Local songs to load a project. Reload to apply preferences.');candidate=null;preview.hidden=true;}catch(e){say(e.message)}finally{localProjectBusy=false;localProjectButtons();lock(false);}
+ };
+}
+
 function localProjectName(value){return String(value??'').trim().slice(0,80)||'Untitled song'}
 function localProjectSavedMessage(rec,preservedOriginal=false){
  const missing=rec.missing||[];
@@ -7869,7 +8022,7 @@ function localProjectDialog(saveFirst=false){
  dialog('Local songs',
  '<p class="tiny muted">Save the song, arrangement and local audio/video files in this browser. Linked media stays linked. Nothing uploads. Local image cues still need relinking. Missing media does not block saving; any more complete previous save is kept. Keep a downloaded archive as a backup.</p>'+
  '<div class="row"><input id="localSongName" aria-label="Local song name" maxlength="80" placeholder="Song name"><button id="localSongSaveAs" class="primary" type="button">Save as new</button><button id="localSongUpdate" type="button">Save current</button></div>'+
- '<p id="localSongStatus" role="status" class="muted"></p><div id="localSongList" class="bar-saved-list" aria-label="Saved local songs"></div>');
+ '<div class="row"><button id="localBackupOpen" type="button">Full local backup / restore</button></div><p id="localSongStatus" role="status" class="muted"></p><div id="localSongList" class="bar-saved-list" aria-label="Saved local songs"></div>');
  const name=$('localSongName'),list=$('localSongList'),status=$('localSongStatus'),save=$('localSongSaveAs'),update=$('localSongUpdate');
  name.value=activeLocalProject?.name||localProjectName(state.pattern);
  update.hidden=!activeLocalProject;
@@ -7890,7 +8043,7 @@ function localProjectDialog(saveFirst=false){
   }catch(e){say(e.message)}
  };
  const run=async id=>{if(localProjectBusy)return;save.disabled=update.disabled=true;say('Packing local files…');try{const rec=await saveLocalProject(name.value,id);if(rec&&alive()){if(rec.attached){name.value=rec.name;update.hidden=false;}else update.hidden=!activeLocalProject;say(localProjectSavedMessage(rec,rec.preservedOriginal)+(rec.attached?'':' · Current project unchanged.'));await refresh()}}catch(e){say(e.message)}finally{save.disabled=update.disabled=false}};
- save.onclick=()=>run(null);update.onclick=()=>run(activeLocalProject?.id||null);void refresh();
+ $('localBackupOpen').onclick=fullBackupDialog;save.onclick=()=>run(null);update.onclick=()=>run(activeLocalProject?.id||null);void refresh();
  if(saveFirst){name.focus();name.select()}
 }
 function quickLocalSave(){
@@ -8189,8 +8342,8 @@ function setupArchiveControls(){
 }
 
 function project(){
- dialog('Project and session tools','<section aria-label="Kit and song archive"><strong>Kit &amp; Song Archive</strong><p class="tiny muted">One .ripper file with the Media Rack and local sounds. Check Include song to keep the arrangement and active video decks. Send the archive to share the files. Linked media stays linked, including any direct cloud URLs you added.</p><div class="project-actions"><button type="button" id="archiveExport">Export archive</button><button type="button" id="archiveImport">Import archive…</button><label><input id="archiveWithSong" type="checkbox"> Include song</label></div><input hidden id="archiveFile" type="file" accept=".ripper,application/octet-stream"><p id="archiveNote" class="muted" role="status"></p><div id="archivePreview" hidden><button type="button" id="archiveKitLoad">Replace kit only</button> <button type="button" id="archiveSongLoad">Replace kit and song</button></div></section><hr><div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button id="resetPlaybackProject" title="Reset timing and playback state without deleting your project">Reset playback…</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
- setupArchiveControls();
+ dialog('Project and session tools','<div class="row"><button id="projectFullBackup" type="button" class="primary">Full local backup / restore</button></div><hr><section aria-label="Kit and song archive"><strong>Kit &amp; Song Archive</strong><p class="tiny muted">One .ripper file with the Media Rack and local sounds. Check Include song to keep the arrangement and active video decks. Send the archive to share the files. Linked media stays linked, including any direct cloud URLs you added.</p><div class="project-actions"><button type="button" id="archiveExport">Export archive</button><button type="button" id="archiveImport">Import archive…</button><label><input id="archiveWithSong" type="checkbox"> Include song</label></div><input hidden id="archiveFile" type="file" accept=".ripper,application/octet-stream"><p id="archiveNote" class="muted" role="status"></p><div id="archivePreview" hidden><button type="button" id="archiveKitLoad">Replace kit only</button> <button type="button" id="archiveSongLoad">Replace kit and song</button></div></section><hr><div class="project-actions"><button id="openSpectrum">Live spectrum</button><button id="openWhoSampled" type="button">WhoSampled charts ↗</button><button id="riPat">Import pattern JSON</button><button id="rePat">Export pattern JSON</button><button id="riCfg">Import config JSON</button><button id="reCfg">Export everything JSON</button><button id="rsLink">Share link</button><button id="rlLink">Load link</button><button id="rsDefault">Save as default</button><button id="rlDefault">Load default</button><button disabled title="No shared library connected">Shared preset settings · unavailable</button><button id="resetPlaybackProject" title="Reset timing and playback state without deleting your project">Reset playback…</button><button class="danger" id="rrAll">Reset all</button></div><input hidden id="sessionFile" type="file" accept=".json,application/json"><div id="sessionLinkBox" hidden><label for="sessionLink">Session link</label><input style="width:100%" type="text" id="sessionLink"><button id="sessionDo">Open</button></div><p class="muted" id="sessionMsg" role="status"></p><p class="muted">Patterns include BPM, lane assignments, cues, mutes and loop range. Full sessions add mixer, chains and YouTube IDs. Links include the pattern name and video IDs. No media or local filenames are sent. Reload local files into the same slots before importing a full session. Defaults stay in this browser.</p>');
+ setupArchiveControls();$('projectFullBackup').onclick=fullBackupDialog;
  $('openWhoSampled').onclick=()=>window.open('whosampled.html','_blank','noopener');
  const file=$('sessionFile'),field=$('sessionLink'),action=$('sessionDo');
  for(const [suffix,type] of [['Pat','pattern'],['Cfg','session']]){
