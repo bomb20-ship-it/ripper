@@ -700,7 +700,7 @@ body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-
  <div class="grid-wrap"><div id="matrix" class="matrix" role="grid" aria-label="64 step sequencer"></div></div>
  <div class="grid-bottom"><button id="ripperFitGridHeight" type="button" class="small" title="Reset only the sequencer height to fit its rows; keep other layout preferences">Fit height</button><button id="patternSendArrangement" class="small primary" type="button" hidden>Send Pattern to Arrangement</button><div id="ripperCompactTools" role="group" aria-label="Compact grid controls"><label>View <select id="ripperCompactFit" aria-label="Bars visible in sequencer"><option value="1">Fit 1 bar</option><option value="2">Fit 2 bars</option><option value="4">Fit 4 bars</option></select></label><span id="ripperCompactHint" class="tiny muted" aria-live="polite"></span><button type="button" id="ripperCompactDiagnostics" class="small" aria-expanded="false" aria-controls="precisionTimingControls audioTimingCaptureControls">Timing tests ▸</button></div><span class="label">Play range</span><div class="range-group" id="ranges"></div><button class="small" id="prevRange">‹</button><span class="mono" id="rangeDisplay">01–64</span><button class="small" id="nextRange">›</button><div class="divider gate"></div><button class="small gate" id="mapAll">Map cues</button><button class="small gate" id="fillAll">Fill lanes</button><div class="spacer"></div><span class="muted">16 lanes · 64 steps · 4 bars</span></div>
  </section></div>
- <div id="performView" class="other-view hidden"><div id="perfToolbar" aria-label="Performance workspace"><strong>PERFORM</strong><span id="perfPosition" aria-label="Play position">01.01</span><button type="button" id="perfExit">← Sequence</button><button type="button" id="perfMixer">Mixer</button><button type="button" id="perfFocusToggle" aria-pressed="false">More controls</button></div><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><section class="card live-note-card" id="liveNoteRecord" aria-label="Live sequencer recording"><div id="performBankSelect" role="group" aria-label="Performance pad bank"><button type="button" data-pf-bank="sources" aria-pressed="true" aria-controls="liveNoteSounds">Video / audio</button><button type="button" data-pf-bank="lanes" aria-pressed="false" aria-controls="performLaneBank">Mapped lanes</button><div id="pfLayout" role="group" aria-label="Visible pads"><span class="tiny muted">PADS</span><button type="button" data-pf-size="4" aria-pressed="false">4</button><button type="button" data-pf-size="8" aria-pressed="false">8</button><button type="button" data-pf-size="12" aria-pressed="true">12</button><button type="button" data-pf-size="16" aria-pressed="false">16</button></div><div id="pfPage" role="group" aria-label="Pad bank pages"><button type="button" id="pfPrev" aria-label="Previous pad bank">‹</button><span id="pfPageStatus" role="status" aria-live="polite"></span><button type="button" id="pfNext" aria-label="Next pad bank">›</button></div></div><div class="live-note-top"><button type="button" class="primary" id="liveNoteRecordButton" aria-pressed="false" title="Restart the active loop with four metronome clicks, then overdub hits">● Record hits</button><div class="live-note-count" id="liveNoteCount" aria-label="Count-in" hidden><span data-beat="1">1</span><span data-beat="2">2</span><span data-beat="3">3</span><span data-beat="4">4</span></div><label>Cue <select id="liveNoteCue" aria-label="Video cue to play"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><span id="liveNoteRecordStatus" role="status" class="muted" aria-live="polite">Record the active loop · 1 bar count-in · existing hits are kept.</span></div><div class="live-note-sounds" id="liveNoteSounds" aria-label="Video, sound and loop performance pads"></div></section><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card" id="performLaneBank"><div class="spread"><h3>Lane pads</h3><span class="muted tiny">Use Shift on marked shortcuts · lane routes in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(64)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
+ <div id="performView" class="other-view hidden"><div id="perfToolbar" aria-label="Performance workspace"><strong>PERFORM</strong><span id="perfPosition" aria-label="Play position">01.01</span><button type="button" id="perfExit">← Sequence</button><button type="button" id="perfMixer">Mixer</button><button type="button" id="perfMapToggle" aria-pressed="false" title="Map any performance pad to a channel and cue (Alt+M)" aria-keyshortcuts="Alt+M">Map cues</button><button type="button" id="perfFocusToggle" aria-pressed="false">More controls</button></div><div class="view-title"><h2>Perform</h2><span class="muted">Play the material. Keep the technical controls out of the way.</span></div><section class="card live-note-card" id="liveNoteRecord" aria-label="Live sequencer recording"><div id="performBankSelect" role="group" aria-label="Performance pad bank"><button type="button" data-pf-bank="sources" aria-pressed="true" aria-controls="liveNoteSounds">Video / audio</button><button type="button" data-pf-bank="lanes" aria-pressed="false" aria-controls="performLaneBank">Mapped lanes</button><div id="pfLayout" role="group" aria-label="Visible pads"><span class="tiny muted">PADS</span><button type="button" data-pf-size="4" aria-pressed="false">4</button><button type="button" data-pf-size="8" aria-pressed="false">8</button><button type="button" data-pf-size="12" aria-pressed="true">12</button><button type="button" data-pf-size="16" aria-pressed="false">16</button></div><div id="pfPage" role="group" aria-label="Pad bank pages"><button type="button" id="pfPrev" aria-label="Previous pad bank">‹</button><span id="pfPageStatus" role="status" aria-live="polite"></span><button type="button" id="pfNext" aria-label="Next pad bank">›</button></div></div><div class="live-note-top"><button type="button" class="primary" id="liveNoteRecordButton" aria-pressed="false" title="Restart the active loop with four metronome clicks, then overdub hits">● Record hits</button><div class="live-note-count" id="liveNoteCount" aria-label="Count-in" hidden><span data-beat="1">1</span><span data-beat="2">2</span><span data-beat="3">3</span><span data-beat="4">4</span></div><label>Cue <select id="liveNoteCue" aria-label="Video cue to play"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><span id="liveNoteRecordStatus" role="status" class="muted" aria-live="polite">Record the active loop · 1 bar count-in · existing hits are kept.</span></div><div class="live-note-sounds" id="liveNoteSounds" aria-label="Video, sound and loop performance pads"></div></section><div class="perform-stage" id="performStage"><div class="monitor-view" id="bigMonitor"></div><button id="performFull" class="small" title="Expand the video monitor">⛶ Fullscreen</button></div><div class="card" id="performLaneBank"><div class="spread"><h3>Lane pads</h3><span class="muted tiny">Use Shift on marked shortcuts · lane routes in Sequence</span></div><div class="pad-bank" id="pads"></div></div><div class="card"><h3>Immediate variations</h3><div class="row"><button class="primary" onclick="actions.mutate()">Mutate rhythm</button><button onclick="actions.randomCue()">Shuffle cue positions</button><button onclick="actions.randomAll()">Shuffle all sources</button><button onclick="actions.range(8)">Loop 8 steps</button><button onclick="actions.range(64)">Full pattern</button><button onclick="actions.undo()">↶ Undo</button></div></div></div>
  <div id="mixerView" class="other-view hidden"><div class="view-title"><h2>Mixer</h2><span class="muted">All video and audio levels, tempo and effects in one dedicated workspace.</span></div><div class="card"><div class="spread"><h3>Video sources</h3><span class="label">Volume · mute / solo · source tempo</span></div><div class="mixer-grid" id="videoMixer"></div></div><div class="card"><div class="spread"><h3>Sounds A–X</h3><span class="label">Volume · mute / solo · signal</span></div><div class="mixer-grid sound-mixer-grid" id="audioMixer"></div></div><div class="card"><div class="spread"><h3>Choke groups</h3><span class="label">Playback priority</span></div><label class="field" style="max-width:320px"><span class="label">Audio / video interaction</span><select id="chokeMode"><option value="layer">Layer together (default)</option><option value="audio">Audio cuts video</option><option value="video">Video cuts audio</option></select></label><p class="tiny muted" id="chokeStatus" role="status"></p><p class="tiny muted">Separate from mute. Existing cuts between video clips are unchanged.</p></div><div class="card"><h3>Master audio effects</h3><div class="row" style="flex-wrap:wrap;margin:0 0 8px"><label for="masterChainMode" class="label">Master chain</label><select id="masterChainMode" style="width:auto" aria-describedby="masterChainHint"><option value="tame">Tame</option><option value="aggro" selected>Aggro</option><option value="off">Off</option></select><span id="masterChainReduction" class="pill mono" hidden></span></div><p class="tiny muted" id="masterChainHint">Compressor → soft clipper → limiter. Aggro uses tighter compression and more drive.</p><p class="tiny muted">Applies to local videos, bundled clips, samples and loops. YouTube embeds can use volume, mute and solo, but their audio cannot be routed through these effects.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px"><label class="field"><span class="label">Reverb</span><input type="range" min="0" max="100" value="0" data-master-effect="reverb"></label><label class="field"><span class="label">Delay</span><input type="range" min="0" max="100" value="0" data-master-effect="delay"></label><label class="field"><span class="label">Saturation</span><input type="range" min="0" max="100" value="0" data-master-effect="saturation"></label></div><p class="tiny muted" id="masterEffectStatus" role="status"></p></div></div>
 </main>
 <aside class="right" id="studioInspectorPanel"><div id="studioVideoDockSpace" aria-hidden="true"></div><div class="studio-inspector-content"><button type="button" class="studio-panel-close" data-studio-close aria-label="Close inspector">× Close</button><div class="section-head"><span class="label">Inspector</span><span class="pill" id="insBadge">LANE Q</span></div><div class="context-tabs"><button data-ins="lane" class="active">Lane</button><button data-ins="step">Step</button><button data-ins="source">Source</button></div><div id="inspector"></div><div class="inspect-section"><h4>Quick controls</h4><div class="hint"><span class="key">1–8</span> select the assigned source’s cue<br><span class="key">0</span> select Stop cue<br><span class="key">L + key</span> capture cue<br><span class="key">K + key</span> remap trigger<br><span class="key">Space</span> start / stop</div></div></div></aside>
@@ -4532,18 +4532,19 @@ function setRange(n){if(window.ripperClipScope&&(state.playing||hardDrumGuard())
 // Performance input: attack on pointer down for mouse, touch and pen.
  // Keep keyboard / assistive activation on click. No delayed compatibility hit.
 function bindPerformancePad(button,hit){
+ const fire=()=>{if(!window.ripperPerformMapping?.handlePad(button))hit();};
  let pending=false;
  button.onpointerdown=e=>{
   if(button.disabled||e.button!==0)return;
   pending=true;
   if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
-  hit();
+  fire();
  };
  button.onpointercancel=()=>{pending=false;};
  button.onclick=e=>{
   if(button.disabled)return;
   if(e.detail!==0&&window.PointerEvent&&(pending||e.pointerType==='touch'||e.pointerType==='pen'||e.sourceCapabilities?.firesTouchEvents)){pending=false;return;}
-  pending=false;hit();
+  pending=false;fire();
  };
 }
 function renderPads(){$('pads').innerHTML=laneKeys.map((k,i)=>'<button class="performance-pad" style="--deck:'+(visualFxCue(savedLaneBrush(i))?'#d6acf7':imageCue(savedLaneBrush(i))?'#bce9ff':textCue(savedLaneBrush(i))?'#e8f5a1':color(state.assign[i]))+'" data-pad="'+i+'" aria-keyshortcuts="'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'Shift+':'')+k+'">'+((blVideoKeys+blSoundKeys+blLoopKeys).includes(k)?'⇧':'')+k+' <small style="opacity:.6;font-size:10px">'+(visualFxCue(savedLaneBrush(i))?'VFX':imageCue(savedLaneBrush(i))?'IMG':textCue(savedLaneBrush(i))?'TXT':masterFxCue(savedLaneBrush(i))?'FX':(soundBrush(savedLaneBrush(i))||('V'+(state.assign[i]+1))))+'</small></button>').join('');$('pads').querySelectorAll('button').forEach(b=>bindPerformancePad(b,()=>playRipperPad(+b.dataset.pad)));}
@@ -8462,6 +8463,7 @@ function handleRipperKeys(e){
   return;
  }
  const key=e.key.toUpperCase(),lane=laneKeys.indexOf(key);
+ if(window.ripperPerformMapping?.handleKey(e))return;
  if(!e.shiftKey&&key==='0'&&state.view==='sequence'){
   e.preventDefault();if(e.repeat)return;
   // Linked Sequence and Arrangement use the same source-aware Stop brush.
@@ -13497,9 +13499,9 @@ document.addEventListener('DOMContentLoaded',()=>{
    }
   });
  }
- function hit(slot){
-  const hitAt=performance.now(),button=pads[slot],lane=padLane(slot);
-  const event=String(state.segment);
+ function hit(slot,explicitCue=null){
+  const hitAt=performance.now(),button=pads[slot],lane=explicitCue===null?padLane(slot):sourceCueLane(slot);
+  const event=String(explicitCue===null?state.segment:explicitCue);
   if(!videoDecks[slot]){setStatus('Video '+(slot+1)+' is empty. Load a source first.');return}
   if(lane>=0&&laneSilent(lane)){setStatus('Video '+(slot+1)+' has no audible pad lane.');return}
   if(startupMuted)setStartupMuted(false);
@@ -17280,4 +17282,118 @@ document.addEventListener('DOMContentLoaded',()=>{
 :is(#app,.ripper-editor-popup) :is(.lane,.lsq-track,.lt-track):has(> button:is([data-lmute],[data-cg-arr-mute],[data-lsq-mute],[data-mute],[data-smute],[data-loop-mute],[data-mix-mute],#audioMixer button[aria-label^="Mute sound "]):is(.active,[aria-pressed=true])):has(> button:is([data-lsolo],[data-cg-arr-solo],[data-lsq-solo],[data-solo],[data-mix-solo],#audioMixer button[aria-label^="Solo sound "]):is(.active,[aria-pressed=true])){box-shadow:inset 3px 0 #f04444,inset -3px 0 #ffd34c}
 /* Match focus-specific selector precedence so touch pads do not start a scroll gesture. */
 #app.studio-redesign[data-studio-view=perform][data-perform-focus=on] :is(#liveNoteSounds,#pads) button{touch-action:none!important}
-</style><style id="ripper-b20-shortcut">#app.rd-ready>.header>#rdBomb20{order:2;min-height:38px;white-space:nowrap;font-weight:650;border-color:#a17c35;color:#ffd34c}#app.rd-ready>.header>#rdBomb20:hover{background:#38301d}@media(max-width:760px),(max-width:1000px) and (pointer:coarse),(max-width:1000px) and (max-height:520px){#app.studio-redesign[data-rm-header=open]>.header>#rdBomb20{display:inline-flex!important;min-height:44px}}</style></body></html>
+</style><style id="ripper-b20-shortcut">#app.rd-ready>.header>#rdBomb20{order:2;min-height:38px;white-space:nowrap;font-weight:650;border-color:#a17c35;color:#ffd34c}#app.rd-ready>.header>#rdBomb20:hover{background:#38301d}@media(max-width:760px),(max-width:1000px) and (pointer:coarse),(max-width:1000px) and (max-height:520px){#app.studio-redesign[data-rm-header=open]>.header>#rdBomb20{display:inline-flex!important;min-height:44px}}</style><style id="ripper-perform-cue-map-style">
+#perfMapToggle[aria-pressed=true]{background:#dfad4c;color:#161616;border-color:#ffd36b;font-weight:bold}
+#app.pf-cue-map-armed :is(#liveNoteSounds,#pads) button{outline:2px dashed #e2b760;outline-offset:-3px}
+#app[data-studio-view=perform] :is(#liveNoteSounds,#pads) button[data-pf-mapped]::after{content:attr(data-pf-mapped);display:block;color:#ffda8a;font-size:clamp(11px,1.2vw,15px);font-weight:bold;line-height:1.15;margin-top:3px}
+#pfCueMapDialog{width:min(380px,calc(100vw - 24px));max-width:100%;padding:16px;border:1px solid #e2b760;background:#1a2025;color:#eee;border-radius:10px;box-shadow:0 12px 60px #000b}
+#pfCueMapDialog::backdrop{background:#0009}
+#pfCueMapDialog h2{margin:0 0 8px;font-size:21px}#pfCueMapDialog p{color:#b4bec5;line-height:1.4;margin:0 0 14px}
+#pfCueMapDialog label{display:grid;gap:4px;margin:12px 0;font-weight:700}
+#pfCueMapDialog select,#pfCueMapDialog button{font-size:16px;min-height:44px;padding:8px;max-width:100%}
+#pfMapActions{display:flex;gap:6px;flex-wrap:wrap}#pfMapSave{flex:1;background:#e2b760;color:#111;font-weight:bold}
+</style>
+<dialog id="pfCueMapDialog" aria-labelledby="pfMapTitle"><h2 id="pfMapTitle">Map pad</h2><p>Choose the channel and exact cue. Mapping does not change the sequence or cue positions.</p><label>Channel<select id="pfMapSource"></select></label><label>Cue<select id="pfMapCue"></select></label><div id="pfMapActions"><button type="button" id="pfMapSave">Assign</button><button type="button" id="pfMapClear">Reset pad</button><button type="button" id="pfMapCancel">Cancel</button></div><p style="margin-top:12px;margin-bottom:0;font-size:12px">Mappings are saved on this browser. Done mapping returns pads to live playback.</p></dialog><script id="ripper-perform-cue-map-script">(()=>{'use strict';
+const by=id=>document.getElementById(id);
+const validSource=s=>/^(?:V[1-4]|[A-X]|IM|TX|VX|FX)$/.test(s||'');
+const valid=b=>b&&validSource(b.source)&&Number.isInteger(b.cue)&&b.cue>=1&&b.cue<=8;
+const keyOf=b=>b?.dataset?.pfSource?'source:'+b.dataset.pfSource:b?.dataset?.pad!==undefined?'lane:'+b.dataset.pad:null;
+const validKey=k=>/^(?:source:(?:V[1-4]|[A-X])|lane:(?:[0-9]|[12][0-9]|3[01]))$/.test(k||'');
+const label=s=>/^V[1-4]$/.test(s)?'Video '+s[1]:({IM:'Image',TX:'Text',VX:'Visual FX',FX:'Master FX'}[s]||'Sound '+s);
+const storageKey='ripper.perform.cueMap.v1';
+let maps=Object.create(null),armed=false,target=null;
+try{const old=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const [k,v] of Object.entries(old||{}))if(validKey(k)&&valid(v))maps[k]={source:v.source,cue:v.cue};}catch{}
+const active=()=>state.view==='perform'&&!by('app').classList.contains('ripper-quick');
+const allPads=()=>[...by('liveNoteSounds').querySelectorAll('button[data-pf-source]'),...by('pads').querySelectorAll('button[data-pad]')];
+const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(maps));}catch{toast('Mapping saved for this session only.');}};
+function bindingFor(button){
+ const k=keyOf(button);if(maps[k])return maps[k];
+ if(button.dataset.pfSource)return {source:button.dataset.pfSource,cue:Math.max(1,Math.min(8,state.segment||1))};
+ const lane=+button.dataset.pad,brush=savedLaneBrush(lane),letter=soundBrush(brush),v=visualFxCue(brush)?'VX':imageCue(brush)?'IM':textCue(brush)?'TX':masterFxCue(brush)?'FX':null;
+ return {source:letter||v||'V'+(state.assign[lane]+1),cue:Math.max(1,Math.min(8,eventCue(brush)||1))};
+}
+function paint(){
+ const b=by('perfMapToggle');if(!b)return;
+ b.setAttribute('aria-pressed',String(armed));b.textContent=armed?'Done mapping':'Map cues';
+ by('app').classList.toggle('pf-cue-map-armed',armed);
+ for(const pad of allPads()){
+  const m=maps[keyOf(pad)];
+  if(pad.dataset.pfOriginalLabel===undefined)pad.dataset.pfOriginalLabel=pad.getAttribute('aria-label')||pad.textContent.trim();
+  if(m){pad.dataset.pfMapped=m.source+' · '+m.cue;pad.setAttribute('aria-label',pad.dataset.pfOriginalLabel+' mapped to '+label(m.source)+' cue '+m.cue);}
+  else{delete pad.dataset.pfMapped;pad.setAttribute('aria-label',pad.dataset.pfOriginalLabel);}
+ }
+}
+function setMode(on){
+ if(on&&(!active()||by('dialog').open))return;
+ armed=Boolean(on);
+ if(!armed&&by('pfCueMapDialog').open)by('pfCueMapDialog').close();
+ paint();
+}
+function edit(button){
+ const k=keyOf(button);if(!validKey(k))return;
+ const binding=bindingFor(button);target=k;
+ by('pfMapTitle').textContent='Map '+(button.dataset.pfSource?'pad '+button.dataset.pfSource:'lane '+laneKeys[+button.dataset.pad]);
+ by('pfMapSource').value=binding.source;
+ by('pfMapCue').value=String(binding.cue);
+ by('pfMapClear').disabled=!maps[k];
+ by('pfCueMapDialog').showModal();
+}
+function trigger(mapping){
+ const {source,cue}=mapping,when=performance.now(),letter=audioLetters.indexOf(source);
+ if(/^V[1-4]$/.test(source)){window.ripperDockPads?.hit(+source[1]-1,cue);return;}
+ if(letter>=0){
+  if(soundSuppressed(letter)){toast('Unmute '+source+' first.');return;}
+  if(letter<factoryPadCount)triggerAudio(letter,true,cue,null,cueVolume('audio',letter,cue));
+  else triggerLoop(letter-factoryPadCount,String(cue),null,false,cueVolume('audio',letter,cue));
+  liveNotes.sound(letter,source+cue,when);return;
+ }
+ const event=source+cue,match=source==='IM'?imageCue:source==='TX'?textCue:source==='VX'?visualFxCue:masterFxCue;
+ if(source==='FX'&&!masterFxCue(event)){toast('No FX cue '+cue);return;}
+ let lane=state.grid.findIndex((row,r)=>!laneSilent(r)&&(match(savedLaneBrush(r))||row.some(match)));
+ if(lane<0)lane=state.mutes.findIndex((_,i)=>!laneSilent(i));
+ if(lane<0){toast('Unmute at least one lane first.');return;}
+ triggerLane(lane,event,true);liveNotes.hit(lane,event,when);
+}
+function handlePad(button){
+ if(!active()||!keyOf(button)||!button.closest('#liveNoteSounds,#pads'))return false;
+ if(armed){if(!by('pfCueMapDialog').open)edit(button);return true;}
+ const m=maps[keyOf(button)];if(!m)return false;trigger(m);return true;
+}
+function keyboardPad(e){
+ const key=e.key.toUpperCase();let source=null;
+ if(!e.shiftKey&&key.length===1){
+  const v=blVideoKeys.indexOf(key),s=blSoundKeys.indexOf(key),l=blLoopKeys.indexOf(key);
+  if(v>=0)source='V'+(v+1);else if(s>=0)source=audioLetters[s];else if(l>=0)source=audioLetters[l+factoryPadCount];
+ }
+ if(source)return by('liveNoteSounds').querySelector('[data-pf-source="'+source+'"]');
+ const lane=laneKeys.indexOf(key);return lane<0?null:by('pads').querySelector('[data-pad="'+lane+'"]');
+}
+function handleKey(e){
+ if(!active()||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return false;
+ const b=keyboardPad(e);if(!b)return false;
+ if(!armed&&!maps[keyOf(b)])return false;
+ e.preventDefault();if(!e.repeat)handlePad(b);return true;
+}
+window.ripperPerformMapping={handlePad,handleKey};
+document.addEventListener('DOMContentLoaded',()=>{
+ const b=by('perfMapToggle'),d=by('pfCueMapDialog');
+ if(!b||!d)return;
+ for(const s of ['V1','V2','V3','V4',...audioLetters,'IM','TX','VX','FX'])by('pfMapSource').add(new Option(label(s)+' ('+s+')',s));
+ for(let n=1;n<=8;n++)by('pfMapCue').add(new Option('Cue '+n,String(n)));
+ b.onclick=()=>setMode(!armed);
+ by('pfMapSave').onclick=()=>{const v={source:by('pfMapSource').value,cue:Number(by('pfMapCue').value)};if(validKey(target)&&valid(v)){maps[target]=v;save();paint();d.close();}};
+ by('pfMapClear').onclick=()=>{if(validKey(target)){delete maps[target];save();paint();}d.close();};
+ by('pfMapCancel').onclick=()=>d.close();
+ d.addEventListener('close',()=>{target=null;b.focus();});
+ document.addEventListener('keydown',e=>{
+  if(d.open){if(e.key==='Escape'){e.preventDefault();d.close();}e.stopImmediatePropagation();return;}
+  if(active()&&!e.ctrlKey&&!e.metaKey&&e.altKey&&e.key.toLowerCase()==='m'&&!e.target?.closest?.('input,textarea,select,[contenteditable=true]')){
+   e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)setMode(!armed);
+  }else if(active()&&armed&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();setMode(false);}
+ },true);
+ for(const id of ['liveNoteSounds','pads'])new MutationObserver(paint).observe(by(id),{childList:true});
+ new MutationObserver(()=>{if(!active()&&armed)setMode(false);}).observe(by('app'),{attributes:true,attributeFilter:['data-studio-view','class']});
+ paint();
+},{once:true});
+})();
+</script></body></html>
