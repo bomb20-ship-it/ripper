@@ -17340,7 +17340,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 #pfCueMapDialog select,#pfCueMapDialog button{font-size:16px;min-height:44px;padding:8px;max-width:100%}
 #pfMapActions{display:flex;gap:6px;flex-wrap:wrap}#pfMapSave{flex:1;background:#e2b760;color:#111;font-weight:bold}
 </style>
-<dialog id="pfCueMapDialog" aria-labelledby="pfMapTitle"><div id="pfMapHeader"><h2 id="pfMapTitle">Map pad</h2><div id="pfMapActions"><button type="button" id="pfMapClear">Reset pad</button><button type="button" id="pfMapCancel">Cancel</button></div></div><section id="pfMapCueSection" aria-label="Direct cue selection"><div id="pfMapCueHeading"><strong id="pfMapChosen"></strong><span>Tap cue to assign</span></div><div id="pfMapCues" role="group" aria-label="Cues 1 to 8" class="cue-points"></div></section><div id="pfMapSources" class="ripper-route-picker" aria-label="Channel selection"></div><p id="pfMapFoot">Tap a channel, then a cue. No extra Apply step. Existing cue positions and sequence stay unchanged.</p></dialog><style id="ripper-perform-direct-picker">
+<dialog id="pfCueMapDialog" aria-labelledby="pfMapTitle"><div id="pfMapHeader"><h2 id="pfMapTitle">Map pad</h2><div id="pfMapActions"><button type="button" id="pfMapClear">Reset pad</button><button type="button" id="pfMapCancel">Cancel</button></div></div><section id="pfMapCueSection" aria-label="Direct cue selection"><div id="pfMapCueHeading"><strong id="pfMapChosen"></strong><span>Tap cue to assign</span><button type="button" id="pfChangeCue" title="Open full source and zoomed cue timelines">Change cue…</button></div><div id="pfMapCues" role="group" aria-label="Cues 1 to 8" class="cue-points"></div></section><div id="pfMapSources" class="ripper-route-picker" aria-label="Channel selection"></div><p id="pfMapFoot">Tap a channel, then a cue. No extra Apply step. Existing cue positions and sequence stay unchanged.</p><section id="pfCueEditor" hidden aria-label="Edit cue position"></section></dialog><style id="ripper-perform-direct-picker">
 #pfCueMapDialog{width:min(720px,calc(100vw - 18px));max-height:calc(100dvh - 24px);overflow:hidden;padding:10px;box-sizing:border-box}
 #pfCueMapDialog[open]{display:flex;flex-direction:column;gap:8px}
 #pfMapHeader,#pfMapCueHeading{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
@@ -17371,7 +17371,7 @@ const keyOf=b=>b?.dataset?.pfSource?'source:'+b.dataset.pfSource:b?.dataset?.pad
 const validKey=k=>/^(?:source:(?:V[1-4]|[A-X])|lane:(?:[0-9]|[12][0-9]|3[01]))$/.test(k||'');
 const label=s=>/^V[1-4]$/.test(s)?'Video '+s[1]:({IM:'Image',TX:'Text',VX:'Visual FX',FX:'Master FX'}[s]||'Sound '+s);
 const storageKey='ripper.perform.cueMap.v1';
-let maps=Object.create(null),armed=false,target=null,choice=null;
+let maps=Object.create(null),armed=false,target=null,choice=null,pickedCue=1,cueEditor=null;
 try{const old=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const [k,v] of Object.entries(old||{}))if(validKey(k)&&valid(v))maps[k]={source:v.source,cue:v.cue};}catch{}
 const active=()=>state.view==='perform'&&!by('app').classList.contains('ripper-quick');
 const allPads=()=>[...by('liveNoteSounds').querySelectorAll('button[data-pf-source]'),...by('pads').querySelectorAll('button[data-pad]')];
@@ -17403,7 +17403,7 @@ function edit(button){
  const k=keyOf(button);if(!validKey(k))return;
  const binding=bindingFor(button);target=k;
  by('pfMapTitle').textContent='Map '+(button.dataset.pfSource?'pad '+button.dataset.pfSource:'lane '+laneKeys[+button.dataset.pad]);
- choice=binding.source;
+ choice=binding.source;pickedCue=binding.cue;
  by('pfMapClear').disabled=!maps[k];
  makePicker(binding.cue);
  by('pfCueMapDialog').showModal();
@@ -17439,7 +17439,8 @@ function cueInfo(s,n){
 }
 function renderPickerCues(selectedCue=null){
  if(!validSource(choice))return;
- const root=by('pfMapCues'),info=sourceInfo(choice);
+ pickedCue=selectedCue||1;const root=by('pfMapCues'),info=sourceInfo(choice);
+ const edit=by('pfChangeCue');edit.disabled=!(/^V[1-4]$/.test(choice)||audioLetters.includes(choice)&&choice.length===1);edit.title=edit.disabled?'This instrument has no media time position.':'Open whole-source and zoomed cue selectors';
  by('pfMapChosen').textContent=choice+' · '+info.name;
  root.style.setProperty('--map-accent',info.color);
  root.replaceChildren();
@@ -17472,6 +17473,75 @@ function makePicker(cue){
  }
  renderPickerCues(cue);
 }
+
+function editBlocked(){return !journalReady||state.playing||barRun||transportPreparation||window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()||!!window.ripperClipScope;}
+function mediaCueTarget(source){
+ if(/^V[1-4]$/.test(source)){
+  const slot=+source[1]-1,entry=videoDecks[slot],lane=sourceCueLane(slot),duration=Number(sources[slot]?.duration);
+  if(lane<0)return {error:'Assign this numbered video to a sequencer lane before editing its cues.'};
+  if(!entry||!Number.isFinite(duration)||duration<=0)return {error:'Load a video with known duration first. For an embedded video, start its player once to obtain duration.'};
+  return {source,kind:'video',slot,lane,entry,duration,cap:Math.max(0,Math.floor((duration-.08)*1000)/1000),time:n=>cueAt(lane,n,duration,entry.start||0)};
+ }
+ const slot=source.length===1?audioLetters.indexOf(source):-1;
+ if(slot<0)return {error:'This source is not time-based.'};
+ if(instrumentOn(slot)||hardDrumOn(slot))return {error:'This is a synthesizer. Choose its cue directly instead of editing a media timestamp.'};
+ const yt=state.letterYoutube[slot],entry=slot<factoryPadCount?audioBank[slot]:loopDecks[slot-factoryPadCount];
+ const duration=Number(yt?letterYTPlayers.get(slot)?.duration:entry?.el?.duration??(slot<factoryPadCount&&fallbackSound(slot)?synthDurations[slot]:0));
+ if(!Number.isFinite(duration)||duration<=0||(!yt&&!entry&&!(slot<factoryPadCount&&fallbackSound(slot))))return {error:'Load a time-based sound or video with known duration first.'};
+ return {source,kind:'audio',slot,entry,yt,duration,cap:Math.max(0,Math.floor((duration-((yt||entry?.el?.tagName==='VIDEO')?.08:.012))*1000)/1000),time:n=>Math.min(Math.max(0,duration),Math.max(0,state.audioCues[slot]?.[n-1]||0))};
+}
+function leaveCueEditor(repaint=true){
+ const node=by('pfCueEditor');if(!node)return;cueEditor=null;node.hidden=true;node.replaceChildren();delete by('pfCueMapDialog').dataset.editingCue;
+ if(repaint&&by('pfCueMapDialog').open){renderPickerCues(pickedCue);by('pfChangeCue').focus();}
+}
+function openCueEditor(){
+ if(!validKey(target)||!validSource(choice)||editBlocked()){toast('Stop playback / recording before editing a cue.');return;}
+ const t=mediaCueTarget(choice),host=by('pfCueEditor');
+ if(t.error){host.hidden=false;by('pfCueMapDialog').dataset.editingCue='on';cueEditor={error:true};host.innerHTML='<h3>Change cue</h3><p role="status">'+catalogEscape(t.error)+'</p><button id="pfCueBack" type="button">← Back to mapping</button>';$('pfCueBack').onclick=()=>leaveCueEditor();return;}
+ const e={target:t,cue:pickedCue||1,value:0,span:2,start:0,offset:0,original:null};cueEditor=e;
+ host.hidden=false;by('pfCueMapDialog').dataset.editingCue='on';
+ host.innerHTML='<div class="row"><button id="pfCueBack" type="button">← Map pads</button><strong id="pfCueEditTitle"></strong><span class="spacer"></span><span id="pfCueEditDuration" class="tiny muted"></span></div>'+
+ '<div class="pf-edit-cues" id="pfEditCueNumbers" role="group" aria-label="Choose cue to edit"></div>'+
+ '<label class="pf-edit-label">Entire source <span id="pfWholeTime" class="mono"></span></label><div class="pf-cue-ruler" id="pfFullMarks"></div><input id="pfCueFull" aria-label="Entire source cue position" type="range" min="0" step="0.001"><div class="pf-edit-label"><span>0:00</span><span id="pfFullEnd"></span></div>'+
+ '<div class="row pf-edit-zoom-actions"><strong>Zoomed cue</strong><label>Window <select id="pfCueZoom"><option value="0.5">0.5 s</option><option value="1">1 s</option><option value="2" selected>2 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="30">30 s</option></select></label><button id="pfCueCenter" type="button">Center</button></div>'+
+ '<div class="pf-cue-ruler" id="pfZoomMarks"></div><input id="pfCueFine" aria-label="Zoomed cue position" type="range" step="0.001"><div class="pf-edit-label"><span id="pfZoomFrom"></span><span id="pfZoomTo"></span></div><label>Pan window <input id="pfCuePan" aria-label="Pan zoom window" type="range" min="0" step="0.001"></label>'+
+ '<div class="row pf-edit-number"><label>Seconds <input id="pfCueExact" type="number" aria-label="Exact cue seconds" min="0" step=".001"></label><button id="pfCueMinus" type="button">−10 ms</button><button id="pfCuePlus" type="button">+10 ms</button></div>'+
+ '<p id="pfCueEditNote" class="tiny muted" role="status"></p><div class="row pf-edit-submit"><button type="button" id="pfCueSaveAssign" class="primary">Save &amp; assign</button><button type="button" id="pfCueSaveOnly">Save cue only</button><button type="button" id="pfCueDiscard">Discard</button></div>';
+ const byId=id=>document.getElementById(id),clamp=v=>Math.min(t.cap,Math.max(0,Math.round((Number.isFinite(v)?v:0)*1000)/1000)),span=()=>Math.min(t.duration,e.span),maxStart=()=>Math.max(0,t.duration-span());
+ const center=()=>e.start=Math.max(0,Math.min(maxStart(),e.value-span()/2));
+ const marks=(el,start,len)=>{
+  el.replaceChildren();if(!len)return;
+  for(let n=1;n<=8;n++){const time=n===e.cue?e.value:t.time(n),pct=(time-start)/len*100;if(pct<0||pct>100)continue;const line=document.createElement('span');line.className='pf-cue-line'+(n===e.cue?' active':'');line.style.left=Math.min(99,pct)+'%';line.textContent=n;el.append(line);}
+ };
+ function paintPosition(){
+  const fine=byId('pfCueFine'),pan=byId('pfCuePan'),full=byId('pfCueFull');full.max=t.cap;full.value=e.value;
+  fine.min=Math.min(t.cap,e.start);fine.max=Math.min(t.cap,e.start+span());fine.value=Math.max(+fine.min,Math.min(+fine.max,e.value));
+  pan.max=maxStart();pan.value=e.start;pan.disabled=!maxStart();
+  byId('pfCueExact').max=t.cap;byId('pfCueExact').value=e.value.toFixed(3);byId('pfWholeTime').textContent=preciseCueTime(e.value);byId('pfFullEnd').textContent=preciseCueTime(t.duration);
+  byId('pfZoomFrom').textContent=preciseCueTime(e.start);byId('pfZoomTo').textContent=preciseCueTime(e.start+span());
+  byId('pfCueEditTitle').textContent=t.source+' · Cue '+e.cue;byId('pfCueEditDuration').textContent=preciseCueTime(t.duration);
+  marks(byId('pfFullMarks'),0,t.duration);marks(byId('pfZoomMarks'),e.start,span());
+  byId('pfCueEditNote').textContent=(t.kind==='video'?'Video lane '+laneKeys[t.lane]+' · ':'Sound '+t.source+' · ')+'Original '+preciseCueTime(e.original)+' → '+preciseCueTime(e.value)+'. '+(t.kind==='video'?'Updates the shared Pattern / Perform lane cue; saved Arrangement clips retain their own cue snapshots.':'Updates this sound cue wherever the sample is used.')+' Other cues and steps stay unchanged.';
+  for(const b of byId('pfEditCueNumbers').children){const selected=+b.dataset.cue===e.cue;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));}
+ }
+ function select(n){e.cue=n;pickedCue=n;e.original=t.time(n);e.value=clamp(e.original);center();paintPosition();}
+ function setValue(value,shouldCenter){if(!Number.isFinite(value))return;e.value=clamp(value);if(shouldCenter)center();paintPosition();}
+ for(let n=1;n<=8;n++){const b=document.createElement('button');b.type='button';b.dataset.cue=n;b.textContent=n;b.setAttribute('aria-label','Edit cue '+n);b.onclick=()=>select(n);byId('pfEditCueNumbers').append(b);}
+ byId('pfCueFull').oninput=x=>setValue(x.target.valueAsNumber,true);byId('pfCueFine').oninput=x=>setValue(x.target.valueAsNumber,false);byId('pfCueExact').onchange=x=>setValue(x.target.valueAsNumber,true);
+ byId('pfCueZoom').onchange=x=>{e.span=+x.target.value;center();paintPosition();};byId('pfCuePan').oninput=x=>{e.start=Number(x.target.value);paintPosition();};byId('pfCueCenter').onclick=()=>{center();paintPosition();};
+ byId('pfCueMinus').onclick=()=>setValue(e.value-.01,true);byId('pfCuePlus').onclick=()=>setValue(e.value+.01,true);
+ byId('pfCueBack').onclick=byId('pfCueDiscard').onclick=()=>leaveCueEditor();
+ function commit(assign){
+  // Re-read the exact same target before touching data. A media replacement,
+  // source-lane reassignment, or playback start invalidates the edit.
+  const fresh=mediaCueTarget(t.source);
+  if(cueEditor!==e||editBlocked()||fresh.error||fresh.entry!==t.entry||fresh.yt!==t.yt||fresh.lane!==t.lane||Math.abs(fresh.duration-t.duration)>.003||Math.abs(fresh.time(e.cue)-e.original)>.0005){byId('pfCueEditNote').textContent='Source, cue or playback changed. Go back and reopen this editor.';return;}
+  const raw=byId('pfCueExact').valueAsNumber;if(!Number.isFinite(raw)){byId('pfCueEditNote').textContent='Enter a valid cue time.';return;}const next=clamp(raw),changed=Math.abs(next-e.original)>.0005;if(changed){checkpoint();if(t.kind==='video'){state.cueOverrides[t.lane][e.cue-1]=next;state.cueFractions[t.lane][e.cue-1]=null;}else state.audioCues[t.slot][e.cue-1]=next;timedWav.editChanged();renderCue();window.ripperDraft?.changed();updateUndo();}
+  const n=e.cue;leaveCueEditor(!assign);if(assign)assignCue(n);toast(t.source+' · Cue '+n+' · '+preciseCueTime(next)+(changed?' · Cue edit Undo available':assign?' · Pad mapped':' · No cue change'));
+ }
+ byId('pfCueSaveOnly').onclick=()=>commit(false);byId('pfCueSaveAssign').onclick=()=>commit(true);select(e.cue);
+}
+
 function trigger(mapping){
  const {source,cue}=mapping,when=performance.now(),letter=audioLetters.indexOf(source);
  if(/^V[1-4]$/.test(source)){window.ripperDockPads?.hit(+source[1]-1,cue);return;}
@@ -17514,10 +17584,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(!b||!d)return;
  b.onclick=()=>setMode(!armed);
  by('pfMapClear').onclick=()=>{if(validKey(target)){delete maps[target];save();paint();}d.close();};
- by('pfMapCancel').onclick=()=>d.close();
- d.addEventListener('close',()=>{target=null;b.focus();});
+ by('pfMapCancel').onclick=()=>d.close();by('pfChangeCue').onclick=openCueEditor;
+ d.addEventListener('close',()=>{leaveCueEditor(false);target=null;b.focus();});
  document.addEventListener('keydown',e=>{
-  if(d.open){if(e.key==='Escape'){e.preventDefault();d.close();}else if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[1-8]$/.test(e.key)){e.preventDefault();if(!e.repeat)assignCue(+e.key);}e.stopImmediatePropagation();return;}
+  if(d.open){if(cueEditor){if(e.key==='Escape'){e.preventDefault();leaveCueEditor();}e.stopImmediatePropagation();return;}if(e.key==='Escape'){e.preventDefault();d.close();}else if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[1-8]$/.test(e.key)){e.preventDefault();if(!e.repeat)assignCue(+e.key);}e.stopImmediatePropagation();return;}
   if(active()&&!e.ctrlKey&&!e.metaKey&&e.altKey&&e.key.toLowerCase()==='m'&&!e.target?.closest?.('input,textarea,select,[contenteditable=true]')){
    e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)setMode(!armed);
   }else if(active()&&armed&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();setMode(false);}
@@ -17571,7 +17641,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const app=document.getElementById('app'),dock=document.getElementById('rdDock');if(!app||!dock)return;
   let profile='pro';try{if(localStorage.getItem(key)==='focus')profile='focus';}catch{}
   const group=document.createElement('div');group.id='ripperWorkspaceProfile';group.setAttribute('role','group');group.setAttribute('aria-label','Workspace profile');
-  for(const name of ['focus','pro']){const b=document.createElement('button');b.type='button';b.dataset.workspaceProfile=name;b.textContent=name.toUpperCase();b.title=name==='focus'?'Focus: only essential playing and editing controls':'Pro: restore all editing tools';b.onclick=()=>setProfile(name);group.append(b);}
+  for(const name of ['focus','pro']){const b=document.createElement('button');b.type='button';b.dataset.workspaceProfile=name;b.textContent=name==='focus'?'FOCUS':'FULL';b.title=name==='focus'?'Focus: only essential playing and editing controls':'Full: restore all editing tools';b.onclick=()=>setProfile(name);group.append(b);}
   dock.prepend(group);
   function syncPerform(){
    if(app.dataset.studioView!=='perform'||app.classList.contains('ripper-quick'))return;
@@ -17587,4 +17657,16 @@ document.addEventListener('DOMContentLoaded',()=>{
   new MutationObserver(onView).observe(app,{attributes:true,attributeFilter:['data-studio-view','class','data-perform-focus']});paint();
  },{once:true});
 })();
-</script></body></html>
+</script><style id="ripper-perform-cue-editor-style">
+#pfCueMapDialog[data-editing-cue=on] :is(#pfMapCueSection,#pfMapSources,#pfMapFoot,#pfMapClear){display:none!important}
+#pfCueEditor[hidden]{display:none!important}#pfCueEditor:not([hidden]){display:grid;gap:7px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 3px}
+#pfCueEditor .pf-edit-cues{display:grid;gap:4px;grid-template-columns:repeat(8,minmax(0,1fr));}
+#pfCueEditor button{font-size:13px;min-height:42px;padding:5px 8px}#pfCueMapDialog #pfCueEditor label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;min-width:0}#pfCueEditor label input[type=number]{width:94px}
+#pfCueEditor .pf-edit-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);gap:8px}#pfCueEditor .pf-edit-label span{margin-left:auto}
+#pfCueEditor input[type=range]{width:100%;height:28px;display:block;touch-action:pan-y;flex:1;accent-color:var(--focus)}
+#pfCueEditor .pf-edit-zoom-actions{flex-wrap:wrap}#pfCueEditor select{font-size:13px;min-height:32px;width:auto}
+#pfCueEditor .pf-cue-ruler{height:19px;position:relative;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),#49545c calc(10% - 1px),#49545c 10%);border-block:1px solid #49545c;overflow:hidden}
+#pfCueEditor .pf-cue-line{position:absolute;height:100%;border-left:1px solid #9faab0;font-size:10px;padding-left:2px;line-height:15px;color:#aab8c2}#pfCueEditor .pf-cue-line.active{border-left:3px solid var(--focus);color:#fff;font-weight:bold}
+#pfCueEditor .pf-edit-number,#pfCueEditor .pf-edit-submit{flex-wrap:wrap}#pfCueEditNote{margin:0;line-height:1.35}#pfChangeCue{min-height:36px;font-size:12px;padding:4px 8px}
+@media(max-width:500px){#pfCueEditor .pf-edit-cues{grid-template-columns:repeat(4,minmax(0,1fr))}#pfCueEditor button{min-height:44px}}
+</style></body></html>
