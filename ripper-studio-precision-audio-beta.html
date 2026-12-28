@@ -684,7 +684,7 @@ body:has(#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-
  </div>
  </div>
 
- <section class="seq"><div class="seq-top"><h2 id="patternScratchHeading">Pattern scratchpad</h2><button id="ripperCompactToggle" type="button" class="small" aria-pressed="false" title="Compact desktop layout. Click again to restore Normal.">Compact</button><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="euclidToggle" aria-pressed="false" title="Show Steps / Pulses / Offset controls on every Pattern lane">Euclid</button><button type="button" class="small" id="alignLanes" title="Per-lane millisecond timing compensation">Align</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
+ <section class="seq"><div class="seq-top"><h2 id="patternScratchHeading">Pattern scratchpad</h2><button id="ripperCompactToggle" type="button" class="small" aria-pressed="false" title="Compact desktop layout. Click again to restore Normal.">Compact</button><button class="small" type="button" id="editorPopOut" data-editor-popout title="Open the sequencer and song order in a separate window">Pop out editor ↗</button><span id="patternName" class="pattern-name">Bar 1 · Breakbeat / DnB</span><div class="bar-workflow" role="group" aria-label="Pattern bank workflow"><span class="bar-workflow-label" aria-hidden="true">Pattern bank</span><select id="seqBarPicker" aria-label="Jump to bar set" title="Shows the selected bar set or current song position. Choose a set, then Load or Loop."><option value="">Jump to bar set…</option></select><button type="button" id="loadSeqBar" title="Load the selected set into the editable Sequence. Undo restores the previous draft.">Load</button><button type="button" id="loopSeqBar" title="Listen without replacing the editable Sequence">Loop</button><button type="button" id="saveBarSet" title="Update a saved set using the current Sequence range">Save</button><button type="button" class="primary" id="saveSeqBarAs" title="Save the current Sequence range as a new set">Save As…</button><span id="barNowPlaying" class="bar-now-playing" role="status" hidden></span></div><div class="spacer"></div><button class="small" type="button" id="addVisualTracks" title="Assign TXT, IMG and VFX to unused lanes only; existing notes and saved song parts stay untouched">＋ Visual tracks</button><button class="small" type="button" id="rhythmSelectAll">Select all lanes</button><button class="small" id="generate">⤨ Generate</button><button type="button" class="small" id="euclidToggle" aria-pressed="false" title="Show Steps / Pulses / Offset controls on every Pattern lane">Euclid</button><button type="button" class="small" id="visualCycler" title="Configure a local image/video batch as an IMG cue">Cycler</button><button type="button" class="small" id="alignLanes" title="Per-lane millisecond timing compensation">Align</button><button type="button" class="small" id="grooveButton" title="Apply non-destructive timing and accents globally or to checked lanes">Groove</button><button class="small" id="mutate">⤨ Mutate</button><button class="small danger" id="clear" title="Clear every sequencer lane · Undo available">Clear all</button></div>
  <section id="inlineSong" aria-label="Song order" class="inline-song">
  <div class="inline-song-tools"><strong>SONG ORDER</strong><button type="button" id="inlinePlaySong">▶ Play song</button><button type="button" id="inlineLoopPattern">Loop pattern</button><button type="button" id="inlineAddPattern" class="primary" title="Add a snapshot of the current play range to the song">+ Current pattern</button><button type="button" id="inlineAddPreset">+ Preset / saved</button><button type="button" id="inlineUpdate" hidden>Update part</button><button type="button" id="inlineCopy" aria-pressed="false" title="Drag to duplicate a pattern as an independent variation without Alt">Drag Copy</button><button type="button" id="inlineBank" aria-expanded="false">Pattern bank</button><button type="button" id="inlineExpand" aria-expanded="false" aria-controls="inlineSongSettings">Song settings ▾</button></div>
  <div id="inlineSongSlots" class="inline-song-slots" role="group" aria-label="Song positions"></div><div id="inlineSongStatus" class="inline-song-status" role="status"></div><div id="inlineSongSettings" hidden>
@@ -2553,7 +2553,7 @@ function renderVisualFxLaneCue(){
 
 const visualCue=v=>textCue(v)||imageCue(v)||visualFxCue(v);
 const validImageURL=v=>{if(typeof v!=='string'||v.length>2048)return false;try{const u=new URL(v),h=u.hostname.toLowerCase().replace(/^\[|\]$/g,'').replace(/\.$/,'');if(!['http:','https:'].includes(u.protocol)||u.username||u.password||!h||h==='localhost'||/\.(?:localhost|local|internal)$/.test(h)||(!h.includes('.')&&!h.includes(':'))||/^(?:0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(?:1[6-9]|2[0-9]|3[01])\./.test(h)||h.includes(':')&&/^(?:::|f[cd]|fe[89ab])/.test(h))return false;return true;}catch{return false;}};
-const validImageCue=v=>v===null||v&&['contain','cover'].includes(v.fit)&&(v.kind==='url'?validImageURL(v.url):v.kind==='file'&&typeof v.name==='string'&&v.name.length<=180&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(v.id));
+const validImageCue=v=>v===null||v?.kind==='cycler'&&validCycler(v)||v&&['contain','cover'].includes(v.fit)&&(v.kind==='url'?validImageURL(v.url):v.kind==='file'&&typeof v.name==='string'&&v.name.length<=180&&typeof v.id==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(v.id));
 const animalCueNames=['Red fox','Bald eagle','Bobcat','Black bear','River otter','Snowy owl','Bison','Bullfrog'];
 const animalCueBase='https://bomb20-ship-it.github.io/ripper/';
 const animalCueFile=i=>'ripper-beta-animal-'+String(i+1).padStart(2,'0')+'.jpg';
@@ -2561,9 +2561,181 @@ const defaultAnimalCues=()=>animalCueNames.map((name,i)=>({kind:'url',url:animal
 const animalCueIndex=d=>d?.kind==='url'?defaultAnimalCues().findIndex(x=>x.url===d.url):-1;
 state.imageCues=defaultAnimalCues();
 let activeImageCue=null;
+// Visual batch instrument. Uses the existing IMG cue/event schema and transport
+// step dispatcher, not a second sequencer or audio clock. Media are always silent.
+const cyclerLimit=32,cyclerBytes=256*1024*1024,cyclerURLs=new Map(),cyclerPending=new Map(),cyclerLayers=new WeakMap(),cyclerCounters=new Map();
+let cyclerActive=null;
+const cyclerOrder=['forward','reverse','pingpong','shuffle'];
+function validCycler(d){
+ return d?.kind==='cycler'&&['contain','cover'].includes(d.fit)&&cyclerOrder.includes(d.order)&&['hit','clock'].includes(d.mode)&&
+  Number.isInteger(d.interval)&&d.interval>=1&&d.interval<=64&&Number.isInteger(d.hold)&&d.hold>=1&&d.hold<=64&&
+  Number.isInteger(d.offset)&&d.offset>=0&&d.offset<cyclerLimit&&Number.isInteger(d.seed)&&d.seed>=0&&d.seed<=4294967295&&
+  Array.isArray(d.items)&&d.items.length>0&&d.items.length<=cyclerLimit&&d.items.every(x=>x&&/^[a-zA-Z0-9_-]{1,60}$/.test(x.id)&&typeof x.name==='string'&&x.name.length<=180&&['image','video'].includes(x.media));
+}
+function cyclerDB(action,items){
+ return new Promise((ok,bad)=>{
+  let req;try{req=indexedDB.open('ripper.studio.visual-media.v1',1)}catch(e){bad(e);return}
+  req.onupgradeneeded=()=>req.result.createObjectStore('files',{keyPath:'id'});
+  req.onerror=()=>bad(req.error);req.onblocked=()=>bad(Error('Visual media storage is blocked.'));
+  req.onsuccess=()=>{const db=req.result;let tx,read;
+   try{tx=db.transaction('files',action==='put'?'readwrite':'readonly');const store=tx.objectStore('files');
+    if(action==='put'){for(const item of items)store.put(item)}else read=store.get(items);
+    tx.oncomplete=()=>{db.close();ok(action==='put'?true:read.result)};
+    tx.onabort=tx.onerror=()=>{db.close();bad(tx.error||Error('Local visual media unavailable.'))};
+   }catch(e){db.close();bad(e)}
+  };
+ });
+}
+function cyclerURL(item){
+ if(cyclerURLs.has(item.id))return Promise.resolve(cyclerURLs.get(item.id));
+ if(cyclerPending.has(item.id))return cyclerPending.get(item.id);
+ const request=cyclerDB('get',item.id).then(rec=>{
+  if(!rec?.file)return null;
+  const url=URL.createObjectURL(rec.file);cyclerURLs.set(item.id,url);return url;
+ }).catch(()=>null).finally(()=>cyclerPending.delete(item.id));
+ cyclerPending.set(item.id,request);return request;
+}
+function warmCycler(d){if(!validCycler(d))return;const start=cyclerIndex(d,0);for(const n of new Set([start,cyclerIndex(d,1)]))void cyclerURL(d.items[n]);const img=d.items.find(x=>x.media==='image');if(img)void cyclerURL(img).then(url=>{if(url)safeImage(d)});}
+function cyclerIndex(d,step){
+ const n=d.items.length,p=Math.max(0,step);
+ if(n<2)return 0;
+ let i;
+ if(d.order==='reverse')i=n-1-p%n;
+ else if(d.order==='pingpong'){const k=p%(2*n-2);i=k<n?k:2*n-2-k}
+ else if(d.order==='shuffle'){
+  // A repeatable seeded permutation guarantees no immediate repeat.
+  const a=Array.from({length:n},(_,i)=>i),k=p%n;
+  let random=d.seed>>>0;for(let j=n-1;j>0;j--){random=(Math.imul(random,1664525)+1013904223)>>>0;const q=random%(j+1);[a[j],a[q]]=[a[q],a[j]];}
+  i=a[k];
+ }else i=p%n;
+ return (i+d.offset)%n;
+}
+function nextCycler(lane,cue,d){
+ const key=lane+':'+cue,prior=cyclerCounters.get(key),step=prior?.d===d?prior.step+1:0;cyclerCounters.set(key,{d,step});
+ return {lane,cue,cycleIndex:cyclerIndex(d,step),cycleStep:step};
+}
+function resetCycler(){cyclerActive=null;cyclerCounters.clear()}
+function cyclerManual(lane,cue,d){const picture=nextCycler(lane,cue,d);cyclerActive={picture,d,age:0,left:d.hold};return picture;}
+function cyclerFrame(picture,text){
+ if(text||(picture&&imageDescriptor(picture.cue)?.kind!=='cycler')){cyclerActive=null;return picture;}
+ if(picture){
+  const d=imageDescriptor(picture.cue),same=cyclerActive&&cyclerActive.d===d&&cyclerActive.picture.lane===picture.lane&&cyclerActive.picture.cue===picture.cue;
+  if(!same||d.mode==='hit'){return cyclerManual(picture.lane,picture.cue,d);}
+  cyclerActive.left=d.hold;
+ }else if(!cyclerActive)return null;
+ else if(--cyclerActive.left<=0||laneSilent(cyclerActive.picture.lane)||imageDescriptor(cyclerActive.picture.cue)!==cyclerActive.d){cyclerActive=null;return null;}
+ if(cyclerActive.d.mode==='clock'&&++cyclerActive.age>=cyclerActive.d.interval){cyclerActive.age=0;cyclerActive.picture=nextCycler(cyclerActive.picture.lane,cyclerActive.picture.cue,cyclerActive.d);}
+ return cyclerActive.picture;
+}
+function hideCycler(m){
+ const rec=cyclerLayers.get(m);if(!rec||rec.key===null)return;rec.layer.style.display='none';
+ rec.key=null;rec.video.pause();rec.video.removeAttribute('src');rec.video.load();rec.image.removeAttribute('src');
+}
+function mountCycler(m,d,picture){
+ let rec=cyclerLayers.get(m);
+ if(!rec||!rec.layer.isConnected){
+  const doc=m.ownerDocument,layer=doc.createElement('div'),image=doc.createElement('img'),video=doc.createElement('video');
+  layer.dataset.ripperCyclerOverlay='';layer.style.cssText='position:absolute;inset:0;background:#080a0b;pointer-events:none;z-index:4;display:none';
+  [image,video].forEach(el=>{el.style.cssText='display:none;width:100%;height:100%;object-fit:contain';layer.append(el);});
+  video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=true;video.preload='metadata';image.alt='';
+  m.append(layer);rec={layer,image,video,key:null,el:null};cyclerLayers.set(m,rec);
+ }
+ const item=d.items[picture.cycleIndex??0],key=item?.id;
+ if(!key){hideCycler(m);return;}
+ const visible=!!m.getClientRects().length&&!m.classList.contains('blackout');
+ if(!visible){if(rec.key!==null)hideCycler(m);return;}
+ rec.layer.style.display='block';
+ if(rec.key===key)return;
+ rec.key=key;rec.layer.dataset.asset=item.name;
+ rec.video.pause();rec.video.style.display='none';rec.image.style.display='none';rec.el=null;
+ const use=url=>{
+  if(rec.key!==key||!activeImageCue||imageDescriptor(activeImageCue.cue)!==d)return;
+  if(!url){rec.layer.style.display='none';imageIssue(key,'Cycler file missing. Relink it in the Cycler editor.');return;}
+  const el=item.media==='video'?rec.video:rec.image;rec.el=el;el.style.objectFit=d.fit;el.style.display='block';el.src=url;
+  if(el===rec.video){el.muted=true;el.play().catch(()=>{if(rec.key===key)imageIssue(key,'Cycler video could not play. Use a supported local MP4 or WebM.');});}
+  else {rec.video.removeAttribute('src');rec.video.load();}
+ };
+ const url=cyclerURLs.get(key);if(url)use(url);else void cyclerURL(item).then(use);
+ const next=d.items[cyclerIndex(d,(picture.cycleStep??0)+1)];if(next)void cyclerURL(next);
+}
+function drawCycler(g,m,x,y,w,h,d){
+ const rec=cyclerLayers.get(m),el=rec?.el;if(!el)return;
+ const iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;if(!iw||!ih||el.tagName==='VIDEO'&&el.readyState<2)return;
+ const scale=(d.fit==='cover'?Math.max:Math.min)(w/iw,h/ih),dw=iw*scale,dh=ih*scale;
+ g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#080a0b';g.fillRect(x,y,w,h);
+ try{g.drawImage(el,x+(w-dw)/2,y+(h-dh)/2,dw,dh)}catch{}g.restore();
+}
+function openCycler(initial=1){
+ if(state.playing||barRun||window.ripperRecorder?.isBusy()){toast('Stop playback / recording to configure a visual batch.');return;}
+ const lane=state.lane;let cue=Math.min(8,Math.max(1,initial)),prior=null,items=[],staged=new Map(),selected=0,busy=false;
+ const defaults={kind:'cycler',fit:'contain',order:'forward',mode:'hit',interval:4,hold:4,offset:0,seed:42};
+ dialog('Visual batch cycler · '+laneKeys[lane],'<p class="tiny muted">One IMG cue = a whole visual bank. Local images and muted videos advance on hits or the existing musical step clock. Existing pattern notes stay untouched.</p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px"><label>IMG cue <select id="vcCue">'+Array.from({length:8},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label><label>Order <select id="vcOrder"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="pingpong">Ping-pong</option><option value="shuffle">Seeded shuffle</option></select></label><label>Advance <select id="vcMode"><option value="hit">Each trigger</option><option value="clock">Clock · steps</option></select></label><label>Cycle every (steps) <input id="vcInterval" type="number" min="1" max="64"></label><label>Hold after hit (steps) <input id="vcHold" type="number" min="1" max="64"></label><label>Offset <input id="vcOffset" type="number" min="0" max="31"></label><label>Shuffle seed <input id="vcSeed" type="number" min="0" max="4294967295"></label><label>Fit <select id="vcFit"><option>contain</option><option>cover</option></select></label></div><p><label>Add local images/videos <input id="vcFiles" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" multiple></label></p><div id="vcDrop" style="border:1px dashed #778;padding:8px;text-align:center">Drop a batch of files here</div><div style="display:flex;gap:7px;align-items:center;margin-top:8px"><button id="vcPrev">◀</button><button id="vcNext">▶</button><button id="vcUp">Move up</button><button id="vcDown">Move down</button><button id="vcRemove">Remove</button><button id="vcRelink">Replace selected</button><input id="vcRelinkFile" type="file" accept="image/*,video/mp4,video/webm,.mp4,.webm,.mov" hidden></div><div id="vcList" style="max-height:180px;overflow:auto;display:grid;gap:4px;margin:6px 0"></div><div id="vcPreview" style="height:120px;background:#080a0b;display:flex;justify-content:center;align-items:center"></div><p id="vcStatus" role="status" class="tiny muted"></p><div style="display:flex;gap:7px;flex-wrap:wrap"><button id="vcSave" class="primary">Save &amp; select cue</button><button id="vcCancel">Cancel</button></div><p class="tiny muted">Up to 32 files / 256 MiB per import. Files stored in this browser. Shared links and portable archives contain settings only.</p>');
+ const el=id=>$(id),list=el('vcList'),status=el('vcStatus'),preview=el('vcPreview'),alive=()=>list.isConnected&&$('dialog').open;
+ let thumbURL=null;
+ function clearPreview(){if(thumbURL)URL.revokeObjectURL(thumbURL);thumbURL=null;const old=preview.querySelector('video');if(old)old.pause();preview.replaceChildren();}
+ function say(text){status.textContent=text}
+ async function showPreview(){
+  clearPreview();const item=items[selected];if(!item)return;
+  const file=staged.get(item.id),url=file?URL.createObjectURL(file):await cyclerURL(item);
+  if(!alive()||items[selected]!==item){if(file)URL.revokeObjectURL(url);return}
+  if(file)thumbURL=url;if(!url){preview.textContent='File unavailable in this browser';return}
+  const elem=preview.ownerDocument.createElement(item.media==='video'?'video':'img');elem.style.cssText='max-width:100%;max-height:100%;object-fit:contain';
+  if(item.media==='video'){elem.muted=true;elem.defaultMuted=true;elem.playsInline=true;elem.loop=true;elem.autoplay=true;}else elem.alt=item.name;
+  elem.src=url;preview.replaceChildren(elem);
+ }
+ function render(){
+  list.replaceChildren();items.forEach((item,i)=>{const b=list.ownerDocument.createElement('button');b.type='button';b.textContent=(i+1)+'. '+(item.media==='video'?'▶ ':'▧ ')+item.name;b.setAttribute('aria-pressed',String(i===selected));b.style.textAlign='left';b.onclick=()=>{selected=i;render();};list.append(b);});
+  say(items.length+' / '+cyclerLimit+' files · '+(items.length?'select an item to preview':'add files to begin'));void showPreview();
+ }
+ function load(n){
+  cue=n;prior=imageDescriptor(cue);const d=prior?.kind==='cycler'?prior:defaults;items=d.items?d.items.map(x=>({...x})):[];staged.clear();selected=0;
+  for(const [k,id] of Object.entries({order:'vcOrder',mode:'vcMode',interval:'vcInterval',hold:'vcHold',offset:'vcOffset',seed:'vcSeed',fit:'vcFit'}))el(id).value=d[k];
+  el('vcCue').value=String(cue);render();
+ }
+ function add(files){
+  if(busy)return;let rejected=0,total=[...staged.values()].reduce((sum,f)=>sum+f.size,0);
+  for(const file of files){const media=/^video\//.test(file.type)||/\.(mp4|webm|mov)$/i.test(file.name)?'video':isLocalCueImage(file)?'image':null;
+   if(!media||!file.size||items.length>=cyclerLimit||total+file.size>cyclerBytes){rejected++;continue;}
+   const id='vc-'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
+   staged.set(id,file);items.push({id,name:file.name.slice(0,180),media});total+=file.size;
+  }
+  selected=Math.max(0,items.length-1);render();if(rejected)say(rejected+' skipped · unsupported or batch limit');}
+ el('vcFiles').onchange=e=>{add([...e.target.files]);e.target.value=''};el('vcDrop').ondragover=e=>{e.preventDefault();e.stopPropagation()};el('vcDrop').ondrop=e=>{e.preventDefault();e.stopPropagation();add([...e.dataTransfer.files])};
+ el('vcCue').onchange=e=>{if(staged.size&&!confirmInEditor('Discard unsaved batch files and change IMG cue?')){e.target.value=String(cue);return}load(+e.target.value)};
+ el('vcPrev').onclick=()=>{if(items.length){selected=(selected+items.length-1)%items.length;render()}};
+ el('vcNext').onclick=()=>{if(items.length){selected=(selected+1)%items.length;render()}};
+ const swap=delta=>{const i=selected+delta;if(i<0||i>=items.length)return;[items[selected],items[i]]=[items[i],items[selected]];selected=i;render()};
+ el('vcUp').onclick=()=>swap(-1);el('vcDown').onclick=()=>swap(1);
+ el('vcRemove').onclick=()=>{if(!items.length)return;staged.delete(items[selected].id);items.splice(selected,1);selected=Math.max(0,Math.min(selected,items.length-1));render()};
+ el('vcRelink').onclick=()=>{if(items.length&&!busy)el('vcRelinkFile').click()};
+ el('vcRelinkFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file||!items.length||busy)return;const media=/^video\//.test(file.type)||/\.(mp4|webm|mov)$/i.test(file.name)?'video':isLocalCueImage(file)?'image':null;
+ const old=items[selected],total=[...staged].filter(([id])=>id!==old.id).reduce((sum,[,f])=>sum+f.size,0);
+ if(!media||!file.size||total+file.size>cyclerBytes){say('Unsupported file or batch limit');return;}
+ const id='vc-'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));staged.delete(old.id);staged.set(id,file);items[selected]={id,name:file.name.slice(0,180),media};render()};
+ el('vcCancel').onclick=()=>{clearPreview();close()};
+ el('vcSave').onclick=async()=>{
+  if(busy)return;const d={kind:'cycler',items:items.map(x=>({...x})),order:el('vcOrder').value,mode:el('vcMode').value,interval:el('vcInterval').valueAsNumber,hold:el('vcHold').valueAsNumber,offset:el('vcOffset').valueAsNumber,seed:el('vcSeed').valueAsNumber,fit:el('vcFit').value};
+  if(!validCycler(d)){say('Add at least one asset and enter valid parameters.');return}
+  if(prior&&prior.kind!=='cycler'&&!confirmInEditor('Replace IMG cue '+cue+' with this batch? Existing references to this cue will use the batch.'))return;
+  busy=true;el('vcSave').disabled=true;say('Saving media locally…');
+  try{
+   if(staged.size)await cyclerDB('put',[...staged].map(([id,file])=>({id,file})));
+   if(!alive()||state.playing||barRun||imageDescriptor(cue)!==prior||state.lane!==lane){if(alive())say('The project changed. Reopen the cycler.');return;}
+   for(const [id,file] of staged){if(!cyclerURLs.has(id))cyclerURLs.set(id,URL.createObjectURL(file))}
+   checkpoint();state.imageCues[cue-1]=d;resetCycler();setPaint('IM'+cue);prepareImageCue(d);updateUndo();window.ripperDraft?.changed();
+   clearPreview();close();toast('IMG '+cue+' · '+d.items.length+' visual files · ready to paint or map in Perform');
+  }catch(e){if(alive())say('Could not save local batch: '+(e?.message||'storage error'));}
+  finally{busy=false;if(alive())el('vcSave').disabled=false}
+ };
+ const observe=new MutationObserver(()=>{if(!alive()){clearPreview();observe.disconnect()}});observe.observe($('dialog'),{attributes:true,childList:true,subtree:true,attributeFilter:['open']});
+ load(cue);
+}
+document.addEventListener('DOMContentLoaded',()=>{$('visualCycler').onclick=()=>openCycler(editorImage()||1);});
+
 const localCueImages=new Map(),safeCueImages=new Map(),normalCueImages=new Map(),imageLayerCache=new WeakMap(),imageErrors=new Set(),imageExportWarnings=new Set();
 function imageDescriptor(n){return state.imageCues[n-1]||null;}
 function imageSrc(d){
+ if(d?.kind==='cycler'){const item=d.items.find(x=>x.media==='image');return item?cyclerURLs.get(item.id)||null:null;}
  const i=animalCueIndex(d);if(i>=0)return new URL(animalCueFile(i),location.href).href;
  if(d?.kind==='url'&&d.url===animalCueBase+'beta-tv-test-card.png')return new URL('beta-tv-test-card.png',location.href).href;
  return d?.kind==='url'?d.url:d?.kind==='file'?localCueImages.get(d.id)?.url:null;
@@ -2581,12 +2753,16 @@ function safeImage(d){
  return safeCueImages.get(src);
 }
 function prepareImageCue(d){
+ if(d?.kind==='cycler'){warmCycler(d);return;}
  const src=imageSrc(d);if(!src)return;
  if(!normalCueImages.has(src)){const img=new Image();img.referrerPolicy='no-referrer';img.src=src;normalCueImages.set(src,img);if(normalCueImages.size>40)normalCueImages.delete(normalCueImages.keys().next().value)}
  safeImage(d);
 }
 function prepareImageCues(){state.imageCues.forEach(prepareImageCue)}
 function mountImageCue(m){
+ const batch=activeImageCue&&imageDescriptor(activeImageCue.cue);
+ if(batch?.kind==='cycler'){const old=imageLayerCache.get(m);if(old)old.layer.style.display='none';mountCycler(m,batch,activeImageCue);return;}
+ hideCycler(m);
  let entry=imageLayerCache.get(m);
  if(!entry||!entry.layer.isConnected){
   const doc=m.ownerDocument,layer=doc.createElement('div'),img=doc.createElement('img');layer.dataset.ripperImageOverlay='';layer.setAttribute('aria-hidden','true');
@@ -2603,6 +2779,7 @@ function mountImageCue(m){
 function refreshImageCue(){textMonitors().forEach(mountImageCue)}
 function drawImageCue(g,m,x,y,w,h){
  if(!activeImageCue||m.classList.contains('blackout'))return;
+ const batch=imageDescriptor(activeImageCue.cue);if(batch?.kind==='cycler'){drawCycler(g,m,x,y,w,h,batch);return;}
  const d=imageDescriptor(activeImageCue.cue),src=imageSrc(d),rec=src&&safeImage(d);
  if(!rec?.ready){
   if(rec?.failed&&!imageExportWarnings.has(src)){imageExportWarnings.add(src);toast('This image host blocks canvas export. It can play visibly, but use tab capture or a local/CORS-enabled image for export.');}
@@ -2621,8 +2798,8 @@ function previewImageCue(lane,cue){
  window.ripperCuePulse?.('IM',cue);
  if(laneSilent(lane))return;
  clearTimeout(textPreviewTimer);if(activeTextCue){activeTextCue=null;refreshTextCue();}
- activeImageCue={lane,cue};refreshImageCue();
- textPreviewTimer=setTimeout(clearTextCue,state.playing?60000/getMasterBpm()/4:60000/getMasterBpm());
+ const batch=imageDescriptor(cue);activeImageCue=batch?.kind==='cycler'?cyclerManual(lane,cue,batch):{lane,cue};if(batch?.kind!=='cycler')cyclerActive=null;refreshImageCue();
+ textPreviewTimer=setTimeout(()=>{if(batch?.kind==='cycler'){activeImageCue=null;cyclerActive=null;refreshImageCue();}else clearTextCue();},batch?.kind==='cycler'?Math.max(120,15000/getMasterBpm()*batch.hold):state.playing?60000/getMasterBpm()/4:60000/getMasterBpm());
 }
 function putImageCue(n,d){
  checkpoint();state.imageCues[n-1]=d;prepareImageCue(d);refreshImageCue();renderCue();renderInspector();updateUndo();window.ripperDraft?.changed();
@@ -2656,6 +2833,7 @@ function ripperCuePreviewTiles(root,attribute,describe,visual=false){
 }
 function ripperCueImageTile(n){
  const d=imageDescriptor(n),src=imageSrc(d),animal=animalCueIndex(d);
+ if(d?.kind==='cycler')return {src:src||null,fit:d.fit,label:'Cycler · '+d.items.length+' files',empty:false};
  return {src:src||null,fit:d?.fit,label:!d?'Empty':d.kind==='file'&&!src?'Relink':animal>=0?animalCueNames[animal]:d.kind==='file'?d.name:'Image '+n,empty:!src};
 }
 function ripperCueTimeTile(t,known=true){
@@ -2667,6 +2845,7 @@ function renderImageLaneCue(){
  const lane=state.lane,n=editorImage()||1,panel=$('laneAudioCuePanel'),d=imageDescriptor(n),fit=d?.fit||'contain';
  $('cueCard').style.setProperty('--deck','#bce9ff');$('cueSource').textContent='IMG';$('cueSource').style.color='#bce9ff';$('cueTitle').textContent='Image instrument · pad '+laneKeys[lane];
  panel.innerHTML='<div class="cue-points">'+Array.from({length:8},(_,i)=>'<button type="button" class="'+(n===i+1?'active ':'')+(state.imageCues[i]?'marked':'')+'" data-image-paint="'+(i+1)+'" title="Drop a local image here · '+catalogEscape(animalCueIndex(state.imageCues[i])>=0?animalCueNames[animalCueIndex(state.imageCues[i])]:'Image cue '+(i+1))+'">'+(i+1)+'</button>').join('')+'</div><p class="tiny muted">8 image cues. Drop a local image on cue 1–8, the box below, or the IMG lane. Paint consecutive steps to hold it.</p>'+ (animalCueIndex(d)>=0?'<p><strong>'+animalCueNames[animalCueIndex(d)]+'</strong> · reusable example</p>':'')+'<div class="cue-detail-row"><button type="button" id="animalCueLoad">Load 8 animal examples</button><button type="button" id="tvCardLoad">TV test card</button><a href="ripper-beta-image-credits.txt" target="_blank" rel="noopener">Photo credits</a></div><label>Image URL <input id="imageCueURL" maxlength="2048" placeholder="https://…" value="'+catalogEscape(d?.kind==='url'?d.url:'')+'"></label><div class="cue-detail-row"><button type="button" id="imageCueSet">Set URL</button><button type="button" id="imageCuePreview">▷ Preview cue '+n+'</button><button type="button" id="imageCueClear">Clear</button></div><div id="imageCueDrop" tabindex="0" role="button" title="Drop a file, or click to choose" style="border:1px dashed #7ab8ca;padding:10px;margin:6px 0;cursor:pointer">'+(d?.kind==='file'?catalogEscape(d.name)+(imageSrc(d)?' · local':' · relink required'):'Drop JPG, PNG, GIF or WebP here · or click to choose')+'</div><input hidden type="file" id="imageCueFile" accept="image/*"><label>Scale <select id="imageCueFit"><option value="contain">Fit whole image</option><option value="cover">Fill / crop</option></select></label><p class="tiny muted">Public URL cues travel with shared remixes; don’t paste private or signed links. Local images need relinking after reload. Some sites block direct display or canvas export.</p>';
+ const batchButton=document.createElement('button');batchButton.type='button';batchButton.className='small primary';batchButton.textContent=d?.kind==='cycler'?'Edit visual cycler · '+d.items.length+' files':'Visual batch cycler…';batchButton.onclick=()=>openCycler(n);panel.prepend(batchButton);
  ripperCuePreviewTiles(panel.querySelector('.cue-points'),'data-image-paint',ripperCueImageTile,true);
  panel.querySelectorAll('[data-image-paint]').forEach(b=>b.onclick=()=>setPaint('IM'+b.dataset.imagePaint));
  const url=$('imageCueURL'),select=$('imageCueFit'),drop=$('imageCueDrop'),file=$('imageCueFile');select.value=fit;
@@ -2777,14 +2956,15 @@ function setTextFrame(grid,step){
   const event=grid[lane]?.[step],cue=textCue(event),image=imageCue(event);
   if(!laneSilent(lane)&&(cue||image)){if(cue)next={lane,cue};else picture={lane,cue:image};break}
  }
+ picture=cyclerFrame(picture,next);
  if(activeTextCue?.lane!==next?.lane||activeTextCue?.cue!==next?.cue){activeTextCue=next;refreshTextCue();}
- if(activeImageCue?.lane!==picture?.lane||activeImageCue?.cue!==picture?.cue){activeImageCue=picture;refreshImageCue();}
+ if(activeImageCue?.lane!==picture?.lane||activeImageCue?.cue!==picture?.cue||activeImageCue?.cycleIndex!==picture?.cycleIndex){activeImageCue=picture;refreshImageCue();}
 }
-function clearTextCue(){clearTimeout(textPreviewTimer);textPreviewTimer=0;activeTextCue=null;activeImageCue=null;refreshTextCue();refreshImageCue()}
+function clearTextCue(){resetCycler();clearTimeout(textPreviewTimer);textPreviewTimer=0;activeTextCue=null;activeImageCue=null;refreshTextCue();refreshImageCue()}
 function previewTextCue(lane,cue){
  window.ripperCuePulse?.('TX',cue);
  if(laneSilent(lane))return;
- clearTimeout(textPreviewTimer);if(activeImageCue){activeImageCue=null;refreshImageCue();}activeTextCue={lane,cue};refreshTextCue();
+ clearTimeout(textPreviewTimer);if(activeImageCue){activeImageCue=null;cyclerActive=null;refreshImageCue();}activeTextCue={lane,cue};refreshTextCue();
  textPreviewTimer=setTimeout(clearTextCue,state.playing?60000/getMasterBpm()/4:60000/getMasterBpm());
 }
 function editorText(){
@@ -4419,7 +4599,7 @@ function renderEditContext(){
  if(state.ins==='source'){destination='Source V'+(state.source+1);source=sources[state.source]?.name||'Empty';}
  else if(letter){destination='Pad '+letter+' · Cue '+eventCue(raw);source=soundMixerName(audioLetters.indexOf(letter));}
  else if(textCue(raw)){destination='TXT · Cue '+textCue(raw);source='Text';}
- else if(imageCue(raw)){destination='IMG · Cue '+imageCue(raw);const d=imageDescriptor(imageCue(raw));source=d?.name||'Image';}
+ else if(imageCue(raw)){destination='IMG · Cue '+imageCue(raw);const d=imageDescriptor(imageCue(raw));source=d?.kind==='cycler'?'Visual cycler · '+d.items.length+' files':d?.name||'Image';}
  else if(visualFxCue(raw)){destination='VFX · Cue '+visualFxCue(raw);source=visualFxName(visualFxCue(raw));}
  else if(masterFxCue(raw)){destination='FX';source=masterFxCue(raw).name;}
  else{destination='Video V'+(state.assign[lane]+1)+' · Cue '+eventCue(raw);source=sources[state.assign[lane]]?.name||'Empty';}
@@ -4508,8 +4688,8 @@ if(editorVisualFx()){
  $('visualFxLaneChange').onclick=()=>openLaneSource(r);$('visualFxLaneAudition').onclick=()=>previewVisualFx(r,n);if($('visualFxStepErase'))$('visualFxStepErase').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll();};return;
 }
 if(editorImage()){
- const n=editorImage(),d=imageDescriptor(n);$('inspector').innerHTML='<div class="detail-title" style="color:#bce9ff">Image instrument</div><div class="detail-sub">Cue '+n+' · Lane '+laneKeys[r]+'</div>'+field('Visual only','<p>'+catalogEscape(d?.kind==='file'?d.name:d?.kind==='url'?'Remote image':'No image assigned')+'</p>')+'<div class="field-actions"><button id="imageLaneChange" type="button">Change source</button><button id="imageLaneAudition" type="button">▷ Preview</button></div>'+(state.ins==='step'?'<button type="button" id="imageStepErase">Delete step</button>':'');
- $('imageLaneChange').onclick=()=>openLaneSource(r);$('imageLaneAudition').onclick=()=>previewImageCue(r,n);if($('imageStepErase'))$('imageStepErase').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll();};return;
+ const n=editorImage(),d=imageDescriptor(n);$('inspector').innerHTML='<div class="detail-title" style="color:#bce9ff">Image instrument</div><div class="detail-sub">Cue '+n+' · Lane '+laneKeys[r]+'</div>'+field('Visual only','<p>'+catalogEscape(d?.kind==='cycler'?'Visual cycler · '+d.items.length+' files · '+(d.mode==='clock'?'every '+d.interval+' steps':'each hit'):d?.kind==='file'?d.name:d?.kind==='url'?'Remote image':'No image assigned')+'</p>')+'<div class="field-actions"><button id="imageLaneChange" type="button">Change source</button><button id="imageLaneAudition" type="button">▷ Preview</button><button id="imageLaneCycler" type="button">Visual cycler…</button></div>'+(state.ins==='step'?'<button type="button" id="imageStepErase">Delete step</button>':'');
+ $('imageLaneChange').onclick=()=>openLaneSource(r);$('imageLaneCycler').onclick=()=>openCycler(n);$('imageLaneAudition').onclick=()=>previewImageCue(r,n);if($('imageStepErase'))$('imageStepErase').onclick=()=>{checkpoint();state.grid[r][c]='';renderAll();};return;
 }
 if(editorText()){
  const n=editorText();$('inspector').innerHTML='<div class="detail-title" style="color:#e8f5a1">Text instrument</div><div class="detail-sub">Cue '+n+' · Lane '+laneKeys[r]+'</div>'+field('Visual only','<p>Text stays visible while consecutive steps trigger the same cue.</p>')+'<div class="field-actions"><button id="textLaneChange" type="button">Change source</button><button id="textLaneAudition" type="button">▷ Preview</button></div>'+(state.ins==='step'?'<button type="button" id="textStepErase">Delete step</button>':'');
@@ -6896,7 +7076,7 @@ async function readLink(url){
 }
 const nativeShortOrigin='https://r.davidskiba.chatgpt.site';
 async function shareRemix(){
- const local=videoDecks.some((d,i)=>d?.kind==='file'||needsVideoRelink(i))||audioBank.some((a,i)=>a?.kind==='file'||needsAudioRelink(i))||loopDecks.some(v=>v&&!v.classicId)||missingLoops.size||state.imageCues.some(v=>v?.kind==='file');
+ const local=videoDecks.some((d,i)=>d?.kind==='file'||needsVideoRelink(i))||audioBank.some((a,i)=>a?.kind==='file'||needsAudioRelink(i))||loopDecks.some(v=>v&&!v.classicId)||missingLoops.size||state.imageCues.some(v=>v?.kind==='file'||v?.kind==='cycler');
  const preparing=shareURL();
  if($('dialog').open)close();
  dialog('Share Remix',
@@ -6905,6 +7085,7 @@ async function shareRemix(){
   '<p class="tiny muted">Anyone with the GitHub link can open this remix.</p>'+
   (state.geometryCues.some(Boolean)?'<p class="tiny muted">Imported SVG / OBJ outlines are embedded as normalized geometry in this remix. Share only models you have permission to publish.</p>':'')+
   (state.imageCues.some(v=>v?.kind==='url')?'<p class="tiny muted">Image URLs are included in shared remix links. Use public image URLs only.</p>':'')+
+  (state.imageCues.some(v=>v?.kind==='cycler')?'<p class="tiny muted">Visual cycler batches stay in this browser’s local media storage. Cue settings travel, but files must be relinked in another browser.</p>':'')+
   (state.imageCues.some(v=>v?.kind==='file')?'<p class="tiny muted">Local image files require relinking after reload or import; their bytes are not packed in the archive or browser-only link.</p>':'')+
   '<p><button type="button" id="remixArchiveDownload">Download song with samples</button> <span class="tiny muted">Send the .ripper file to someone else. Linked audio and video stay as links.</span></p><p id="remixArchiveStatus" role="status"></p>'+
   '<p><a href="'+customKitHost+'/custom-kits" target="_blank" rel="noopener noreferrer">Share with custom sounds ↗</a><br><span class="tiny muted">Save a kit in My Kits, then attach it to the remix link you copy here.</span></p>'+
@@ -8365,7 +8546,7 @@ function openLaneSource(lane){
    '<button type="button" class="route-tile" style="--slot-accent:#aab0ff" id="lanePickMasterFx" aria-pressed="'+Boolean(fx)+'"><b>FX</b><span>Master FX<small>Process the master mix</small></span></button>'+
    '<button type="button" class="route-tile" style="--slot-accent:#e8f5a1" id="lanePickText" aria-pressed="'+Boolean(textCue(brush))+'"><b>TXT</b><span>Text<small>8 text cues</small></span></button>'+
    '<button type="button" class="route-tile" style="--slot-accent:#d6acf7" id="lanePickVisualFx" aria-pressed="'+Boolean(visualFxCue(brush))+'"><b>VFX</b><span>3D / vector / ASCII / retro FX<small>8 assignable visual cues</small></span></button>'+
-   '<button type="button" class="route-tile" style="--slot-accent:#bce9ff" id="lanePickImage" aria-pressed="'+Boolean(imageCue(brush))+'"><b>IMG</b><span>Image<small>8 image cues</small></span></button></div></section>'+
+   '<button type="button" class="route-tile" style="--slot-accent:#bce9ff" id="lanePickImage" aria-pressed="'+Boolean(imageCue(brush))+'"><b>IMG</b><span>Image / Cycler<small>8 image or batch cues</small></span></button></div></section>'+
    '<section class="route-group"><h4>▶ Video sources · V1–4</h4><div class="route-grid">'+sources.map((v,i)=>'<button type="button" class="route-tile" style="--slot-accent:'+color(i)+'" data-pick-lane-video="'+i+'" aria-pressed="'+(!fx&&!chosen&&!visualCue(brush)&&state.assign[lane]===i)+'"><b>V'+(i+1)+'</b><span>'+catalogEscape(v.name)+'<small>'+(videoDecks[i]?.kind==='youtube'?'YouTube':videoDecks[i]?'Video / media':'Empty')+'</small></span></button>').join('')+'</div></section>'+
    [0,6].map((first,g)=>'<section class="route-group"><h4>'+(g?'▤ Media pads G–X':'♪ Media pads A–F')+'</h4><div class="route-grid">'+[...audioLetters].slice(first,g?24:6).map((letter,j)=>{
     const i=first+j,type=slotMediaType(i);
