@@ -17234,7 +17234,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#liveNoteSounds,#pads) button:active,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pads button.held{background:var(--pf-pad-color,var(--deck,#ffc570));color:#111;border-color:#fff;transform:scale(.97)}
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDockStack{position:static;min-height:0;max-height:none!important;overflow:visible!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdPads{display:none!important}
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock{justify-content:center;flex-wrap:nowrap;gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom));overflow-x:auto;min-width:0}
-#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>*:not(#rdPlay):not(#rdStop):not(.rd-bpm):not(#rdVfxPanel):not(#rdClip){display:none!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdStop,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>.rd-bpm{display:inline-flex!important;flex:none;align-items:center}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdPlay{flex:1 1 auto;min-width:90px;max-width:225px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdTempo{width:64px;min-height:35px;padding:3px 5px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock button{min-height:38px;padding-inline:8px;white-space:nowrap}
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>*:not(#rdPlay):not(#rdStop):not(.rd-bpm):not(#rdVfxPanel):not(#rdClip):not(#ripperWorkspaceProfile){display:none!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdStop,#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>.rd-bpm{display:inline-flex!important;flex:none;align-items:center}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdPlay{flex:1 1 auto;min-width:90px;max-width:225px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock #rdTempo{width:64px;min-height:35px;padding:3px 5px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock button{min-height:38px;padding-inline:8px;white-space:nowrap}
 #app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on]:not([data-studio-vfx-panel=open])>#liveVfxStrip{display:none!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveVfxStrip{min-height:32px;height:auto;padding-block:4px}
 @media(max-width:720px) and (orientation:portrait){#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performView:not(.hidden){grid-template:"toolbar" auto "video" minmax(145px,1fr) "bank" auto "head" auto "pads" minmax(190px,1.2fr) / minmax(0,1fr);min-height:449px!important}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar strong{font-size:11px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar button{font-size:11px;padding:5px;min-height:40px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfPosition{display:none}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock{justify-content:flex-start}}
 @media(max-height:520px) and (orientation:landscape){#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performView:not(.hidden){min-height:280px!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar{min-height:33px;padding:0 4px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #perfToolbar button{min-height:32px;font-size:11px;padding:3px 6px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #performBankSelect button{min-height:30px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveNoteRecord .live-note-top{gap:3px;padding-bottom:2px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #liveNoteRecord .live-note-top [role=status]{flex:1 1 0;min-width:80px;font-size:9px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #pads{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(44px,1fr))}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#pads,#liveNoteSounds){gap:3px}#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] :is(#pads,#liveNoteSounds) button{font-size:12px;padding:4px 3px}}
@@ -17535,4 +17535,56 @@ document.addEventListener('DOMContentLoaded',()=>{
 #matrix .euclid-columns{float:right;white-space:nowrap;font-size:9px;letter-spacing:0;color:var(--muted);padding-right:3px;}
 #matrix.euclid-open .lane{overflow:visible}
 @media (max-width:760px),(max-width:1000px) and (pointer:coarse){#app.studio-redesign #matrix .euclid-row input{height:32px;width:33px;min-width:33px;font-size:12px;padding:0}#app.studio-redesign #matrix .euclid-row .euclid-apply{min-width:26px;height:32px;min-height:32px;}}
-</style></body></html>
+</style><style id="ripper-workspace-profile-style">#ripperWorkspaceProfile{display:inline-flex!important;align-items:stretch;flex:none;gap:2px;border:1px solid #54606a;background:#15191b;border-radius:6px;padding:2px;white-space:nowrap;}
+#ripperWorkspaceProfile button{min-width:61px;min-height:36px;padding:5px 9px;font-weight:800;font-size:12px;letter-spacing:.04em;border:1px solid transparent;color:var(--muted);background:#24292d;}
+#ripperWorkspaceProfile button[aria-pressed=true]{background:var(--focus);border-color:var(--focus);color:var(--focus-on,#fff);}
+#app.ripper-quick #ripperWorkspaceProfile{display:none!important}
+#app.studio-redesign[data-workspace-profile] #perfFocusToggle{display:none!important}
+/* Focus is presentation only: never alter media, transport, grid, clip or layout prefs. */
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] :is(#precisionTimingControls,#audioTimingCaptureControls,#ripperCompactToggle,#lsqCompactToggle,#ripperCompactTools,#lsqCompactDiagnostics,#lsqCompactHint,#editorPopOut,#inlineSong,#rhythmSelectAll,#generate,#euclidToggle,#alignLanes,#grooveButton,#mutate,#clear,#addVisualTracks,#cueDragCopy,#randomCue,#cueDetail,#cueDetailToggle,#ripperSpectrum,#studioVideoDock,#rdGroove,#rdShuffle,#rdShuffleOptions,#rdTools,#rmSynthMenu,#rCatalogOpen,#agentStudio,#originalDecks,#betaStarterVideos,#betaTestSources,#sourcePresets,#rdBomb20,#ripperLearnBtn,#clipArrangeOpen,#gamepadOpen,#pianoRollOpen,#help,#rpoControls,#studioScrollRail,#liveVfxStrip .optional){display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] :is(#matrix .euclid-row,#matrix .euclid-columns,#matrix .lane-rhythm-select,#matrix .ripper-choke-group,#linearTimeline .ripper-choke-group,#linkedSequence .ripper-choke-group){display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #sequenceView .seq-top .bar-workflow{display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #sequenceView .seq-top{padding:4px 6px;gap:4px;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #sequenceView :is(.tools,.grid-bottom){padding:4px 6px;gap:4px;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #sequenceView .tools :is(#stepDragCopy,#stepMoveMode,#stepBoxMode,#stepCopy,#stepPaste,#stepDelete,#selectWholeLane,#clearWholeLane,#stepSelectionStatus,.range-edit-divider){display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #rdDock .rd-split{display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #linearTimeline :is(#ltImport,#ltTiming,#ltDuplicate,#ltRename,#ltLayers,#ltPreview,#ltPatternMode){display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #linkedSequence :is(#lsqTiming,#lsqCompactToggle,#lsqFit){display:none!important;}
+#app.studio-redesign:not(.ripper-quick)[data-workspace-profile=focus] #studioSourcePanel :is(.legacy-presets,.source-dice-controls,.source-folder-controls,.source-url-tools,.ripper-choke-group){display:none!important;}
+/* Focus leaves the source shelf available. Hide the Inspector only on wide
+   layouts, and never hide a video that the user docked to the right. */
+@media(min-width:1201px){
+ #app.studio-redesign.rl-ready[data-workspace-profile=focus][data-studio-view=sequence]:not([data-video-dock=right]):not([data-rl-sources=off]) .shell{grid-template-columns:var(--studio-source-track) minmax(0,1fr)!important;}
+ #app.studio-redesign.rl-ready[data-workspace-profile=focus][data-studio-view=sequence]:not([data-video-dock=right])[data-rl-sources=off] .shell{grid-template-columns:minmax(0,1fr)!important;}
+ #app.studio-redesign[data-workspace-profile=focus][data-studio-view=sequence]:not([data-video-dock=right]) :is(#studioInspectorPanel,#studioInspectorWidth,#studioInspector){display:none!important;}
+ #app.studio-redesign[data-workspace-profile=focus][data-studio-view=sequence][data-video-dock=right] #studioInspectorPanel{grid-template-rows:minmax(0,1fr)}
+ #app.studio-redesign[data-workspace-profile=focus][data-studio-view=sequence][data-video-dock=right] #studioInspectorPanel>.studio-inspector-content{display:none!important;}
+}
+@media(max-width:760px),(max-width:1000px) and (pointer:coarse){#ripperWorkspaceProfile button{min-width:54px;padding-inline:5px;min-height:42px;font-size:11px;}}
+
+#app.studio-redesign[data-studio-view=perform]:not(.ripper-quick)[data-perform-focus=on] #rdDock>#ripperWorkspaceProfile{display:inline-flex!important;}
+
+#app.studio-redesign[data-workspace-profile=focus] :is(#rdDraft:disabled,#mapAll,#fillAll){display:none!important}
+</style><script id="ripper-workspace-profile-script">(()=>{'use strict';
+ const key='ripper.workspace.profile.v1';
+ document.addEventListener('DOMContentLoaded',()=>{
+  const app=document.getElementById('app'),dock=document.getElementById('rdDock');if(!app||!dock)return;
+  let profile='pro';try{if(localStorage.getItem(key)==='focus')profile='focus';}catch{}
+  const group=document.createElement('div');group.id='ripperWorkspaceProfile';group.setAttribute('role','group');group.setAttribute('aria-label','Workspace profile');
+  for(const name of ['focus','pro']){const b=document.createElement('button');b.type='button';b.dataset.workspaceProfile=name;b.textContent=name.toUpperCase();b.title=name==='focus'?'Focus: only essential playing and editing controls':'Pro: restore all editing tools';b.onclick=()=>setProfile(name);group.append(b);}
+  dock.prepend(group);
+  function syncPerform(){
+   if(app.dataset.studioView!=='perform'||app.classList.contains('ripper-quick'))return;
+   const focus=profile==='focus',isFocused=app.dataset.performFocus==='on';
+   // Reuse the existing tested Perform layout toggle; no separate video layout or state.
+   if(focus!==isFocused)document.getElementById('perfFocusToggle')?.click();
+  }
+  function paint(){app.dataset.workspaceProfile=profile;for(const b of group.querySelectorAll('button')){const on=b.dataset.workspaceProfile===profile;b.setAttribute('aria-pressed',String(on));b.classList.toggle('active',on);}syncPerform();}
+  function setProfile(name){profile=name==='focus'?'focus':'pro';try{localStorage.setItem(key,profile);}catch{}paint();}
+  // The existing Perform workspace initializes its own view first. Wait for its
+  // observer to settle, then synchronize the same existing toggle.
+  let queued=false;const onView=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;syncPerform();});};
+  new MutationObserver(onView).observe(app,{attributes:true,attributeFilter:['data-studio-view','class','data-perform-focus']});paint();
+ },{once:true});
+})();
+</script></body></html>
