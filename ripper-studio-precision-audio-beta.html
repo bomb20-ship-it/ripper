@@ -17293,7 +17293,30 @@ document.addEventListener('DOMContentLoaded',()=>{
 #pfCueMapDialog select,#pfCueMapDialog button{font-size:16px;min-height:44px;padding:8px;max-width:100%}
 #pfMapActions{display:flex;gap:6px;flex-wrap:wrap}#pfMapSave{flex:1;background:#e2b760;color:#111;font-weight:bold}
 </style>
-<dialog id="pfCueMapDialog" aria-labelledby="pfMapTitle"><h2 id="pfMapTitle">Map pad</h2><p>Choose the channel and exact cue. Mapping does not change the sequence or cue positions.</p><label>Channel<select id="pfMapSource"></select></label><label>Cue<select id="pfMapCue"></select></label><div id="pfMapActions"><button type="button" id="pfMapSave">Assign</button><button type="button" id="pfMapClear">Reset pad</button><button type="button" id="pfMapCancel">Cancel</button></div><p style="margin-top:12px;margin-bottom:0;font-size:12px">Mappings are saved on this browser. Done mapping returns pads to live playback.</p></dialog><script id="ripper-perform-cue-map-script">(()=>{'use strict';
+<dialog id="pfCueMapDialog" aria-labelledby="pfMapTitle"><div id="pfMapHeader"><h2 id="pfMapTitle">Map pad</h2><div id="pfMapActions"><button type="button" id="pfMapClear">Reset pad</button><button type="button" id="pfMapCancel">Cancel</button></div></div><section id="pfMapCueSection" aria-label="Direct cue selection"><div id="pfMapCueHeading"><strong id="pfMapChosen"></strong><span>Tap cue to assign</span></div><div id="pfMapCues" role="group" aria-label="Cues 1 to 8" class="cue-points"></div></section><div id="pfMapSources" class="ripper-route-picker" aria-label="Channel selection"></div><p id="pfMapFoot">Tap a channel, then a cue. No extra Apply step. Existing cue positions and sequence stay unchanged.</p></dialog><style id="ripper-perform-direct-picker">
+#pfCueMapDialog{width:min(720px,calc(100vw - 18px));max-height:calc(100dvh - 24px);overflow:hidden;padding:10px;box-sizing:border-box}
+#pfCueMapDialog[open]{display:flex;flex-direction:column;gap:8px}
+#pfMapHeader,#pfMapCueHeading{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#pfMapHeader h2{flex:1;margin:0;font-size:18px}
+#pfMapHeader button{font-size:13px;min-height:38px;padding:5px 8px}
+#pfMapCueSection{border:1px solid #49545c;border-radius:6px;padding:6px;flex-shrink:0}
+#pfMapCueHeading strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#pfMapCueHeading span{font-size:12px;color:#ffdb91}
+#pfMapCues{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:5px}
+#pfMapCues button{min-width:0;min-height:52px;padding:4px 2px;border-top:3px solid var(--map-accent);color:#e9edf0;overflow:hidden;font-size:12px}
+#pfMapCues button.active{border-color:var(--map-accent);background:#5b4b30}
+#pfMapCues button:disabled{opacity:.35}#pfMapCues .cue-preview-text{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pfMapSources{overflow:auto;min-height:0;overscroll-behavior:contain;display:grid;gap:5px;flex:1}
+#pfMapSources h3{margin:4px 0;font-size:12px;color:#b5c3cc;letter-spacing:.03em}
+#pfMapSources .pf-map-source-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#pfMapSources .route-tile{min-width:0;min-height:46px;display:flex;gap:5px;text-align:left;align-items:center;padding:4px;font-size:12px;line-height:1.15;overflow:hidden}
+#pfMapSources .route-tile b{min-width:23px;padding:1px;font-size:12px;flex-shrink:0;color:var(--slot-accent)}
+#pfMapSources .route-tile span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pfMapSources .route-tile small{display:block;font-size:10px;color:#aab8c2;white-space:nowrap}
+#pfMapSources .route-tile[aria-pressed=true]{border:2px solid var(--slot-accent);background:#323f47}
+#pfMapFoot{margin:0!important;font-size:12px;flex-shrink:0;color:#aab8c2}
+@media(max-width:500px){#pfMapSources .pf-map-source-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#pfMapCues{grid-template-columns:repeat(4,minmax(0,1fr))}#pfMapHeader button{min-height:44px}#pfMapSources .route-tile{min-height:48px}}
+</style><script id="ripper-perform-cue-map-script">(()=>{'use strict';
 const by=id=>document.getElementById(id);
 const validSource=s=>/^(?:V[1-4]|[A-X]|IM|TX|VX|FX)$/.test(s||'');
 const valid=b=>b&&validSource(b.source)&&Number.isInteger(b.cue)&&b.cue>=1&&b.cue<=8;
@@ -17301,7 +17324,7 @@ const keyOf=b=>b?.dataset?.pfSource?'source:'+b.dataset.pfSource:b?.dataset?.pad
 const validKey=k=>/^(?:source:(?:V[1-4]|[A-X])|lane:(?:[0-9]|[12][0-9]|3[01]))$/.test(k||'');
 const label=s=>/^V[1-4]$/.test(s)?'Video '+s[1]:({IM:'Image',TX:'Text',VX:'Visual FX',FX:'Master FX'}[s]||'Sound '+s);
 const storageKey='ripper.perform.cueMap.v1';
-let maps=Object.create(null),armed=false,target=null;
+let maps=Object.create(null),armed=false,target=null,choice=null;
 try{const old=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const [k,v] of Object.entries(old||{}))if(validKey(k)&&valid(v))maps[k]={source:v.source,cue:v.cue};}catch{}
 const active=()=>state.view==='perform'&&!by('app').classList.contains('ripper-quick');
 const allPads=()=>[...by('liveNoteSounds').querySelectorAll('button[data-pf-source]'),...by('pads').querySelectorAll('button[data-pad]')];
@@ -17333,10 +17356,74 @@ function edit(button){
  const k=keyOf(button);if(!validKey(k))return;
  const binding=bindingFor(button);target=k;
  by('pfMapTitle').textContent='Map '+(button.dataset.pfSource?'pad '+button.dataset.pfSource:'lane '+laneKeys[+button.dataset.pad]);
- by('pfMapSource').value=binding.source;
- by('pfMapCue').value=String(binding.cue);
+ choice=binding.source;
  by('pfMapClear').disabled=!maps[k];
+ makePicker(binding.cue);
  by('pfCueMapDialog').showModal();
+ by('pfMapSources').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+}
+function assignCue(n){
+ const v={source:choice,cue:Number(n)};
+ if(!validKey(target)||!valid(v)||(choice==='FX'&&!masterFxCue('FX'+n)))return;
+ maps[target]=v;save();paint();by('pfCueMapDialog').close();
+}
+function sourceInfo(s){
+ if(/^V[1-4]$/.test(s)){
+  const i=+s[1]-1,v=videoDecks[i];return {name:sources[i].name,type:v?.kind==='youtube'?'YouTube':v?'Video / media':'Empty',color:color(i)};
+ }
+ const i=audioLetters.indexOf(s);if(i>=0)return {name:soundMixerName(i),type:slotMediaType(i),color:soundColor(s)};
+ return {name:label(s),type:({IM:'Image cues',TX:'Text cues',VX:'Visual cues',FX:'Master effects'})[s],color:({IM:'#bce9ff',TX:'#e8f5a1',VX:'#d6acf7',FX:'#aab0ff'})[s]};
+}
+function cueInfo(s,n){
+ if(/^V[1-4]$/.test(s)){
+  const i=+s[1]-1,lane=sourceCueLane(i),entry=videoDecks[i],duration=sources[i].duration||0;
+  return ripperCueTimeTile(cueAt(lane,n,duration,entry?.start||0,lane<0?[i,0,null,null]:null),Boolean(entry&&duration));
+ }
+ const i=audioLetters.indexOf(s);
+ if(i>=0){
+  if(instrumentOn(i)||hardDrumOn(i))return {label:'Synth cue '+n};
+  const item=i<factoryPadCount?audioBank[i]:loopDecks[i-factoryPadCount],known=Boolean(item||state.letterYoutube[i]||i<factoryPadCount);
+  return ripperCueTimeTile(state.audioCues[i]?.[n-1]||0,known);
+ }
+ if(s==='IM')return ripperCueImageTile(n);
+ if(s==='TX')return ripperCueTextTile(n);
+ if(s==='VX')return {label:visualFxName(n)};
+ return {label:masterFxCue('FX'+n)?.name||'Unavailable',empty:!masterFxCue('FX'+n)};
+}
+function renderPickerCues(selectedCue=null){
+ if(!validSource(choice))return;
+ const root=by('pfMapCues'),info=sourceInfo(choice);
+ by('pfMapChosen').textContent=choice+' · '+info.name;
+ root.style.setProperty('--map-accent',info.color);
+ root.replaceChildren();
+ for(let n=1;n<=8;n++){
+  const b=document.createElement('button');b.type='button';b.dataset.pfMapCue=String(n);
+  b.className='paint-button'+(selectedCue===n?' active':'');
+  b.setAttribute('aria-pressed',String(selectedCue===n));
+  b.disabled=choice==='FX'&&!masterFxCue('FX'+n);b.onclick=()=>assignCue(n);root.append(b);
+ }
+ ripperCuePreviewTiles(root,'data-pf-map-cue',n=>cueInfo(choice,n),choice==='IM'||choice==='TX'||choice==='VX');
+}
+function makePicker(cue){
+ const root=by('pfMapSources');root.replaceChildren();
+ for(const [title,slots] of [
+  ['Video', ['V1','V2','V3','V4']],
+  ['Media A–F',[...audioLetters.slice(0,6)]],
+  ['Media G–X',[...audioLetters.slice(6)]],
+  ['Visual & FX',['IM','TX','VX','FX']]
+ ]){
+  const section=document.createElement('section'),heading=document.createElement('h3'),grid=document.createElement('div');
+  heading.textContent=title;grid.className='route-grid pf-map-source-grid';section.append(heading,grid);
+  for(const s of slots){
+   const info=sourceInfo(s),b=document.createElement('button'),code=document.createElement('b'),caption=document.createElement('span'),type=document.createElement('small');
+   b.type='button';b.className='route-tile';b.dataset.pfMapSource=s;b.style.setProperty('--slot-accent',info.color);
+   b.setAttribute('aria-pressed',String(choice===s));b.setAttribute('aria-label',s+' · '+info.name+' · '+info.type);b.title=info.name+' · '+info.type;
+   code.textContent=s;caption.textContent=info.name;type.textContent=info.type;caption.append(type);b.append(code,caption);grid.append(b);
+   b.onclick=()=>{choice=s;for(const x of root.querySelectorAll('[data-pf-map-source]'))x.setAttribute('aria-pressed',String(x===b));renderPickerCues(maps[target]?.source===s?maps[target].cue:null);};
+  }
+  root.append(section);
+ }
+ renderPickerCues(cue);
 }
 function trigger(mapping){
  const {source,cue}=mapping,when=performance.now(),letter=audioLetters.indexOf(source);
@@ -17378,15 +17465,12 @@ window.ripperPerformMapping={handlePad,handleKey};
 document.addEventListener('DOMContentLoaded',()=>{
  const b=by('perfMapToggle'),d=by('pfCueMapDialog');
  if(!b||!d)return;
- for(const s of ['V1','V2','V3','V4',...audioLetters,'IM','TX','VX','FX'])by('pfMapSource').add(new Option(label(s)+' ('+s+')',s));
- for(let n=1;n<=8;n++)by('pfMapCue').add(new Option('Cue '+n,String(n)));
  b.onclick=()=>setMode(!armed);
- by('pfMapSave').onclick=()=>{const v={source:by('pfMapSource').value,cue:Number(by('pfMapCue').value)};if(validKey(target)&&valid(v)){maps[target]=v;save();paint();d.close();}};
  by('pfMapClear').onclick=()=>{if(validKey(target)){delete maps[target];save();paint();}d.close();};
  by('pfMapCancel').onclick=()=>d.close();
  d.addEventListener('close',()=>{target=null;b.focus();});
  document.addEventListener('keydown',e=>{
-  if(d.open){if(e.key==='Escape'){e.preventDefault();d.close();}e.stopImmediatePropagation();return;}
+  if(d.open){if(e.key==='Escape'){e.preventDefault();d.close();}else if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[1-8]$/.test(e.key)){e.preventDefault();if(!e.repeat)assignCue(+e.key);}e.stopImmediatePropagation();return;}
   if(active()&&!e.ctrlKey&&!e.metaKey&&e.altKey&&e.key.toLowerCase()==='m'&&!e.target?.closest?.('input,textarea,select,[contenteditable=true]')){
    e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)setMode(!armed);
   }else if(active()&&armed&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();setMode(false);}
