@@ -13096,18 +13096,20 @@ function rhythmMappedHits(hits,start,length){
  const set=new Set(hits);
  return Array.from({length},(_,i)=>set.has((i+start)%64));
 }
-function rhythmGenreDrumLane(lane,explicit){
- const brush=savedLaneBrush(lane),letter=soundBrush(brush),i=letter?audioLetters.indexOf(letter):-1;
+function rhythmGenreDrumSource(i,explicit){
  if(i<0||state.letterYoutube[i]||needsAudioRelink(i))return false;
  const drumName=/kick|snare|hat|clap|rim|cymbal|tom|drum|percussion|tamb|shaker|cowbell|bongo|conga|ride|crash|\b(?:bd|sd|hh)\b/i;
  const p=state.instruments[i],patch=loadedSynthPatch(p),item=i<factoryPadCount?audioBank[i]:loopDecks[i-factoryPadCount];
  if(item?.el?.tagName==='VIDEO')return false;
  const drum=!p&&hardDrumOn(i)||p&&(['kick','snare'].includes(p.preset)||['Kicks','Snares / Percussion'].includes(patch?.category))||!p&&!hardDrumOn(i)&&((i<factoryPadCount&&(!item||drumName.test(soundMixerName(i))))||(explicit&&drumName.test(soundMixerName(i))));
- if(!drum)return false;
- return state.grid[lane].every(v=>!v||soundBrush(v)===letter);
+ return Boolean(drum);
+}
+function rhythmGenreDrumLane(lane,explicit){
+ const letter=soundBrush(savedLaneBrush(lane)),i=audioLetters.indexOf(letter||'');
+ return Boolean(letter)&&rhythmGenreDrumSource(i,explicit)&&state.grid[lane].every(v=>!v||soundBrush(v)===letter);
 }
 function rhythmReady(){
- if(barRun){toast('Stop song playback before generating rhythms.');return false}
+ if(barRun||transportPreparation||window.ripperClipScope&&state.playing){toast('Stop song playback before generating rhythms.');return false}
  if(window.ripperRecorder?.isBusy()||window.ripperLiveNotes?.busy()){toast('Finish recording before generating rhythms.');return false}
  return true;
 }
@@ -13118,6 +13120,7 @@ function rhythmDrumBrush(brush){
 function rackDrumAudio(i){return !state.letterYoutube[i]&&audioBank[i]?.el?.tagName!=='VIDEO'&&!needsAudioRelink(i);}
 function rhythmAudioLanes(){
  return Array.from({length:16},(_,i)=>i).filter(i=>{
+  if(window.ripperClipScope&&i!==window.ripperClipScope.lane)return false;
   if(lanePresetLocked(i)||state.mutes[i])return false;
   const row=state.grid[i];
   // Default generation only edits lanes already routed to A–F, and leaves
@@ -13131,11 +13134,22 @@ function rhythmAudioPlan(profile){
   const letter=rhythmDrumBrush(savedLaneBrush(lane)),role=audioLetters.indexOf(letter);
   if(profile.roles[role]?.length)plan.push({lane,brush:letter+'1',role,hits:profile.roles[role]});
  }
+ // A freshly reset Pattern has no lane brushes. Only bootstrap a wholly
+ // blank, unassigned Pattern; never repoint existing lanes or clip sources.
+ if(!available.length&&!window.ripperClipScope&&state.grid.every(row=>!row.some(Boolean))&&state.lanePaints.every(v=>!v)){
+  for(let role=0;role<factoryPadCount;role++){
+   if(lanePresetLocked(role)||state.mutes[role]||!profile.roles[role]?.length||!rhythmGenreDrumSource(role,false))continue;
+   available.push(role);plan.push({lane:role,brush:audioLetters[role]+'1',role,hits:profile.roles[role]});
+  }
+ }
  return {available,plan};
 }
 function rhythmApply(profile,lanes,roles,scope='full',previewOnly=false){
  if(!profile||!rhythmReady())return false;
- const start=scope==='range'?state.rangeStart:0,length=scope==='range'?state.range:SEQUENCE_STEPS;
+ const clip=window.ripperClipScope,limit=clip?clip.length():SEQUENCE_STEPS;
+ const start=scope==='range'?state.rangeStart:0,length=Math.max(0,Math.min(scope==='range'?state.range:SEQUENCE_STEPS,limit-start));
+ if(!length){toast('Select a nonempty play range.');return false;}
+ if(clip&&lanes.length){lanes=lanes.filter(lane=>lane===clip.lane);if(!lanes.length){toast('Select the active clip lane.');return false;}}
  let plan,replace;
  if(profile.genreDrum&&lanes.length){lanes=lanes.filter(lane=>rhythmGenreDrumLane(lane,true));if(!lanes.length){toast('Select an audio drum lane; video, text and FX are protected.');return false;}}
  if(lanes.length){
@@ -13165,7 +13179,7 @@ function rhythmApply(profile,lanes,roles,scope='full',previewOnly=false){
  }
  if(!lanes.length&&state.paint!=='erase')state.paint=savedLaneBrush(state.lane);
  // Never rename the pattern being edited in an arrangement: Update part must remain available.
- if(!inlineEditing())state.pattern=profile.name;
+ if(!inlineEditing()&&!clip)state.pattern=profile.name;
  renderAll();
  const used=plan.map(p=>p.lane+1);
  if(!previewOnly)toast(profile.name+' · '+used.length+' lanes · Undo available');
@@ -13221,7 +13235,7 @@ function openRhythmGenerator(){
  fillGenre(rhythmGroup);search.value=rhythmQuery;
  $('rhythmScopeNote').textContent=lanes.length?
   'New genre patterns edit checked drum lanes only. Other media, FX and synth lanes stay untouched. Original rhythms keep their existing lane-selection behavior. Kit and BPM unchanged unless explicitly chosen.':
-  'No lanes checked: generate using existing A–F drum lanes only. G–X, video and FX, muted or locked lanes stay untouched. Tempo and kit stay.';
+  'No lanes checked: use existing A–F drum lanes, or assign factory drums to empty lanes in a new blank Pattern. Existing media, FX, muted or locked lanes stay untouched.';
  $('rhythmRolesPanel').hidden=!lanes.length;
  for(const lane of lanes){
   const label=document.createElement('label'),name=document.createElement('span'),sel=document.createElement('select');
@@ -13243,7 +13257,8 @@ function openRhythmGenerator(){
   const selected=results.find(r=>String(r.i)===choice.value),preview=$('rhythmMiniPreview'),detail=$('rhythmDetail');
   $('rhythmRandom').disabled=!results.length;preview.replaceChildren();
   $('rhythmPrev').disabled=!results.length;$('rhythmNext').disabled=!results.length;
-  if(!selected){detail.textContent='No matching rhythm. Try another search or group.';if(apply&&previewed){restoreOriginal();previewed=false;$('rhythmLiveStatus').textContent='Original rhythm restored.';}return;}
+  $('rhythmApply').disabled=!selected;
+  if(!selected){detail.textContent='No matching rhythm. Try another search or group.';if(apply&&previewed){restoreOriginal();previewed=false;}$('rhythmLiveStatus').textContent='No matching rhythm. Original rhythm retained.';return;}
   rhythmLast=selected.i;const p=selected.p;
   for(let r=0;r<6;r++){
    if(!p.roles[r].length)continue;
@@ -13254,8 +13269,9 @@ function openRhythmGenerator(){
   const fallback=lanes.filter(l=>rhythmAvailableRole(p,selectedRoles[l])!==selectedRoles[l]).length;
   if(apply){
    restoreOriginal(false);previewed=rhythmApply(p,lanes,selectedRoles,$('rhythmRange').checked?'range':'full',true);
-   if(!previewed)renderAll();$('rhythmLiveStatus').textContent=previewed?'Applied live · '+p.name:'Original rhythm retained.';
+   if(!previewed)renderAll();$('rhythmLiveStatus').textContent=previewed?'Applied live · '+p.name:'No rhythm applied. Check the selected drum lanes, their assignments and transport.';
   }
+  $('rhythmApply').textContent=previewed?'Done · keep rhythm':'Apply selected rhythm';
   detail.textContent=p.group+' · '+p.origin+' · suggested feel '+p.bpm+' BPM'+(p.tempoRange?' · range '+p.tempoRange.join('–'):'')+' · project BPM unchanged'+(p.genreDrum?' · Drum lanes only':'')+(fallback?' · '+fallback+' lane role(s) use the next available part in this rhythm.':'');
  }
  family.onchange=()=>{rhythmFamily=family.value;fillGenre(group.value);redraw()};group.onchange=()=>redraw();search.oninput=()=>redraw();choice.onchange=()=>showPreview(true);choice.onclick=()=>{if(!previewed)showPreview(true)};
@@ -13270,8 +13286,17 @@ function openRhythmGenerator(){
  $('rhythmRandom').onclick=()=>{if(results.length){choice.value=String(results[Math.floor(Math.random()*results.length)].i);showPreview(true)}};
  $('rhythmPrev').onclick=()=>{if(results.length){choice.selectedIndex=(choice.selectedIndex+results.length-1)%results.length;showPreview(true)}};
  $('rhythmNext').onclick=()=>{if(results.length){choice.selectedIndex=(choice.selectedIndex+1)%results.length;showPreview(true)}};
- $('rhythmApply').onclick=()=>{if(previewed&&$('rhythmSetTempo').checked){const p=results.find(r=>String(r.i)===choice.value)?.p;if(p)setMasterBpm(p.bpm);}finish(true);close()};
- $('rhythmRevert').onclick=()=>{restoreOriginal();previewed=false;$('rhythmLiveStatus').textContent='Original rhythm restored. Scroll or select another rhythm to preview.';};
+ $('rhythmApply').onclick=()=>{
+  const p=results.find(r=>String(r.i)===choice.value)?.p;
+  if(!p)return;
+  // The initial selection is a preview, not a grid edit. Explicit Apply
+  // must write it even if the user never scrolled or changed the selection.
+  if(!previewed)showPreview(true);
+  if(!previewed)return; // keep dialog open on failure; never report empty success.
+  if($('rhythmSetTempo').checked)setMasterBpm(p.bpm);
+  finish(true);close();
+ };
+ $('rhythmRevert').onclick=()=>{restoreOriginal();previewed=false;$('rhythmApply').textContent='Apply selected rhythm';$('rhythmLiveStatus').textContent='Original rhythm restored. Apply or select another rhythm to preview.';};
  $('rhythmCancel').onclick=()=>{finish(false);close()};redraw(false);
 }
 $('rhythmSelectAll').onclick=()=>{
