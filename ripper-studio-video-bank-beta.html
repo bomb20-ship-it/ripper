@@ -1918,24 +1918,50 @@ function flushTriggerMatrix(){
  }
 }
 function paintTriggerMatrix(){for(const b of [$('triggerMatrixOpen'),$('triggerMatrixPerform')])if(b){const n=triggerMatrixCount();b.textContent='Matrix'+(n?' · '+n:'');b.classList.toggle('active',state.triggerMatrix.enabled&&n>0);b.setAttribute('aria-label','Open The Matrix'+(n?' · '+n+' routes'+(state.triggerMatrix.enabled?' enabled':' bypassed'):''));}const c=$('clearLegacyMasterSteps');if(c){const n=state.masterSteps?.filter(Boolean).length||0;c.hidden=!n;c.textContent='Clear hidden stutter · '+n;c.disabled=!!state.playing||!!barRun||!!window.ripperClipScope;}}
+let matrixLiveBefore=null,matrixEditorRefresh=null;
+// The routing graph consumes committed audio hits; no look-ahead/audio-plan invalidation.
+function matrixEditBlocked(){return !!(transportPreparation||window.ripperRecorder?.isBusy?.()||window.ripperLiveNotes?.busy?.()||rhythmPreviewActive||window.ripperClipScope);}
+function matrixCommitConfig(next){
+ if(matrixEditBlocked()||!validTriggerMatrix(next))return false;
+ const old=state.triggerMatrix,config=normalizeTriggerMatrix(next);
+ if(JSON.stringify(old)===JSON.stringify(config))return true;
+ const live=state.playing||!!barRun;
+ if(live){if(matrixLiveBefore===null)matrixLiveBefore=normalizeTriggerMatrix(old);}else checkpoint();
+ // Invalidate only altered queued visual routes, even if a cell changes away then back before the next animation frame.
+ if(old.enabled!==config.enabled||!config.enabled){clearTriggerMatrixPending();matrixRouteLights.clear();}
+ else {for(const [dest,hit] of triggerMatrixPending)if(old.rows[hit.source][dest]!==config.rows[hit.source][dest])triggerMatrixPending.delete(dest);
+  for(const key of matrixRouteLights.keys()){const [row,col]=key.split(':').map(Number);if(old.rows[row]?.[col]!==config.rows[row]?.[col])matrixRouteLights.delete(key);}}
+ state.triggerMatrix=config;paintTriggerMatrix();if(!live)window.ripperDraft?.changed();return true;
+}
+function matrixChangeRoute(row,dest,value){if(!Number.isInteger(row)||row<0||row>=24||!Number.isInteger(dest)||dest<0||dest>=state.triggerMatrix.rows[row].length||!Number.isInteger(value)||value<0||value>8)return false;
+ const next=normalizeTriggerMatrix(state.triggerMatrix);if(next.rows[row][dest]===value)return true;const first=!triggerMatrixCount();next.rows[row][dest]=value;if(first&&value)next.enabled=true;return matrixCommitConfig(next);}
+function matrixChangeEnabled(value){if(typeof value!=='boolean')return false;const next=normalizeTriggerMatrix(state.triggerMatrix);next.enabled=value;return matrixCommitConfig(next);}
+function matrixFinalizeLiveEdits(){if(matrixLiveBefore===null)return;const original=matrixLiveBefore;matrixLiveBefore=null;if(JSON.stringify(original)===JSON.stringify(state.triggerMatrix))return;
+ if(journalReady){const now=snapshot(),before=JSON.parse(now);before.edit.triggerMatrix=original;journalPush(undo,JSON.stringify(before));redo=[];journalBaseline=now;updateUndo();}
+ window.ripperDraft?.changed();
+}
+function matrixLiveJournalEvent(e){return !!(state.playing&&e?.target?.closest?.('#triggerMatrixRows,.matrix-route-toolbar,#triggerMatrixDone,#triggerMatrixOpen,#triggerMatrixPerform'));}
 function openTriggerMatrix(){
- dialog('The Matrix · trigger routing','<p class="muted">A sound hit triggers the selected video cue(s) or visual effect. Routes only go left to right; they never create extra audio hits or sequence notes. Use Layer cross-choke to keep backing audio playing. With Visual Layers off, the last video cut remains visible.</p><div class="row matrix-route-toolbar"><label><input id="triggerMatrixEnabled" type="checkbox"> Enable Matrix</label><label>Show <select id="triggerMatrixFilter"><option value="all">All sound slots</option><option value="routed">Mapped only</option></select></label><span id="triggerMatrixStatus" role="status" class="tiny muted"></span><button id="triggerMatrixClear" type="button">Clear routes</button></div><div class="trigger-matrix-scroll"><table class="trigger-matrix-table"><thead><tr><th scope="col">Trigger source</th>'+videoSourceIds().slice(0,videoBankVisible).map(v=>'<th scope="col">'+v+'</th>').join('')+'<th scope="col">VFX</th></tr></thead><tbody id="triggerMatrixRows"></tbody></table></div><p class="tiny muted">Green = a hit / dispatched cue. Amber = destination not ready, muted or unavailable. A green route is not proof of frame-accurate YouTube playback. Video cues reuse the source’s current cue map. VFX lasts one step. Video links are skipped while Precision AV owns an explicit video schedule. Mute/solo and choke rules still apply. Changes are saved with the project.</p><button id="triggerMatrixDone" type="button" class="primary">Done</button>');
+ dialog('The Matrix · trigger routing','<p class="muted">A sound hit triggers the selected video cue(s) or visual effect. Routes only go left to right; they never create extra audio hits or sequence notes. Use Layer cross-choke to keep backing audio playing. With Visual Layers off, the last video cut remains visible.</p><div class="row matrix-route-toolbar"><label><input id="triggerMatrixEnabled" type="checkbox"> Enable Matrix</label><label>Show <select id="triggerMatrixFilter"><option value="all">All sound slots</option><option value="routed">Mapped only</option></select></label><span id="triggerMatrixStatus" role="status" class="tiny muted"></span><button id="triggerMatrixClear" type="button">Clear routes</button><button id="triggerMatrixStop" type="button" hidden>■ Stop</button></div><div class="trigger-matrix-scroll"><table class="trigger-matrix-table"><thead><tr><th scope="col">Trigger source</th>'+videoSourceIds().slice(0,videoBankVisible).map(v=>'<th scope="col">'+v+'</th>').join('')+'<th scope="col">VFX</th></tr></thead><tbody id="triggerMatrixRows"></tbody></table></div><p class="tiny muted">Green = a hit / dispatched cue. Amber = destination not ready, muted or unavailable. A green route is not proof of frame-accurate YouTube playback. Video cues reuse the source’s current cue map. VFX lasts one step. Video links are skipped while Precision AV owns an explicit video schedule. Mute/solo and choke rules still apply. Live routing applies on the next committed hit; no restart. During explicit PCM video ownership, video routes wait and VFX still works. Live edits are grouped for Undo after stopping; changes stay with the project.</p><button id="triggerMatrixDone" type="button" class="primary">Done</button>');
  const b=$('triggerMatrixEnabled'),filter=$('triggerMatrixFilter'),body=$('triggerMatrixRows');
- function blocked(){return state.playing||barRun||transportPreparation||window.ripperRecorder?.isBusy?.()||!!window.ripperClipScope;}
- function canEdit(){if(blocked()){toast('Stop playback / leave the clip editor to change Matrix routes.');return false;}return true;}
- function render(){
-  b.checked=state.triggerMatrix.enabled;b.disabled=blocked();$('triggerMatrixClear').disabled=blocked()||!triggerMatrixCount();$('triggerMatrixStatus').textContent=triggerMatrixCount()+' routes'+(state.triggerMatrix.enabled?' · active':' · bypassed')+(blocked()?' · stop playback to edit':'');
+ function blocked(){return matrixEditBlocked();}
+ function canEdit(){if(blocked()){toast('Finish preparation/recording or leave the clip editor to change Matrix routes.');return false;}return true;}
+ function controls(){const live=state.playing||!!barRun,lock=blocked(),count=triggerMatrixCount();b.checked=state.triggerMatrix.enabled;b.disabled=lock;$('triggerMatrixClear').disabled=lock||!count;$('triggerMatrixStop').hidden=!live;$('triggerMatrixStatus').textContent=count+' routes'+(state.triggerMatrix.enabled?' · active':' · bypassed')+(lock?' · finish busy operation':live?' · LIVE · next hit':' · ready')+(precisionAV.active()?' · PCM video ownership: VFX only':'');}
+ function reflect(){controls();for(const pick of body.querySelectorAll('[data-matrix-source]')){const i=+pick.dataset.matrixSource,j=+pick.dataset.matrixDest,v=state.triggerMatrix.rows[i][j];pick.disabled=blocked();pick.value=String(v);pick.classList.toggle('active',!!v);}}
+  function render(){
+  controls();
   body.replaceChildren();for(let i=0;i<24;i++){
    const row=state.triggerMatrix.rows[i];if(filter.value==='routed'&&!row.some(Boolean))continue;
    const tr=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.innerHTML='<i class="matrix-lamp" data-matrix-source-lamp="'+i+'" aria-hidden="true"></i> <b style="color:'+soundColor(audioLetters[i])+'">'+audioLetters[i]+'</b> <span>'+catalogEscape(soundMixerName(i))+'</span>';tr.append(th);
    for(const j of [...Array.from({length:videoBankVisible},(_,n)=>n),VIDEO_SOURCE_MAX]){
     const td=document.createElement('td'),pick=document.createElement('select');pick.setAttribute('aria-label',audioLetters[i]+' to '+(j===VIDEO_SOURCE_MAX?'VFX':'V'+(j+1)));pick.dataset.matrixSource=i;pick.dataset.matrixDest=j;pick.add(new Option('—',0));for(let n=1;n<=8;n++)pick.add(new Option(j===VIDEO_SOURCE_MAX?n+' · '+visualFxName(n):'Cue '+n,n));pick.value=row[j];pick.disabled=blocked();pick.classList.toggle('active',!!row[j]);
-    pick.onchange=()=>{if(!canEdit()){render();return;}const value=Number(pick.value);if(value===row[j])return;checkpoint();const first=!triggerMatrixCount();row[j]=value;if(first&&value)state.triggerMatrix.enabled=true;clearTriggerMatrixPending();paintTriggerMatrix();window.ripperDraft?.changed();render();};const lamp=document.createElement('i');lamp.className='matrix-lamp route-lamp';lamp.dataset.matrixRouteLamp=i+':'+j;lamp.title='No recent route';lamp.setAttribute('aria-hidden','true');td.append(lamp,pick);tr.append(td);
+    pick.onchange=()=>{if(!canEdit()){reflect();return;}const wasRouted=state.triggerMatrix.rows[i].some(Boolean);const value=Number(pick.value);if(!matrixChangeRoute(i,j,value)){reflect();return;}if(filter.value==='routed'&&wasRouted!==state.triggerMatrix.rows[i].some(Boolean))render();else reflect();};const lamp=document.createElement('i');lamp.className='matrix-lamp route-lamp';lamp.dataset.matrixRouteLamp=i+':'+j;lamp.title='No recent route';lamp.setAttribute('aria-hidden','true');td.append(lamp,pick);tr.append(td);
    }body.append(tr);
   }
  }
- b.onchange=()=>{if(!canEdit()){render();return;}checkpoint();state.triggerMatrix.enabled=b.checked;clearTriggerMatrixPending();paintTriggerMatrix();window.ripperDraft?.changed();render();};filter.onchange=render;
- $('triggerMatrixClear').onclick=()=>{if(!canEdit())return;checkpoint();state.triggerMatrix=defaultTriggerMatrix();clearTriggerMatrixPending();paintTriggerMatrix();window.ripperDraft?.changed();render();};$('triggerMatrixDone').onclick=close;render();
+ b.onchange=()=>{if(!canEdit()){reflect();return;}matrixChangeEnabled(b.checked);reflect();};filter.onchange=render;
+ $('triggerMatrixClear').onclick=()=>{if(!canEdit())return;matrixCommitConfig(defaultTriggerMatrix());if(filter.value==='routed')render();else reflect();};$('triggerMatrixStop').onclick=()=>{stop();reflect();};$('triggerMatrixDone').onclick=close;
+ matrixEditorRefresh=()=>{if(!$('triggerMatrixRows')||$('triggerMatrixRows')!==body||!$('dialog').open){matrixEditorRefresh=null;return;}reflect();};render();
 }
 
 // Serialize any departure from the old implicit defaults, including new 1×
@@ -4298,7 +4324,7 @@ function restore(j){
 function updateUndo(){for(const id of ['undo','rdUndo'])if($(id))$(id).disabled=!undo.length;for(const id of ['redo','rdRedo'])if($(id))$(id).disabled=!redo.length}
 function undoAction(){if(barRun){toast('Stop arrangement playback before undo');return}journalObserve();const now=snapshot();while(undo.at(-1)===now)undo.pop();if(undo.length){journalPush(redo,now);restore(undo.pop());toast('Undone')}updateUndo()}
 function redoAction(){if(barRun){toast('Stop arrangement playback before redo');return}journalObserve();const now=snapshot();while(redo.at(-1)===now)redo.pop();if(redo.length){journalPush(undo,now);restore(redo.pop());toast('Restored')}updateUndo()}
-function scheduleJournal(){clearTimeout(journalTimer);journalTimer=setTimeout(()=>{if(journalObserve())window.ripperDraft?.changed()},180)}
+function scheduleJournal(e){if(matrixLiveJournalEvent(e))return;clearTimeout(journalTimer);journalTimer=setTimeout(()=>{if(journalObserve())window.ripperDraft?.changed()},180)}
 for(const name of ['click','pointerup','change','input','keyup','drop'])document.addEventListener(name,scheduleJournal,true);
 let toastTimer;function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),2300);$('statusText').textContent=s}
 function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
@@ -6815,7 +6841,7 @@ function commitTransportPlay(){
   if(captureLead<0){stop();return;}
   clockDue=performance.now()+captureLead;
   if(typeof precisionAV!=='undefined'&&!liveNotes.counting())precisionAV.begin();if(!state.playing)return;if(!liveNotes.counting())timedWav.start(captureLead===0);scheduleClock()}
- else{globalThis.ripperTimingCapture?.stop();endBarRun();videoStarterHold=null;pauseMedia();renderMatrix();window.ripperAudioClockPaint?.()}
+ else{globalThis.ripperTimingCapture?.stop();endBarRun();videoStarterHold=null;pauseMedia();matrixFinalizeLiveEdits();matrixEditorRefresh?.();renderMatrix();window.ripperAudioClockPaint?.()}
 }
 function prepareTransportPlay(){
  const grids=transportPlayGrids();
