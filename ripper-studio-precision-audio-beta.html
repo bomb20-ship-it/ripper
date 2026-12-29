@@ -373,7 +373,8 @@ dialog{padding:0;border:1px solid #49545b;color:var(--txt);background:#1c2124;bo
 .layered-video-output > [data-monitor] > span{display:none!important}
 .ripper-letter-layer{position:absolute;inset:0;pointer-events:none}
 video[data-ripper-keyed]{opacity:0!important}
-.layered-video-output > [data-ripper-visual-fx],.layered-video-output > [data-ripper-text-overlay],.layered-video-output > [data-ripper-image-overlay],.layered-video-output > [data-ripper-ticker],.layered-video-output > [data-output-brand]{z-index:50!important}
+.layered-video-output > [data-ripper-ticker],.layered-video-output > [data-output-brand]{z-index:50!important}
+.blackout>[data-ripper-mixed-layer],.blackout>[data-ripper-cycler-overlay]{display:none!important}
 </style><style id="ripper-beta-field-contrast">
 :root{color-scheme:dark}
 #app input:not([type]),#app input:is([type=text],[type=url],[type=search],[type=email],[type=number],[type=file]),#app textarea,#app select,
@@ -2634,6 +2635,8 @@ function mountVisualFx(m){
  return entry;
 }
 function paintVisualFx(m,force=false){
+ if(visualLayerOn()){const old=visualFxLayers.get(m);if(old)old.canvas.style.display='none';mixedPaint(m,'fx');return;}
+ mixedClearNodes(m,'fx');
  const entry=mountVisualFx(m),c=entry.canvas;
  const on=activeVisualFx&&!m.classList.contains('blackout')&&m===activeMonitor();
  if(!on||!m.clientWidth||!m.clientHeight){c.style.display='none';return;}
@@ -2658,17 +2661,19 @@ function refreshVisualFx(){
 }
 function setVisualFxFrame(grid,step){
  clearTimeout(visualFxPreviewTimer);visualFxPreviewTimer=0;
+ if(visualLayerOn()){mixedCancelTimers('fx');mixedReplace('fx',mixedCollect(grid,step,visualFxCue));mixedRefresh('fx');return;}
  let next=null;
  for(let lane=0;lane<grid.length;lane++){const cue=visualFxCue(grid[lane]?.[step]);if(cue&&!laneSilent(lane)){next={lane,cue};break}}
  if(activeVisualFx?.lane===next?.lane&&activeVisualFx?.cue===next?.cue)return;
  activeVisualFx=next;visualFxStart=performance.now();refreshVisualFx();
 }
 function clearVisualFx(){
- clearTimeout(visualFxPreviewTimer);visualFxPreviewTimer=0;activeVisualFx=null;refreshVisualFx();
+ mixedClear('fx');clearTimeout(visualFxPreviewTimer);visualFxPreviewTimer=0;activeVisualFx=null;refreshVisualFx();
 }
 function previewVisualFx(lane,cue){
  window.ripperCuePulse?.('VX',cue);
  if(laneSilent(lane))return;
+ if(visualLayerOn()){mixedPreview('fx',lane,cue,state.playing?15000/getMasterBpm():60000/getMasterBpm());return;}
  clearTimeout(visualFxPreviewTimer);activeVisualFx={lane,cue};visualFxStart=performance.now();refreshVisualFx();
  visualFxPreviewTimer=setTimeout(clearVisualFx,state.playing?60000/getMasterBpm()/4:60000/getMasterBpm());
 }
@@ -2790,7 +2795,7 @@ function mountCycler(m,d,picture){
  if(!key){hideCycler(m);return;}
  const visible=!!m.getClientRects().length&&!m.classList.contains('blackout');
  if(!visible){if(rec.key!==null)hideCycler(m);return;}
- rec.layer.style.display='block';
+ rec.layer.style.display='block';rec.layer.style.zIndex=visualLayerOn()?String(visualPriority(picture.lane)):'4';rec.layer.style.background=visualLayerOn()?'transparent':'#080a0b';
  if(rec.key===key)return;
  rec.key=key;rec.layer.dataset.asset=item.name;
  rec.video.pause();rec.video.style.display='none';rec.image.style.display='none';rec.el=null;
@@ -2804,11 +2809,11 @@ function mountCycler(m,d,picture){
  const url=cyclerURLs.get(key);if(url)use(url);else void cyclerURL(item).then(use);
  const next=d.items[cyclerIndex(d,(picture.cycleStep??0)+1)];if(next)void cyclerURL(next);
 }
-function drawCycler(g,m,x,y,w,h,d){
+function drawCycler(g,m,x,y,w,h,d,transparent=false){
  const rec=cyclerLayers.get(m),el=rec?.el;if(!el)return;
  const iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;if(!iw||!ih||el.tagName==='VIDEO'&&el.readyState<2)return;
  const scale=(d.fit==='cover'?Math.max:Math.min)(w/iw,h/ih),dw=iw*scale,dh=ih*scale;
- g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#080a0b';g.fillRect(x,y,w,h);
+ g.save();g.beginPath();g.rect(x,y,w,h);g.clip();if(!transparent){g.fillStyle='#080a0b';g.fillRect(x,y,w,h);}
  try{g.drawImage(el,x+(w-dw)/2,y+(h-dh)/2,dw,dh)}catch{}g.restore();
 }
 function openCycler(initial=1){
@@ -2907,6 +2912,14 @@ function prepareImageCue(d){
 }
 function prepareImageCues(){state.imageCues.forEach(prepareImageCue)}
 function mountImageCue(m){
+ if(visualLayerOn()){
+  const old=imageLayerCache.get(m);if(old)old.layer.style.display='none';
+  mixedPaint(m,'img');
+  const batch=activeImageCue&&imageDescriptor(activeImageCue.cue);
+  if(batch?.kind==='cycler'&&m===activeMonitor()&&!state.blackout&&!laneSilent(activeImageCue.lane))mountCycler(m,batch,activeImageCue);else hideCycler(m);
+  return;
+ }
+ mixedClearNodes(m,'img');
  const batch=activeImageCue&&imageDescriptor(activeImageCue.cue);
  if(batch?.kind==='cycler'){const old=imageLayerCache.get(m);if(old)old.layer.style.display='none';mountCycler(m,batch,activeImageCue);return;}
  hideCycler(m);
@@ -2924,17 +2937,17 @@ function mountImageCue(m){
  entry.layer.style.display=src&&!entry.failed&&!m.classList.contains('blackout')?'block':'none';
 }
 function refreshImageCue(){textMonitors().forEach(mountImageCue)}
-function drawImageCue(g,m,x,y,w,h){
- if(!activeImageCue||m.classList.contains('blackout'))return;
- const batch=imageDescriptor(activeImageCue.cue);if(batch?.kind==='cycler'){drawCycler(g,m,x,y,w,h,batch);return;}
- const d=imageDescriptor(activeImageCue.cue),src=imageSrc(d),rec=src&&safeImage(d);
+function drawImageCue(g,m,x,y,w,h,frame=activeImageCue,transparent=false){
+ if(!frame||m.classList.contains('blackout'))return;
+ const batch=imageDescriptor(frame.cue);if(batch?.kind==='cycler'){drawCycler(g,m,x,y,w,h,batch,transparent);return;}
+ const d=imageDescriptor(frame.cue),src=imageSrc(d),rec=src&&safeImage(d);
  if(!rec?.ready){
   if(rec?.failed&&!imageExportWarnings.has(src)){imageExportWarnings.add(src);toast('This image host blocks canvas export. It can play visibly, but use tab capture or a local/CORS-enabled image for export.');}
   return;
  }
  const iw=rec.img.naturalWidth,ih=rec.img.naturalHeight;if(!iw||!ih||!w||!h)return;
  const scale=(d.fit==='cover'?Math.max:Math.min)(w/iw,h/ih),dw=iw*scale,dh=ih*scale;
- g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#080a0b';g.fillRect(x,y,w,h);g.drawImage(rec.img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);g.restore();
+ g.save();g.beginPath();g.rect(x,y,w,h);g.clip();if(!transparent){g.fillStyle='#080a0b';g.fillRect(x,y,w,h);}g.drawImage(rec.img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);g.restore();
 }
 function editorImage(){
  if(state.ins==='source')return 0;
@@ -2944,6 +2957,12 @@ function editorImage(){
 function previewImageCue(lane,cue){
  window.ripperCuePulse?.('IM',cue);
  if(laneSilent(lane))return;
+ if(visualLayerOn()){
+  const batch=imageDescriptor(cue);
+  if(batch?.kind==='cycler'){clearTimeout(textPreviewTimer);activeImageCue=cyclerManual(lane,cue,batch);mixedFrames.img=mixedFrames.img.filter(f=>f.lane!==lane);refreshImageCue();textPreviewTimer=setTimeout(()=>{activeImageCue=null;cyclerActive=null;refreshImageCue();},Math.max(120,15000/getMasterBpm()*batch.hold));}
+  else {if(activeImageCue?.lane===lane){activeImageCue=null;cyclerActive=null;clearTimeout(textPreviewTimer);}mixedPreview('img',lane,cue,state.playing?15000/getMasterBpm():60000/getMasterBpm());}
+  return;
+ }
  clearTimeout(textPreviewTimer);if(activeTextCue){activeTextCue=null;refreshTextCue();}
  const batch=imageDescriptor(cue);activeImageCue=batch?.kind==='cycler'?cyclerManual(lane,cue,batch):{lane,cue};if(batch?.kind!=='cycler')cyclerActive=null;refreshImageCue();
  textPreviewTimer=setTimeout(()=>{if(batch?.kind==='cycler'){activeImageCue=null;cyclerActive=null;refreshImageCue();}else clearTextCue();},batch?.kind==='cycler'?Math.max(120,15000/getMasterBpm()*batch.hold):state.playing?60000/getMasterBpm()/4:60000/getMasterBpm());
@@ -3054,6 +3073,64 @@ const validTextCue=v=>typeof v==='string'&&v.length<=TEXT_LIMIT&&!/[\r\t]/.test(
 state.textCues=defaultTextCues();
 state.textOpacity=Array(8).fill(100);
 let activeTextCue=null,textPreviewTimer=0;
+// Layer mode uses the existing lane priority map. Runtime frames are not project state.
+const mixedFrames={txt:[],img:[],fx:[]},mixedPreviewTimers=new Map(),mixedLayerNodes=new WeakMap();
+function mixedCollect(grid,step,decode){const result=[];for(let lane=0;lane<grid.length;lane++){const cue=decode(grid[lane]?.[step]);if(cue&&!laneSilent(lane))result.push({lane,cue});}return result;}
+function mixedPriority(frames){return frames.slice().sort((a,b)=>visualPriority(b.lane)-visualPriority(a.lane));}
+function mixedCancelTimers(kind){for(const [key,t] of mixedPreviewTimers)if(key.startsWith(kind+':')){clearTimeout(t);mixedPreviewTimers.delete(key);}}
+function mixedReplace(kind,frames){const now=performance.now(),prior=mixedFrames[kind];mixedFrames[kind]=frames.map(f=>({...f,start:prior.find(x=>x.lane===f.lane&&x.cue===f.cue)?.start??now}));}
+function mixedPreview(kind,lane,cue,ms){const key=kind+':'+lane;clearTimeout(mixedPreviewTimers.get(key));const frame={lane,cue,start:performance.now()};mixedFrames[kind]=mixedFrames[kind].filter(f=>f.lane!==lane).concat(frame);mixedRefresh(kind);mixedPreviewTimers.set(key,setTimeout(()=>{mixedPreviewTimers.delete(key);mixedFrames[kind]=mixedFrames[kind].filter(f=>f!==frame);mixedRefresh(kind);},ms));}
+function mixedRefresh(kind){
+ if(kind==='txt'){activeTextCue=mixedPriority(mixedFrames.txt)[0]||null;refreshTextCue();}
+ else if(kind==='img')refreshImageCue();
+ else{activeVisualFx=mixedPriority(mixedFrames.fx)[0]||null;refreshVisualFx();}
+}
+function mixedClear(kind){mixedCancelTimers(kind);mixedFrames[kind]=[];}
+function mixedPrune(){for(const kind of ['txt','img','fx']){const next=mixedFrames[kind].filter(f=>!laneSilent(f.lane));if(next.length!==mixedFrames[kind].length){mixedFrames[kind]=next;mixedRefresh(kind);}}if(activeImageCue&&laneSilent(activeImageCue.lane)){activeImageCue=null;cyclerActive=null;refreshImageCue();}}
+function mixedPhase(frame){return visualFxStill()?0:Math.max(0,(performance.now()-frame.start)/60000*getMasterBpm())*Math.PI/8;}
+function mixedGeom(frame){return !state.asciiCues[frame.cue-1]&&state.retroCues[frame.cue-1]==='none';}
+function mixedClearNodes(m,kind){const all=mixedLayerNodes.get(m);if(!all)return;for(const rec of all[kind].values())rec.node.remove();all[kind].clear();}
+function mixedPaint(m,kind){
+ if(!visualLayerOn()||m!==activeMonitor()||state.blackout||m.classList.contains('blackout')||!m.clientWidth||!m.clientHeight){mixedClearNodes(m,kind);return;}
+ let all=mixedLayerNodes.get(m);if(!all){all={txt:new Map(),img:new Map(),fx:new Map()};mixedLayerNodes.set(m,all);}
+ const cache=all[kind],frames=mixedFrames[kind].filter(f=>!laneSilent(f.lane)&&(kind!=='fx'||mixedGeom(f)));
+ const visible=new Set(frames.map(f=>f.lane));for(const [lane,rec] of cache)if(!visible.has(lane)){rec.node.remove();cache.delete(lane);}
+ for(const frame of frames){
+  const n=frame.cue,lane=frame.lane;
+  let rec=cache.get(lane);if(!rec||!rec.node.isConnected){
+   const el=m.ownerDocument.createElement(kind==='img'?'img':'canvas');el.dataset.ripperMixedLayer=kind;el.dataset.layerLane=String(lane);el.setAttribute('aria-hidden','true');
+   el.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:transparent';if(kind==='img'){el.alt='';el.referrerPolicy='no-referrer';}
+   rec={node:el,key:null,failed:false};cache.set(lane,rec);m.append(el);
+   if(kind==='img'){el.onerror=()=>{rec.failed=true;el.style.display='none';if(rec.key)imageIssue(rec.key,'Image unavailable. Check URL or relink the local file.');};}
+  }
+  const el=rec.node;el.style.zIndex=String(visualPriority(lane));el.dataset.layerCue=String(n);
+  if(kind==='img'){
+   const d=imageDescriptor(n),src=imageSrc(d);if(rec.key!==src){rec.key=src;rec.failed=false;if(src){el.src=src;safeImage(d);}else el.removeAttribute('src');}
+   el.style.objectFit=d?.fit||'contain';el.style.display=src&&!rec.failed?'block':'none';if(d?.kind==='file'&&!src)imageIssue(d.id,'Image cue '+n+' needs its local file relinked.');
+  }else{
+   let [w,h]=overlayBackingSize(m.clientWidth,m.clientHeight,m.ownerDocument.defaultView?.devicePixelRatio);
+   // Cap aggregate backing-store cost when several animated layers are stacked.
+   if(kind==='fx'&&frames.length>1){const limit=960*540/Math.max(1,frames.length/2),scale=Math.min(1,Math.sqrt(limit/(w*h)));w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));}
+   const value=kind==='txt'?state.textCues[n-1]:null,phase=kind==='fx'?mixedPhase(frame):0,key=JSON.stringify([n,w,h,value,phase,state.geometryCues[n-1]]);
+   el.style.opacity=kind==='txt'?String((state.textOpacity[n-1]??100)/100):'1';el.style.display=kind==='txt'&&!value?.trim()?'none':'block';if(rec.key===key)continue;
+   rec.key=key;if(el.width!==w)el.width=w;if(el.height!==h)el.height=h;const g=el.getContext('2d');g.clearRect(0,0,w,h);
+   if(kind==='txt')drawTextCue(g,value,0,0,w,h,true);else drawVisualFx(g,n,0,0,w,h,phase);
+  }
+ }
+}
+function mixedRefreshOrder(){for(const m of textMonitors()){const cache=mixedLayerNodes.get(m);if(cache)for(const kind of ['txt','img','fx'])for(const [lane,rec] of cache[kind])rec.node.style.zIndex=String(visualPriority(lane));const c=cyclerLayers.get(m);if(c&&activeImageCue&&visualLayerOn())c.layer.style.zIndex=String(visualPriority(activeImageCue.lane));}}
+function mixedDraw(g,m,x,y,w,h){
+ if(m.classList.contains('blackout'))return;
+ const frames=[...mixedFrames.img.map(f=>({...f,kind:'img'})),...mixedFrames.txt.map(f=>({...f,kind:'txt'})),...mixedFrames.fx.filter(mixedGeom).map(f=>({...f,kind:'fx'}))];
+ if(activeImageCue&&imageDescriptor(activeImageCue.cue)?.kind==='cycler')frames.push({...activeImageCue,kind:'cycler'});
+ for(const f of frames.filter(f=>!laneSilent(f.lane)).sort((a,b)=>visualPriority(a.lane)-visualPriority(b.lane))){
+  if(f.kind==='txt'){g.save();g.globalAlpha*=state.textOpacity[f.cue-1]/100;drawTextCue(g,state.textCues[f.cue-1],x,y,w,h,true);g.restore();}
+  else if(f.kind==='img')drawImageCue(g,m,x,y,w,h,f,true);
+  else if(f.kind==='cycler')drawCycler(g,m,x,y,w,h,imageDescriptor(f.cue),true);
+  else drawVisualFx(g,f.cue,x,y,w,h,mixedPhase(f));
+ }
+}
+
 function textCueLines(g,value,width){
  const explicit=value.split('\n').map(l=>l.trim()).filter(Boolean);
  if(explicit.length!==1)return explicit;
@@ -3066,9 +3143,9 @@ function textCueLines(g,value,width){
  }
  return best;
 }
-function drawTextCue(g,value,x,y,w,h){
+function drawTextCue(g,value,x,y,w,h,transparent=false){
  if(!value?.trim()||w<=0||h<=0)return;
- g.save();g.fillStyle='rgba(0,0,0,.94)';g.fillRect(x,y,w,h);
+ g.save();if(!transparent){g.fillStyle='rgba(0,0,0,.94)';g.fillRect(x,y,w,h);}
  const maxW=w*.91,maxH=h*.68, font=size=>'900 '+size+'px Arial Black, Impact, Arial, sans-serif';
  let size=Math.max(1,Math.floor(h*.55));g.font=font(size);
  const lines=textCueLines(g,value,maxW);
@@ -3081,6 +3158,8 @@ function drawTextCue(g,value,x,y,w,h){
 const textMonitors=()=>[$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean);
 const textCanvases=new WeakMap();
 function mountTextCue(m){
+ if(visualLayerOn()){const old=textCanvases.get(m);if(old)old.canvas.style.display='none';mixedPaint(m,'txt');return;}
+ mixedClearNodes(m,'txt');
  let entry=textCanvases.get(m);
  if(!entry||!entry.canvas.isConnected){
   const c=m.ownerDocument.createElement('canvas');c.dataset.ripperTextOverlay='';c.setAttribute('aria-hidden','true');
@@ -3100,6 +3179,14 @@ function mountTextCue(m){
 function refreshTextCue(){textMonitors().forEach(mountTextCue)}
 function setTextFrame(grid,step){
  clearTimeout(textPreviewTimer);textPreviewTimer=0;
+ if(visualLayerOn()){
+  mixedCancelTimers('txt');mixedCancelTimers('img');
+  mixedReplace('txt',mixedCollect(grid,step,textCue));
+  const images=mixedCollect(grid,step,imageCue);
+  mixedReplace('img',images.filter(f=>imageDescriptor(f.cue)?.kind!=='cycler'));
+  const picture=mixedPriority(images.filter(f=>imageDescriptor(f.cue)?.kind==='cycler'))[0]||null;
+  activeImageCue=cyclerFrame(picture,null);mixedRefresh('txt');mixedRefresh('img');return;
+ }
  let next=null,picture=null;
  for(let lane=0;lane<grid.length;lane++){
   const event=grid[lane]?.[step],cue=textCue(event),image=imageCue(event);
@@ -3109,10 +3196,11 @@ function setTextFrame(grid,step){
  if(activeTextCue?.lane!==next?.lane||activeTextCue?.cue!==next?.cue){activeTextCue=next;refreshTextCue();}
  if(activeImageCue?.lane!==picture?.lane||activeImageCue?.cue!==picture?.cue||activeImageCue?.cycleIndex!==picture?.cycleIndex){activeImageCue=picture;refreshImageCue();}
 }
-function clearTextCue(){resetCycler();clearTimeout(textPreviewTimer);textPreviewTimer=0;activeTextCue=null;activeImageCue=null;refreshTextCue();refreshImageCue()}
+function clearTextCue(){mixedClear('txt');mixedClear('img');resetCycler();clearTimeout(textPreviewTimer);textPreviewTimer=0;activeTextCue=null;activeImageCue=null;refreshTextCue();refreshImageCue()}
 function previewTextCue(lane,cue){
  window.ripperCuePulse?.('TX',cue);
  if(laneSilent(lane))return;
+ if(visualLayerOn()){mixedPreview('txt',lane,cue,state.playing?15000/getMasterBpm():60000/getMasterBpm());return;}
  clearTimeout(textPreviewTimer);if(activeImageCue){activeImageCue=null;cyclerActive=null;refreshImageCue();}activeTextCue={lane,cue};refreshTextCue();
  textPreviewTimer=setTimeout(clearTextCue,state.playing?60000/getMasterBpm()/4:60000/getMasterBpm());
 }
@@ -4673,8 +4761,9 @@ function laneSilent(lane){
 }
 function syncLaneMonitoring(){
  syncLetterYT();
- if(activeVisualFx&&laneSilent(activeVisualFx.lane))clearVisualFx();
- if(activeTextCue&&laneSilent(activeTextCue.lane)||activeImageCue&&laneSilent(activeImageCue.lane))clearTextCue();
+ if(visualLayerOn())mixedPrune();
+ else{if(activeVisualFx&&laneSilent(activeVisualFx.lane))clearVisualFx();
+ if(activeTextCue&&laneSilent(activeTextCue.lane)||activeImageCue&&laneSilent(activeImageCue.lane))clearTextCue();}
  if(masterFxLane!=null&&laneSilent(masterFxLane))stopMasterBuffer();
  syncLoopMix();syncStutterVolumes();
  for(const entry of videoDecks)if(entry?.ripperLane!=null&&laneSilent(entry.ripperLane)){
@@ -8968,11 +9057,11 @@ function renderInlineVideoLayers(){
  const seq=document.querySelector('#sequenceView .seq-top');if(!seq)return;
  let button=$('videoLayersButton'),panel=$('inlineVideoLayers');
  if(!button){button=document.createElement('button');button.id='videoLayersButton';button.type='button';button.className='small';button.onclick=()=>updateLayerMode(!state.videoLayers.enabled);seq.append(button);}
- if(!panel){panel=document.createElement('div');panel.id='inlineVideoLayers';panel.setAttribute('aria-label','Video layer order');seq.after(panel);}
- const cfg=state.videoLayers,blocked=layerEditBlocked();button.textContent=cfg.enabled?'Layers: ON':'Layers: OFF';button.title='Enable independent video layers';button.setAttribute('aria-pressed',String(cfg.enabled));button.disabled=blocked;panel.hidden=!cfg.enabled;
+ if(!panel){panel=document.createElement('div');panel.id='inlineVideoLayers';panel.setAttribute('aria-label','Visual layer order');seq.after(panel);}
+ const cfg=state.videoLayers,blocked=layerEditBlocked();button.textContent=cfg.enabled?'Layers: ON':'Layers: OFF';button.title='Enable independent video, IMG, TXT and VFX layers';button.setAttribute('aria-pressed',String(cfg.enabled));button.disabled=blocked;panel.hidden=!cfg.enabled;
  if(!cfg.enabled)return;
  const lane=inlineLayerLane,rank=cfg.order.indexOf(lane);
- panel.innerHTML='<div class="layer-order-line"><strong>FRONT</strong><div class="layer-order-chips">'+cfg.order.map((l,i)=>'<button type="button" class="layer-chip '+(l===lane?'active':'')+'" data-layer-chip="'+l+'" aria-label="Layer '+laneKeys[l]+' '+layerSourceLabel(l)+', priority '+(i+1)+'" title="Drag to reorder · click to edit group or key">'+(i+1)+' · '+laneKeys[l]+'/'+layerSourceLabel(l)+'</button>').join('')+'</div><strong>BACK</strong></div><div class="layer-inline-controls"><span class="layer-hint">Drag the ⇅ handles on lanes or the chips.</span><b>'+laneKeys[lane]+' / '+layerSourceLabel(lane)+'</b><button type="button" id="layerRaise" '+(rank===0||blocked?'disabled':'')+' title="Raise layer priority">↑</button><button type="button" id="layerLower" '+(rank===15||blocked?'disabled':'')+' title="Lower layer priority">↓</button><label>Choke <select id="layerGroup" '+(blocked?'disabled':'')+'>'+[0,1,2,3,4].map(g=>'<option value="'+g+'" '+(cfg.groups[lane]===g?'selected':'')+'>'+(g||'None')+'</option>').join('')+'</select></label><label title="Cover temporarily mutes the older video and reveals it when the new one stops">Mode <select id="layerCoverMode" '+(blocked||!cfg.groups[lane]?'disabled':'')+'><option value="cut" '+(!cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cut</option><option value="cover" '+(cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cover &amp; return</option></select></label><label>Key <select id="layerKey" '+(blocked?'disabled':'')+'>'+['off','green','blue'].map(k=>'<option '+(cfg.keys[lane]===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><label class="key-adjust" title="Higher tolerance removes more of the selected green or blue">Tolerance <input id="layerTolerance" aria-label="Chroma key tolerance" type="range" min="0" max="100" value="'+cfg.tolerance[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerToleranceValue">'+cfg.tolerance[lane]+'%</output></label><label class="key-adjust" title="Higher softness feathers the edges">Softness <input id="layerSoftness" aria-label="Chroma key softness" type="range" min="0" max="100" value="'+cfg.softness[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerSoftnessValue">'+cfg.softness[lane]+'%</output></label><button type="button" id="layerKeyReset" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+' title="Reset tolerance and softness to 50%">Reset key</button><button type="button" id="layerIndependent" '+(blocked?'disabled':'')+' title="No cross-lane video choking">All independent</button></div><div class="layer-hint">Same choke number: Cut stops it; Cover &amp; return keeps the previous video running silently and brings it back. None plays independently. Green/blue key: local or direct video only, not YouTube.</div><div class="layer-hint" id="layerCoverStatus" role="status"></div>';coverStatus();
+ panel.innerHTML='<div class="layer-order-line"><strong>FRONT</strong><div class="layer-order-chips">'+cfg.order.map((l,i)=>'<button type="button" class="layer-chip '+(l===lane?'active':'')+'" data-layer-chip="'+l+'" aria-label="Layer '+laneKeys[l]+' '+layerSourceLabel(l)+', priority '+(i+1)+'" title="Drag to reorder · click to edit group or key">'+(i+1)+' · '+laneKeys[l]+'/'+layerSourceLabel(l)+'</button>').join('')+'</div><strong>BACK</strong></div><div class="layer-inline-controls"><span class="layer-hint">Drag ⇅ to stack video, IMG, TXT and vector VFX. Choke/key controls apply to video; ASCII and CRT/VHS process the output.</span><b>'+laneKeys[lane]+' / '+layerSourceLabel(lane)+'</b><button type="button" id="layerRaise" '+(rank===0||blocked?'disabled':'')+' title="Raise layer priority">↑</button><button type="button" id="layerLower" '+(rank===15||blocked?'disabled':'')+' title="Lower layer priority">↓</button><label>Choke <select id="layerGroup" '+(blocked?'disabled':'')+'>'+[0,1,2,3,4].map(g=>'<option value="'+g+'" '+(cfg.groups[lane]===g?'selected':'')+'>'+(g||'None')+'</option>').join('')+'</select></label><label title="Cover temporarily mutes the older video and reveals it when the new one stops">Mode <select id="layerCoverMode" '+(blocked||!cfg.groups[lane]?'disabled':'')+'><option value="cut" '+(!cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cut</option><option value="cover" '+(cfg.coverGroups[cfg.groups[lane]-1]?'selected':'')+'>Cover &amp; return</option></select></label><label>Key <select id="layerKey" '+(blocked?'disabled':'')+'>'+['off','green','blue'].map(k=>'<option '+(cfg.keys[lane]===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><label class="key-adjust" title="Higher tolerance removes more of the selected green or blue">Tolerance <input id="layerTolerance" aria-label="Chroma key tolerance" type="range" min="0" max="100" value="'+cfg.tolerance[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerToleranceValue">'+cfg.tolerance[lane]+'%</output></label><label class="key-adjust" title="Higher softness feathers the edges">Softness <input id="layerSoftness" aria-label="Chroma key softness" type="range" min="0" max="100" value="'+cfg.softness[lane]+'" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+'><output id="layerSoftnessValue">'+cfg.softness[lane]+'%</output></label><button type="button" id="layerKeyReset" '+(blocked||cfg.keys[lane]==='off'?'disabled':'')+' title="Reset tolerance and softness to 50%">Reset key</button><button type="button" id="layerIndependent" '+(blocked?'disabled':'')+' title="No cross-lane video choking">All independent</button></div><div class="layer-hint">Same choke number: Cut stops it; Cover &amp; return keeps the previous video running silently and brings it back. None plays independently. Green/blue key: local or direct video only, not YouTube.</div><div class="layer-hint" id="layerCoverStatus" role="status"></div>';coverStatus();
  for(const chip of panel.querySelectorAll('[data-layer-chip]')){
   const l=+chip.dataset.layerChip;connectLayerDrag(chip,chip,l);chip.onclick=()=>{inlineLayerLane=l;renderInlineVideoLayers();};
  }
@@ -8988,7 +9077,7 @@ function renderInlineVideoLayers(){
  bindKeySlider('layerTolerance','tolerance');bindKeySlider('layerSoftness','softness');
  $('layerKeyReset').onclick=()=>{if(layerEditBlocked())return;checkpoint();cfg.tolerance[lane]=cfg.softness[lane]=50;refreshVisualLayers();renderInlineVideoLayers();window.ripperDraft?.changed();};
 
- $('layerIndependent').onclick=()=>{if(layerEditBlocked())return;checkpoint();cfg.groups.fill(0);refreshVisualLayers();renderMatrix();window.ripperDraft?.changed();toast('Video layers now play independently.');};
+ $('layerIndependent').onclick=()=>{if(layerEditBlocked())return;checkpoint();cfg.groups.fill(0);refreshVisualLayers();renderMatrix();window.ripperDraft?.changed();toast('Visual layers now play independently.');};
 }
 function bindLaneLayerHandles(){
  const matrix=$('matrix');matrix.classList.toggle('layer-handles',state.videoLayers.enabled);
@@ -9319,7 +9408,7 @@ function asciiEligible(v,target){const host=v.parentElement;if(!host||v.hidden||
  // A parent tile can be CSS-hidden or opacity-zero in solo, layered and handoff views.
  for(let el=host;el&&el!==target;el=el.parentElement){const css=el.ownerDocument.defaultView?.getComputedStyle(el);if(css&&(css.display==='none'||css.visibility==='hidden'||css.opacity==='0'))return false;}return true;
 }
-function asciiIsActive(){return !state.blackout&&state.asciiOptions.opacity>0&&(liveVfx.enabled&&liveVfx.ascii||activeVisualFx&&state.asciiCues[activeVisualFx.cue-1]);}
+function asciiIsActive(){return !state.blackout&&state.asciiOptions.opacity>0&&(liveVfx.enabled&&liveVfx.ascii||(visualLayerOn()?mixedFrames.fx.some(f=>state.asciiCues[f.cue-1]&&!laneSilent(f.lane)):activeVisualFx&&state.asciiCues[activeVisualFx.cue-1]));}
 function pruneAscii(target,now){for(const [v,rec] of [...asciiLayers])if(!target||!asciiEligible(v,target)||rec.host!==v.parentElement||rec.url!==asciiSourceIdentity(v)||rec.canvas.parentElement!==rec.host||((v.seeking||v.readyState<2||!v.videoWidth||!v.videoHeight)&&now-rec.lastGood>ASCII_STALE_MS))releaseAscii(v);}
 function asciiStalled(video,url,now){
  let progress=asciiProgress.get(video);const t=video.currentTime;
@@ -9377,8 +9466,8 @@ window.addEventListener('DOMContentLoaded',()=>{if(!asciiRAF)asciiRAF=requestAni
 const retroLayers=new WeakMap(),retroTextures=new Map();
 let retroTimer=0;
 function retroModes(){
- const cue=activeVisualFx?state.retroCues[activeVisualFx.cue-1]:'none';
- return {crt:(liveVfx.enabled&&liveVfx.crt)||cue==='crt'||cue==='both',vhs:(liveVfx.enabled&&liveVfx.vhs)||cue==='vhs'||cue==='both'};
+ const cues=visualLayerOn()?mixedFrames.fx.filter(f=>!laneSilent(f.lane)).map(f=>state.retroCues[f.cue-1]):[activeVisualFx?state.retroCues[activeVisualFx.cue-1]:'none'];
+ return {crt:(liveVfx.enabled&&liveVfx.crt)||cues.some(c=>c==='crt'||c==='both'),vhs:(liveVfx.enabled&&liveVfx.vhs)||cues.some(c=>c==='vhs'||c==='both')};
 }
 function retroTexture(w,h,m,o){
  const key=JSON.stringify([w,h,m,o]);if(retroTextures.has(key))return retroTextures.get(key);
@@ -9528,7 +9617,7 @@ function refreshVisualLayers(){
    wrapper.style.zIndex=String(visualPriority(lane));wrapper.style.display='block';el.hidden=false;el.style.cssText='width:100%;height:100%;object-fit:contain;pointer-events:none';setChroma(el,state.videoLayers.keys[lane],wrapper,state.videoLayers.tolerance[lane],state.videoLayers.softness[lane]);
   }else if(wrapper){wrapper.style.display='none';releaseKey(el);if(!on){document.body.append(el);el.hidden=true;el.style.cssText='';wrapper.remove();entry.visualWrapper=null}}
  }
- syncMediaMix();coverStatus();window.ripperAsciiLifecycle?.();
+ mixedRefreshOrder();syncMediaMix();coverStatus();window.ripperAsciiLifecycle?.();
 }
 
 function mountVideos(){
@@ -15642,6 +15731,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const previousMount=brand.mount,previousPaint=brand.paint;
   brand.mount=function(m){previousMount.call(this,m);mountTextCue(m);mountImageCue(m);};
   brand.paint=function(g,m,x,y,w,h){
+   if(visualLayerOn()){mixedDraw(g,m,x,y,w,h);if(!m.classList.contains('blackout'))drawRetro(g,x,y,w,h);previousPaint.call(this,g,m,x,y,w,h);return;}
    if(!m.classList.contains('blackout'))drawRetro(g,x,y,w,h);
    drawImageCue(g,m,x,y,w,h);
    if(activeTextCue&&!m.classList.contains('blackout')){g.save();g.globalAlpha*=state.textOpacity[activeTextCue.cue-1]/100;drawTextCue(g,state.textCues[activeTextCue.cue-1],x,y,w,h);g.restore();}
@@ -17790,7 +17880,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
 
  function emptyPatternStep(lane,step){if(!guard())return;const t=linearEnsure(),barStart=Math.floor(step/16)*16,near=t.clips.filter(c=>c.lane===lane).sort((a,b)=>a.start-b.start),prev=near.filter(c=>c.start+c.length<=step).at(-1),next=near.find(c=>c.start>step),source=(prev||next)?.source||linearSource(savedLaneBrush(lane),lane),start=Math.max(barStart,prev?prev.start+prev.length:0),end=Math.min(t.end,barStart+16,next?.start??t.end);if(end<=start||step<start||step>=end||patternCue==='erase')return;const cue=/^V[1-4]$/.test(source)?(prev?.source===source?prev.cue:next?.source===source?next.cue:linearCueFor(lane,+source[1]-1)):null,c={id:linearId(t),lane,start,length:end-start,name:source,source,cells:Array(end-start).fill(''),cue:cue||null,groove:state.grooves[lane]||null,phase:0};c.cells[step-start]=miniValue(c,null);if(!c.cells[step-start])return;selected=c.id;track=lane;if(linearCommit({...t,clips:[...t.clips,c]}))renderSelection();}
- function renderLayerPicker(){const b=by('ltLayers');if(b){b.textContent=state.videoLayers.enabled?'Layers: ON':'Layers: OFF';b.classList.toggle('active',state.videoLayers.enabled);}const host=by('ltLayersPanel');if(!host)return;host.hidden=!state.videoLayers.enabled;if(host.hidden)return;const cfg=state.videoLayers,lane=inlineLayerLane;host.innerHTML='<span>FRONT</span><div class="lt-layer-chips">'+cfg.order.map((l,i)=>'<button data-lt-layer-chip="'+l+'" class="'+(l===lane?'active':'')+'">'+(i+1)+' · '+laneKeys[l]+'</button>').join('')+'</div><span>BACK</span><button id="ltLayerUp">↑ Raise</button><button id="ltLayerDown">↓ Lower</button>';for(const ch of host.querySelectorAll('[data-lt-layer-chip]')){const l=+ch.dataset.ltLayerChip;connectLayerDrag(ch,ch,l);ch.onclick=()=>{inlineLayerLane=l;renderLayerPicker();}}by('ltLayerUp').onclick=()=>{reorderVisualLayer(lane,cfg.order[cfg.order.indexOf(lane)-1]);render();};by('ltLayerDown').onclick=()=>{reorderVisualLayer(lane,cfg.order[cfg.order.indexOf(lane)+1]);render();};}
+ function renderLayerPicker(){const b=by('ltLayers');if(b){b.textContent=state.videoLayers.enabled?'Layers: ON':'Layers: OFF';b.classList.toggle('active',state.videoLayers.enabled);}const host=by('ltLayersPanel');if(!host)return;host.hidden=!state.videoLayers.enabled;if(host.hidden)return;const cfg=state.videoLayers,lane=inlineLayerLane;host.innerHTML='<span>FRONT</span><div class="lt-layer-chips">'+cfg.order.map((l,i)=>'<button data-lt-layer-chip="'+l+'" class="'+(l===lane?'active':'')+'">'+(i+1)+' · '+laneKeys[l]+'/'+layerSourceLabel(l)+'</button>').join('')+'</div><span>BACK</span><button id="ltLayerUp">↑ Raise</button><button id="ltLayerDown">↓ Lower</button>';for(const ch of host.querySelectorAll('[data-lt-layer-chip]')){const l=+ch.dataset.ltLayerChip;connectLayerDrag(ch,ch,l);ch.onclick=()=>{inlineLayerLane=l;renderLayerPicker();}}by('ltLayerUp').onclick=()=>{reorderVisualLayer(lane,cfg.order[cfg.order.indexOf(lane)-1]);render();};by('ltLayerDown').onclick=()=>{reorderVisualLayer(lane,cfg.order[cfg.order.indexOf(lane)+1]);render();};}
  function render(){
   const root=by('linearTimeline');if(!root)return;let t;
   try{t=linearEnsure();}catch(e){by('ltHint').textContent=e.message;return;}
