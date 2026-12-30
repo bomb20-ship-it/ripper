@@ -19193,6 +19193,9 @@ document.addEventListener('DOMContentLoaded',()=>{$('triggerMatrixOpen').onclick
 .ripper-unified-media .rumi-row>button{flex:1 1 auto;min-width:0}
 .ripper-unified-media input,.ripper-unified-media select{min-width:0;max-width:100%;box-sizing:border-box}
 @media (pointer:coarse){.ripper-unified-media button,.ripper-unified-media select,.ripper-unified-media input[type=number]{min-height:40px}}
+
+/* Legacy last-child rule must not hide the linked inspector in Arrangement. */
+#app.studio-redesign .studio-inspector-content>#ripperUnifiedMediaInspector{display:block!important}
 </style><script id="ripper-unified-inspector-experiment">/* RIPPER shared media inspector – experimental, presentation adapter only.
    Preserve existing V/letter stores, sequencer, cue ownership and transports. */
 (function(){
