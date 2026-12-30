@@ -8167,7 +8167,7 @@ async function installArchive(data,includeSong,guard){
 }
 // Named local project library: actual archive Blob and its metadata are saved atomically.
 // Separate database keeps existing #local= browser-only links compatible with older editors.
-let activeLocalProject=null,localProjectBusy=false,localProjectGeneration=0;
+let activeLocalProject=null,localProjectBusy=false,localProjectGeneration=0;window.ripperInspectorProjectBusy=()=>localProjectBusy;
 function localProjectVersion(rec){return rec?String(rec.revision||('v1:'+rec.updated+':'+rec.size)):null;}
 const localProjectDB='ripper.studio.named-projects.v1';
 function localProjectAction(action,value){
@@ -10254,7 +10254,7 @@ function showSlotLink(anchor,i,copyValue){
  input.focus();if(copyValue)input.select();
 }
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-universal-load]');if(b){e.stopPropagation();chooseMedia('audio',+b.dataset.universalLoad)}});
-let batchMediaBusy=false;
+let batchMediaBusy=false;window.ripperInspectorBatchBusy=()=>batchMediaBusy;
 function batchDropTarget(node){
  const lane=node.closest?.('#matrix [data-lane],#matrix .step[data-r],#linearTimeline [data-lt-track]');
  if(lane){const n=Number(lane.dataset.lane??lane.dataset.r??lane.dataset.ltTrack);if(Number.isInteger(n)&&n>=0&&n<16)return {kind:'lane',i:n,node:lane,arranged:!!lane.closest('#linearTimeline')};}
@@ -19202,7 +19202,7 @@ document.addEventListener('DOMContentLoaded',()=>{$('triggerMatrixOpen').onclick
   if(!root()||typeof renderInspector!=='function'||typeof sourceFocusKey!=='function')return;
   const legacy=renderInspector, oldFocus=window.ripperFollowLinkedSource, oldSourceKey=sourceFocusKey, oldSelectSource=selectSource;
   let editing=false,manualFocus='';
-  const blocked=()=>Boolean(!journalReady||transportPreparation||localProjectBusy||batchMediaBusy||window.ripperJungleStarterPending||rhythmPreviewActive||window.ripperRecorder?.isBusy?.()||window.ripperLiveNotes?.busy?.());
+  const blocked=()=>Boolean(!journalReady||transportPreparation||window.ripperInspectorProjectBusy?.()||(typeof localProjectBusy!=='undefined'&&localProjectBusy)||window.ripperInspectorBatchBusy?.()||(typeof batchMediaBusy!=='undefined'&&batchMediaBusy)||window.ripperJungleStarterPending||rhythmPreviewActive||window.ripperRecorder?.isBusy?.()||window.ripperLiveNotes?.busy?.());
   const locked=()=>Boolean(state.playing||barRun||blocked());
   const num=n=>Math.round(Number(n)*10)/10;
   const speed=n=>Number.isFinite(n)?Number(n.toFixed(2))+'×':'—';
