@@ -9837,8 +9837,16 @@ function tickAscii(now){asciiRAF=requestAnimationFrame(tickAscii);const o=state.
 }
 
 function openAsciiSettings(){
- const o=state.asciiOptions;dialog('ASCII visual FX','<p class="tiny muted">Choose independent Video, Images and Text targets in the Live Output controls. Local/native video, readable images and text cues are supported. Images without canvas permission retain the original. Use VFX → ASCII live or sequence an ASCII cue. Opacity below 100 blends the original.</p><div id="asciiForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div><button id="asciiReset" class="small">Reset settings</button>');
- const form=$('asciiForm');function field(key,label,type,values){const l=document.createElement('label');l.style.cssText='display:flex;flex-direction:column;gap:4px';l.textContent=label;let e=document.createElement(type==='select'?'select':'input');e.setAttribute('aria-label',label);if(type==='select'){for(const [v,t] of values)e.add(new Option(t,v));}else{e.type=type;if(type==='range'){[e.min,e.max,e.step]=values;const val=document.createElement('span');val.textContent=o[key];e.addEventListener('input',()=>val.textContent=e.value);l.append(val);}if(type==='text')e.maxLength=64;}if(type==='checkbox')e.checked=o[key];else e.value=String(o[key]);e.onchange=()=>{const v=type==='checkbox'?e.checked:type==='range'||key==='rate'?Number(e.value):e.value;const next={...state.asciiOptions,[key]:v};if(!validAsciiOptions(next)){toast('Use 2–64 characters and no newlines.');e.value=state.asciiOptions[key];return;}checkpoint();state.asciiOptions=next;window.ripperDraft?.changed();};if(type==='range')e.addEventListener('input',e.onchange);l.append(e);form.append(l);}
+ const o=state.asciiOptions;dialog('ASCII visual FX','<p class="tiny muted">Choose independent Video, Images and Text targets here or in the ASCII targets menu above the Live Output. Local/native video, readable images and text cues are supported. Images without canvas permission retain the original. Use VFX → ASCII live or sequence an ASCII cue. Opacity below 100 blends the original.</p><div id="asciiForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"></div><button id="asciiReset" class="small">Reset settings</button>');
+ const form=$('asciiForm');
+ const targetRow=document.createElement('div');targetRow.style.cssText='grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:6px';
+ const targetTitle=document.createElement('strong');targetTitle.textContent='ASCII targets';targetRow.append(targetTitle);
+ for(const [key,label] of [['asciiVideo','Video'],['asciiImages','Images'],['asciiText','Text'],['asciiMirrors','Mirrors']]){
+  const lab=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=normalizeOutputCanvas(state.outputCanvas)[key];box.setAttribute('aria-label','ASCII target '+label);lab.append(box,' '+label);
+  box.onchange=()=>{checkpoint();state.outputCanvas=normalizeOutputCanvas({...state.outputCanvas,[key]:box.checked});window.ripperDraft?.changed();window.ripperAsciiLifecycle?.();window.ripperLiveCanvas?.refresh();};targetRow.append(lab);
+ }
+ form.append(targetRow);
+ function field(key,label,type,values){const l=document.createElement('label');l.style.cssText='display:flex;flex-direction:column;gap:4px';l.textContent=label;let e=document.createElement(type==='select'?'select':'input');e.setAttribute('aria-label',label);if(type==='select'){for(const [v,t] of values)e.add(new Option(t,v));}else{e.type=type;if(type==='range'){[e.min,e.max,e.step]=values;const val=document.createElement('span');val.textContent=o[key];e.addEventListener('input',()=>val.textContent=e.value);l.append(val);}if(type==='text')e.maxLength=64;}if(type==='checkbox')e.checked=o[key];else e.value=String(o[key]);e.onchange=()=>{const v=type==='checkbox'?e.checked:type==='range'||key==='rate'?Number(e.value):e.value;const next={...state.asciiOptions,[key]:v};if(!validAsciiOptions(next)){toast('Use 2–64 characters and no newlines.');e.value=state.asciiOptions[key];return;}checkpoint();state.asciiOptions=next;window.ripperDraft?.changed();};if(type==='range')e.addEventListener('input',e.onchange);l.append(e);form.append(l);}
  field('charset','Character set','select',Object.keys(asciiCharsets).map(v=>[v,v]));field('custom','Custom set (low to high density)','text');field('density','Columns / character density','range',[16,160,1]);field('contrast','Contrast','range',[25,300,1]);field('brightness','Brightness','range',[-100,100,1]);field('invert','Invert glyph density','checkbox');field('mode','Glyph color mode','select',[['mono','Monochrome'],['color','Source color']]);field('color','Mono glyph color','color');field('background','Background','select',[['solid','Solid'],['transparent','Transparent']]);field('bgColor','Background color','color');field('opacity','Effect opacity %','range',[0,100,1]);field('rate','Maximum FPS','select',[[12,'12'],[15,'15'],[24,'24'],[30,'30']]);$('asciiReset').onclick=()=>{checkpoint();state.asciiOptions=defaultAsciiOptions();window.ripperDraft?.changed();openAsciiSettings();};
 }
 window.addEventListener('DOMContentLoaded',()=>{if(!asciiRAF)asciiRAF=requestAnimationFrame(tickAscii);});
@@ -16451,7 +16459,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  #app.studio-redesign #studioVideoDock[aria-pressed=true]{color:var(--focus-ink,var(--focus));border-color:var(--focus)}
  #app.studio-redesign[data-video-dock=right] .shell{grid-template-columns:clamp(170px,15vw,220px) minmax(0,1fr) clamp(280px,25vw,370px)}
  #app.studio-redesign[data-video-dock=right][data-rl-sources=off] .shell{grid-template-columns:minmax(0,1fr) clamp(280px,25vw,370px)}
- #app.studio-redesign[data-video-dock=right] #studioInspectorPanel{display:grid;grid-template-rows:clamp(200px,32vh,310px) minmax(0,1fr);gap:8px;overflow:hidden}
+ #app.studio-redesign[data-video-dock=right] #studioInspectorPanel{display:grid;grid-template-rows:clamp(280px,44vh,420px) minmax(0,1fr);gap:8px;overflow:hidden}
  #app.studio-redesign[data-video-dock=right] #studioVideoDockSpace{display:block;min-width:0;min-height:0;background:#080a0b;border-radius:6px}
  #app.studio-redesign[data-video-dock=right] .studio-inspector-content{display:block;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain}
  #app.studio-redesign[data-video-dock=right] #sequenceView>.stage{grid-template-columns:minmax(0,1fr)}
@@ -19332,6 +19340,25 @@ canvas[data-ripper-ascii-canvas][data-lc-consumed]{visibility:hidden!important}
 .lc-controls label{display:flex;align-items:center;gap:4px;white-space:nowrap}.lc-controls select{width:auto!important;min-width:0;background:#20282c;color:#eee;padding:3px 4px;font:inherit;border:1px solid #536067;border-radius:4px}
 .lc-controls input{width:48px!important;height:14px;accent-color:#e05b55}.lc-controls input[type=checkbox]{width:auto!important}.lc-controls button{padding:3px 6px;font-size:11px}.lc-controls [data-lc-note]{color:#a7bac5;font-size:10px;flex:1 1 86px;min-width:70px}
 .lc-controls[data-fit=contain] [data-lc-adjust],.lc-controls[data-fit=mirror] [data-lc-adjust],.lc-controls[data-fit=tiles] [data-lc-adjust]{display:none}
+.lc-controls{flex-wrap:nowrap;gap:4px;padding:3px 4px;min-height:26px;position:relative}
+.lc-controls>label{min-width:0;gap:2px;flex:0 1 auto}
+.lc-controls>label>span{display:none}
+.lc-controls>label select{max-width:100%;padding:2px 3px}
+.lc-controls [data-lc-options]{flex:0 0 auto;white-space:nowrap;margin-left:auto;padding:3px 5px}
+.lc-controls [data-lc-note]{display:block;min-width:0;flex:none;white-space:normal;line-height:1.35}
+.lc-controls .lc-options-panel[hidden]{display:none!important}
+.lc-options-panel{box-sizing:border-box;position:fixed;inset:auto;z-index:10000;max-width:min(280px,calc(100vw - 12px));width:244px;max-height:min(65vh,340px);overflow:auto;padding:9px;background:#1a2226;border:1px solid #536067;border-radius:8px;box-shadow:0 8px 26px #000a;color:#dbe4e9;font:12px system-ui;display:flex;flex-direction:column;gap:7px;margin:0}
+.lc-options-panel label{display:flex;align-items:center;gap:6px;white-space:normal}
+.lc-options-panel [data-lc-adjust]{justify-content:space-between}
+.lc-options-panel [data-lc-close]{align-self:flex-end;font-size:12px}
+.lc-options-panel .lc-options-title{font-size:12px;font-weight:700;color:#fff}
+.lc-options-panel [data-lc-note]{font-size:10px;color:#a7bac5}
+@media(min-width:1201px){
+ #app.studio-redesign[data-video-dock=right] #sequenceView>.stage>.monitor:not(:fullscreen)>.card-head{gap:3px!important;padding:4px 5px!important;align-content:flex-start!important}
+ #app.studio-redesign[data-video-dock=right] #sequenceView>.stage>.monitor:not(:fullscreen)>.card-head :is(button,input,select){min-height:20px!important;padding:2px 4px!important;font-size:10px!important;line-height:1.15!important}
+ #app.studio-redesign[data-video-dock=right] #sequenceView>.stage>.monitor:not(:fullscreen)>.card-head label{font-size:10px!important}
+}
+
 `;
 const cfg=()=>normalizeOutputCanvas(state.outputCanvas);
 const effectiveCfg=()=>{const c=cfg(),fit=activeMirrorFx();return fit?{...c,fit}:c};
@@ -19341,16 +19368,27 @@ function controls(d,m){
  let id='lc-controls-'+m.id,bar=d.getElementById(id);
  if(bar?.isConnected)return bar;
  bar=d.createElement('div');bar.id=id;bar.className='lc-controls';
- for(const [key,label,options] of menuSpecs){const lab=d.createElement('label'),sel=d.createElement('select');sel.dataset.lcField=key;sel.setAttribute('aria-label',label==='Output'?'Output format':'Source fit');lab.append(label+' ',sel);for(const [v,t] of options){const o=d.createElement('option');o.value=v;o.textContent=t;sel.append(o)}sel.onchange=()=>change(key,sel.value);bar.append(lab)}
+ for(const [key,label,options] of menuSpecs){const lab=d.createElement('label'),sel=d.createElement('select');sel.dataset.lcField=key;sel.setAttribute('aria-label',label==='Output'?'Output format':'Source fit');const caption=d.createElement('span');caption.textContent=label;lab.title=label==='Output'?'Output format':'Source fit';lab.append(caption,sel);for(const [v,t] of options){const o=d.createElement('option');o.value=v;o.textContent=t;sel.append(o)}sel.onchange=()=>change(key,sel.value);bar.append(lab)}
+ const options=d.createElement('button');options.type='button';options.dataset.lcOptions='';options.textContent='ASCII targets ▾';options.setAttribute('aria-expanded','false');options.setAttribute('aria-label','ASCII targets and output options');bar.append(options);
+ const panel=d.createElement('div');panel.className='lc-options-panel';panel.hidden=true;panel.setAttribute('role','group');panel.setAttribute('aria-label','ASCII and output options');if(typeof panel.showPopover==='function')panel.setAttribute('popover','manual');
+ const title=d.createElement('strong');title.className='lc-options-title';title.textContent='ASCII targets';panel.append(title);
+ const intro=d.createElement('small');intro.textContent='Choose what ASCII processes when VFX → ASCII is active.';panel.append(intro);
+ function place(){const b=options.getBoundingClientRect(),win=d.defaultView;panel.style.left=Math.max(6,Math.min(b.right-244,win.innerWidth-250))+'px';panel.style.top=Math.max(6,Math.min(b.bottom+4,win.innerHeight-panel.getBoundingClientRect().height-6))+'px';}
+ function close(){if(typeof panel.hidePopover==='function'&&panel.matches(':popover-open'))panel.hidePopover();panel.hidden=true;options.setAttribute('aria-expanded','false');}
+ options.onclick=()=>{if(!panel.hidden){close();return;}panel.hidden=false;if(typeof panel.showPopover==='function')panel.showPopover();options.setAttribute('aria-expanded','true');place();};
+ d.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!options.contains(e.target))close();});
+ d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){close();options.focus()}});
+ d.defaultView?.addEventListener('resize',()=>{if(!panel.hidden)place()});
+ bar.append(panel);
  for(const [k,l,min,max,step] of [['zoom','Zoom',1,2.5,.05],['x','Pan X',0,100,1],['y','Pan Y',0,100,1]]){
-  const lab=d.createElement('label'),sl=d.createElement('input');lab.dataset.lcAdjust='';lab.append(l+' ',sl);sl.type='range';sl.min=min;sl.max=max;sl.step=step;sl.dataset.lcField=k;sl.setAttribute('aria-label',l);sl.oninput=()=>change(k,Number(sl.value));bar.append(lab);
+  const lab=d.createElement('label'),sl=d.createElement('input');lab.dataset.lcAdjust='';lab.append(l+' ',sl);sl.type='range';sl.min=min;sl.max=max;sl.step=step;sl.dataset.lcField=k;sl.setAttribute('aria-label',l);sl.oninput=()=>change(k,Number(sl.value));panel.append(lab);
  }
- const asciiLab=d.createElement('label'),asciiBox=d.createElement('input');asciiBox.type='checkbox';asciiBox.dataset.lcField='asciiMirrors';asciiBox.setAttribute('aria-label','ASCII on mirrors');asciiBox.style.width='auto';asciiLab.append(asciiBox,' ASCII on mirrors');asciiLab.title='Reflect processed ASCII frames on native video when ASCII FX is active. Embedded streams use existing raw fallback.';asciiBox.onchange=()=>change('asciiMirrors',asciiBox.checked);bar.append(asciiLab);
+ const asciiLab=d.createElement('label'),asciiBox=d.createElement('input');asciiBox.type='checkbox';asciiBox.dataset.lcField='asciiMirrors';asciiBox.setAttribute('aria-label','ASCII on mirrors');asciiBox.style.width='auto';asciiLab.append(asciiBox,' ASCII on mirrors');asciiLab.title='Reflect processed ASCII frames on native video when ASCII FX is active. Embedded streams use existing raw fallback.';asciiBox.onchange=()=>change('asciiMirrors',asciiBox.checked);panel.append(asciiLab);
  for(const [k,l] of [['asciiVideo','ASCII video'],['asciiImages','ASCII images'],['asciiText','ASCII text']]){
-  const lab=d.createElement('label'),box=d.createElement('input');box.type='checkbox';box.dataset.lcField=k;box.setAttribute('aria-label',l);box.style.width='auto';lab.append(box,' '+l);lab.title='Process this visual target when live or sequenced ASCII is active. Export canvas unchanged.';box.onchange=()=>change(k,box.checked);bar.append(lab);
+  const lab=d.createElement('label'),box=d.createElement('input');box.type='checkbox';box.dataset.lcField=k;box.setAttribute('aria-label',l);box.style.width='auto';lab.append(box,' '+l);lab.title='Process this visual target when live or sequenced ASCII is active. Export canvas unchanged.';box.onchange=()=>change(k,box.checked);panel.append(lab);
  }
- const reset=d.createElement('button');reset.type='button';reset.textContent='Reset fit';reset.onclick=()=>{state.outputCanvas={...cfg(),fit:'contain',zoom:1,x:50,y:50};window.ripperDraft?.changed();refresh()};bar.append(reset);
- const status=d.createElement('span');status.dataset.lcNote='';status.setAttribute('role','status');bar.append(status);
+ const reset=d.createElement('button');reset.type='button';reset.textContent='Reset fit';reset.onclick=()=>{state.outputCanvas={...cfg(),fit:'contain',zoom:1,x:50,y:50};window.ripperDraft?.changed();refresh()};panel.append(reset);
+ const status=d.createElement('span');status.dataset.lcNote='';status.setAttribute('role','status');panel.append(status);const done=d.createElement('button');done.type='button';done.dataset.lcClose='';done.textContent='Done';done.onclick=close;panel.append(done);
  if(m.id==='bigMonitor')m.parentElement.dataset.lcStage='';
  m.before(bar);
  return bar;
@@ -19382,7 +19420,7 @@ function sizeMonitor(m,c,bar){
 function refresh(){
  const base=cfg(),c=effectiveCfg(),fx=activeMirrorFx();for(const m of [$('monitor'),$('bigMonitor'),window.ripperPopout?.active()].filter(Boolean)){
   if(!m.isConnected)continue;const d=m.ownerDocument;install(d);const bar=controls(d,m);
-  bar.dataset.fit=c.fit;for(const e of bar.querySelectorAll('[data-lc-field]'))if(e.type==='checkbox')e.checked=!!base[e.dataset.lcField];else if(d.activeElement!==e||e.tagName==='SELECT')e.value=base[e.dataset.lcField];
+  bar.dataset.fit=c.fit;const count=[base.asciiVideo,base.asciiImages,base.asciiText].filter(Boolean).length;bar.querySelector('[data-lc-options]').textContent='ASCII targets ▾';bar.querySelector('[data-lc-options]').title='ASCII targets / output options · '+count+' enabled';for(const e of bar.querySelectorAll('[data-lc-field]'))if(e.type==='checkbox')e.checked=!!base[e.dataset.lcField];else if(d.activeElement!==e||e.tagName==='SELECT')e.value=base[e.dataset.lcField];
   const embedded=!!m.querySelector('.monitor-tile.active iframe, .ripper-letter-layer iframe');
   const keyed=!!m.querySelector('[data-ripper-chroma-canvas]');
   bar.querySelector('[data-lc-note]').textContent=(fx?'FX: '+mirrorFxLabels[fx]+' · ':'')+(m.hasAttribute('data-rrec-frame')?'Legacy recording frame':c.fit==='mirror'&&embedded?'Embed reflection (Chromium; test playback)':c.fit==='tiles'&&embedded?'Embeds: crop fallback':keyed&&['mirror','tiles'].includes(c.fit)?'Keyed layers keep original framing':'Live preview · export unchanged')+(c.asciiMirrors?' · ASCII mirrors when native ASCII active':'');
