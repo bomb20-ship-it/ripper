@@ -7395,6 +7395,8 @@ function restoreSessionPads(d,missing){
     }
    });
 }
+// Default launch opens the Pattern scratchpad; explicitly shared remixes retain the existing Arrangement behavior.
+let preferPatternOnStartup=false;
 function apply(d,label){
  window.ripperClipScope?.leave(false,false);localProjectGeneration++;activeLocalProject=null;localProjectButtons();
  const full=d.type==='session',missing=[];
@@ -7456,7 +7458,7 @@ function apply(d,label){
  switchView($('app').classList.contains('ripper-quick')?'perform':'sequence',true);syncMediaMix();syncAudioBank();syncLoopMix();renderAll();
  if(full&&d.video.some(v=>v?.kind==='youtube'))ensureYouTube().then(()=>renderMonitor()).catch(()=>toast('Session restored, but YouTube is unavailable.'));
  if(full)window.ripperBeatLab?.restore(d.beatLab);
- window.ripperLinearChooseOwner?.(full&&(!!d.linearTimeline||!$('app').classList.contains('ripper-quick'))?'arrangement':'sequence');
+ window.ripperLinearChooseOwner?.(!preferPatternOnStartup&&full&&(!!d.linearTimeline||!$('app').classList.contains('ripper-quick'))?'arrangement':'sequence');
  if(full)cleanSession=capture();window.ripperLinearRefresh?.();
  if(missing.length)toast(label+' · Relink '+missing.join(', '));
  else toast(label);
@@ -9070,6 +9072,7 @@ window.ripperDraft={changed(){clearTimeout(draftTimer);draftTimer=setTimeout(dra
 window.addEventListener('pagehide',()=>{if(journalObserve())draftSave();else if(draftTimer)draftSave()});
 
 window.addEventListener('DOMContentLoaded',async ()=>{
+ preferPatternOnStartup=!hasRemixHash(location.hash);
  initial=sources.map(s=>({...s}));factory=capture();cleanSession=factory;
  try{
   if(hasRemixHash(location.hash)){
@@ -9130,7 +9133,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
    const count=await load162Bank();
    if(requested&&count===break162Ids.length){url.searchParams.delete('load-loops');history.replaceState(history.state,'',url.href);}
   }
- }catch(e){report(e)}finally{draftBegin()}
+ }catch(e){report(e)}finally{preferPatternOnStartup=false;draftBegin()}
 });
 })();
 
@@ -17674,7 +17677,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script><script id="linear-arrangement-ui">
 (()=>{
  const by=id=>document.getElementById(id),app=()=>by('app');
- let active=true,selected=null,cursor=0,track=0,zoom='all',unit=1,modelRef=null,frame=0,lastPaint=-1,drag=null,ignoreClick=false,fitObserver=null,patternMode=true,patternCue='1',paintDrag=null;
+ let active=false,selected=null,cursor=0,track=0,zoom='all',unit=1,modelRef=null,frame=0,lastPaint=-1,drag=null,ignoreClick=false,fitObserver=null,patternMode=true,patternCue='1',paintDrag=null;
  let rowHeight=42,panDrag=null,navigationUntil=0,renderedLabelWidth=184;
  let editRangeMode=false,editRange=null,editRangeDrag=null,editRangeClipboard=null;
  const rowLevels=[30,36,42,54,70,90,120],zoomLevels=[1,2,4,8,16,32];
