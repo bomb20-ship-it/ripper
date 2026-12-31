@@ -19209,6 +19209,18 @@ const menuSpecs=[['format','Output',Object.keys(formats).map(v=>[v,v])],['fit','
 const styleText=`
 [data-lc-frame]:not([data-rrec-frame]){width:var(--lc-w)!important;height:var(--lc-h)!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;flex:0 0 auto!important;align-self:center!important;margin-inline:auto!important;overflow:hidden!important;background:#000!important;position:relative!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(0,1fr))!important}
 [data-lc-frame].solo:not([data-rrec-frame]){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+/* Layer composition is one output rectangle, not a grid of source previews.
+   The popout is a separate document and does not inherit Studio layer CSS.
+   Keep the engine's inline opacity, layer order, chroma and blackout intact. */
+[data-lc-frame].layered-video-output:not([data-rrec-frame]){display:block!important;isolation:isolate}
+[data-lc-frame].layered-video-output:not([data-rrec-frame])>[data-monitor],[data-lc-frame].layered-video-output:not([data-rrec-frame])>.ripper-letter-layer{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;grid-area:auto!important;box-shadow:none!important}
+[data-lc-frame].layered-video-output:not([data-rrec-frame]):not(.blackout)>[data-monitor]:not([hidden]){display:block!important;visibility:visible!important}
+[data-lc-frame].layered-video-output:not([data-rrec-frame])>[data-monitor]>span{display:none!important}
+[data-lc-frame].layered-video-output:not([data-rrec-frame])>[data-monitor]>video,[data-lc-frame].layered-video-output:not([data-rrec-frame])>.ripper-letter-layer>video{background:transparent!important;width:100%;height:100%;display:block}
+[data-lc-frame].layered-video-output:not([data-rrec-frame]) video[data-ripper-keyed]{opacity:0!important}
+[data-lc-frame].layered-video-output:not([data-rrec-frame])>[data-ripper-ticker],[data-lc-frame].layered-video-output:not([data-rrec-frame])>[data-output-brand]{z-index:50!important}
+[data-lc-frame].layered-video-output.blackout:not([data-rrec-frame])>[data-monitor],[data-lc-frame].layered-video-output.blackout:not([data-rrec-frame])>.ripper-letter-layer{visibility:hidden!important}
+
 [data-lc-frame]:not([data-rrec-frame])>.monitor-tile,[data-lc-frame]:not([data-rrec-frame])>.ripper-letter-layer{overflow:hidden;min-width:0!important;min-height:0!important}
 [data-lc-frame]:not([data-rrec-frame])>.monitor-tile>video,[data-lc-frame]:not([data-rrec-frame])>.ripper-letter-layer>video,[data-lc-frame]:not([data-rrec-frame])>video[data-universal-video]{object-fit:contain!important}
 [data-lc-frame][data-lc-fit=crop]:not([data-rrec-frame])>.monitor-tile>video,[data-lc-frame][data-lc-fit=crop]:not([data-rrec-frame])>.ripper-letter-layer>video,[data-lc-frame][data-lc-fit=crop]:not([data-rrec-frame])>video[data-universal-video]{object-fit:cover!important;object-position:var(--lc-x) var(--lc-y)!important;transform:scale(var(--lc-zoom));transform-origin:var(--lc-x) var(--lc-y)}
